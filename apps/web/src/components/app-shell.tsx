@@ -70,7 +70,7 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
         </Sheet>
         <Link
           href="/workspaces"
-          className="font-display text-xl font-bold tracking-[-0.3px] text-ink outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center font-display text-xl font-bold tracking-[-0.3px] text-ink outline-none focus-visible:ring-3 focus-visible:ring-ring"
         >
           Provenance
         </Link>

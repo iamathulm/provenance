@@ -19,7 +19,7 @@ const buttonVariants = cva(
         dark: "h-11 bg-surface-dark px-xl text-base text-on-dark hover:bg-surface-deep",
         outline:
           "h-11 border border-hairline-strong bg-surface-card px-xl text-base text-ink hover:bg-surface-bone",
-        ghost: "h-9 px-lg text-sm text-ink hover:bg-surface-bone aria-pressed:bg-surface-bone",
+        ghost: "h-11 px-lg text-sm text-ink hover:bg-surface-bone aria-pressed:bg-surface-bone lg:h-9",
         icon: "size-11 border border-hairline bg-surface-card text-ink hover:bg-surface-bone lg:size-9",
       },
     },
