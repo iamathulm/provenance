@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Menu, MessageSquare, Search, type LucideIcon } from "lucide-react";
+import { ChartColumn, FileText, Menu, MessageSquare, Search, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -18,6 +18,7 @@ function sections(workspaceId: string): Section[] {
     { href: `/w/${workspaceId}/chat`, label: "Chat", icon: MessageSquare },
     { href: `/w/${workspaceId}/documents`, label: "Documents", icon: FileText },
     { href: `/w/${workspaceId}/search`, label: "Search Explorer", icon: Search },
+    { href: `/w/${workspaceId}/analytics`, label: "Analytics", icon: ChartColumn },
   ];
 }
 
