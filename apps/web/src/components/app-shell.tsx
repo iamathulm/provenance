@@ -55,7 +55,7 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="flex h-[60px] shrink-0 items-center gap-md border-b border-hairline bg-canvas px-lg">
+      <header className="flex h-[60px] shrink-0 items-center gap-sm border-b border-hairline bg-canvas px-md sm:gap-md sm:px-lg">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button variant="icon" className="lg:hidden" aria-label="Open navigation">
@@ -64,6 +64,7 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
           </SheetTrigger>
           <SheetContent side="left" aria-describedby={undefined} className="bg-surface-bone pt-xxxl">
             <SheetTitle className="sr-only">Navigation</SheetTitle>
+            <p className="px-xl text-sm font-semibold text-charcoal">{workspace.name}</p>
             <WorkspaceNav workspaceId={workspace.id} onNavigate={() => setOpen(false)} />
           </SheetContent>
         </Sheet>
@@ -73,11 +74,11 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
         >
           Provenance
         </Link>
-        <span aria-hidden="true" className="text-stone">
+        <span aria-hidden="true" className="hidden text-stone sm:inline">
           /
         </span>
-        <span className="min-w-0 truncate text-sm font-semibold text-charcoal">{workspace.name}</span>
-        <div className="ml-auto flex items-center gap-md">
+        <span className="hidden min-w-0 truncate text-sm font-semibold text-charcoal sm:inline">{workspace.name}</span>
+        <div className="ml-auto flex shrink-0 items-center gap-md">
           {me.data ? (
             <span className="hidden text-sm text-charcoal md:inline">{me.data.email}</span>
           ) : null}

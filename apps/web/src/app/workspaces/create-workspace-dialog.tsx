@@ -32,7 +32,15 @@ export function CreateWorkspaceDialog({ open, onOpenChange }: Props) {
     }
     create.mutate(
       { name: trimmed, profile },
-      { onSuccess: (workspace) => router.push(`/w/${workspace.id}/documents`) },
+      {
+        onSuccess: (workspace) => {
+          // Close first: Next keeps this route mounted (hidden) after navigating away, and an open
+          // dialog portal would follow the user to the next page.
+          onOpenChange(false);
+          setName("");
+          router.push(`/w/${workspace.id}/documents`);
+        },
+      },
     );
   }
 

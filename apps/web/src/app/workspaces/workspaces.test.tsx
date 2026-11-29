@@ -78,6 +78,8 @@ describe("WorkspaceGrid", () => {
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/w/ws-9/documents"));
     expect(sent).toEqual({ name: "Papers", profile: "research" });
+    // The dialog closes itself: Next keeps the previous route mounted (hidden) after navigation.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("pauses creation while offline", async () => {

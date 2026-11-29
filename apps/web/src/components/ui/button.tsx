@@ -41,8 +41,14 @@ function Button({ className, variant, asChild = false, busy = false, children, d
       className={cn(buttonVariants({ variant, className }))}
       {...props}
     >
-      {busy && !asChild ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-      {children}
+      {asChild ? (
+        children
+      ) : (
+        <>
+          {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+          {children}
+        </>
+      )}
     </Comp>
   );
 }
