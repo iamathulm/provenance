@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Geist, JetBrains_Mono } from "next/font/google";
+
+import { OfflineBanner } from "@/components/offline-banner";
+import { Toaster } from "@/components/ui/sonner";
+
 import "./globals.css";
+import { Providers } from "./providers";
 
 const display = Bricolage_Grotesque({
   variable: "--font-bricolage",
@@ -28,7 +33,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-full bg-surface-dark px-lg py-sm text-on-dark focus:not-sr-only focus:fixed focus:top-sm focus:left-sm"
+        >
+          Skip to content
+        </a>
+        <Providers>
+          <OfflineBanner />
+          {children}
+          <Toaster />
+        </Providers>
+      </body>
     </html>
   );
 }

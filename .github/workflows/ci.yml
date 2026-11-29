@@ -65,6 +65,8 @@ jobs:
         run: uv run mypy apps/api/src
       - name: Dead code
         run: uv run vulture
+      - name: OpenAPI contract is current
+        run: uv run provenance openapi --check
       - name: Test
         run: uv run pytest --cov=provenance --cov-report=term-missing
       - name: Migrations match models
@@ -160,6 +162,8 @@ jobs:
         run: npm run lint
       - name: Type check
         run: npm run typecheck
+      - name: API types match the OpenAPI contract
+        run: npm run api:types && git diff --exit-code src/lib/api/schema.d.ts
       - name: Test
         run: npm test
       - name: Dead code

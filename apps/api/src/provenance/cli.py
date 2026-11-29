@@ -15,6 +15,7 @@ from alembic import command
 from alembic.config import Config
 from qdrant_client import AsyncQdrantClient
 
+from provenance.api.openapi_export import WEB_OPENAPI, export_openapi, render_openapi
 from provenance.core.config import REPO_ROOT, get_settings
 from provenance.db.engine import create_engine_from_settings, session_factory
 from provenance.demo import company_corpus, research_corpus
@@ -288,6 +289,17 @@ async def _optimize(
     return 0
 
 
+async def _serve(host: str, port: int) -> None:
+    import uvicorn
+
+    from provenance.api.app import create_app
+
+    # Serve inside our own selector loop: plain `uvicorn` picks Proactor on Windows, which
+    # psycopg's async driver cannot use.
+    config = uvicorn.Config(create_app(), host=host, port=port, proxy_headers=True)
+    await uvicorn.Server(config).serve()
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -341,6 +353,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     evaluation.add_argument(
         "--check", type=Path, help="thresholds YAML; exit 1 if the default mode misses one"
     )
+    server = commands.add_parser("serve", help="run the API (selector event loop on Windows)")
+    server.add_argument("--host", default="127.0.0.1")
+    server.add_argument("--port", type=int, default=8000)
+    contract = commands.add_parser(
+        "openapi", help="write the OpenAPI document the web client is typed from"
+    )
+    contract.add_argument("--out", type=Path, default=WEB_OPENAPI)
+    contract.add_argument(
+        "--check", action="store_true", help="exit 1 if the committed document is out of date"
+    )
     optimizer = commands.add_parser(
         "optimize", help="score answer-prompt variants on dev, pick the winner on test"
     )
@@ -372,6 +394,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                     _say(line)
             else:
                 research_corpus.fetch(RESEARCH_MANIFEST, RESEARCH_FILES)
+        case "serve":
+            _run(_serve(args.host, args.port))
+        case "openapi":
+            if args.check:
+                stale = not args.out.exists() or args.out.read_text(encoding="utf-8") != (
+                    render_openapi()
+                )
+                _say(f"openapi: {'out of date, run provenance openapi' if stale else 'up to date'}")
+                return 1 if stale else 0
+            export_openapi(args.out)
         case "optimize":
             judged = not args.no_judge
             return _run(

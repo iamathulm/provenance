@@ -211,3 +211,39 @@ instruction, research chunks 450 → 220 words, NFKC text cleaning; done on `dev
 - **P7 load test:** search p95 is now about 2.1 s single-user, against the 3 s target with 5 concurrent users. Measure before tuning anything else.
 - **Per-profile candidate:** plain hybrid search without reranking beats hybrid plus rerank on company test (0.96 / 0.90). It may be worth making reranking a profile setting.
 - **Catalog order is part of the prompt:** `load_catalog` orders by `created_at`, then filename. A seeding transaction gives every document the same timestamp, and the old tie-break on random ids made the SQL prompt, and so its cassette key, differ per database. Only the order changed, yet test SQL accuracy moved from 5/5 to 4/5: the score is sensitive to prompt wording.
+
+## P6a: Web core flows
+
+**Done:**
+- **Contract:** typed chat message fields (citations, guardrails, route). `provenance openapi` exports the OpenAPI document to `apps/web/src/lib/api/`, and CI fails if it or the generated `schema.d.ts` drifts.
+- **Foundation:**
+  - an `/api` rewrite to `API_ORIGIN`, so cookies stay first-party
+  - an `openapi-fetch` client
+  - `ApiError` from the API's error envelope
+  - offline detection
+  - restyled primitives: pill buttons, radio-group pills, status badges with icon and text, a dark code well with tabs, dialog, sheet, toasts
+- **Screens:**
+  - sign-in, with the demo button when `NEXT_PUBLIC_DEMO_MODE=true`
+  - the session gate (any 401 returns to `/sign-in?next=…`)
+  - workspaces
+  - the app shell
+  - the document library (upload, live status, retry, replace, delete) and document detail
+  - chat (streamed answers, citation chips, source drawer, SQL well, feedback)
+- **`provenance serve`:** runs the API on the selector event loop that psycopg needs on Windows.
+
+**Measured (laptop, real API and Groq):**
+- First SSE event through the `/api` proxy arrives at 57 ms. Without `Cache-Control: no-transform` it was 3.8 s, with every event at once.
+- Document answer: about 4.2 s to first text. Table answer: about 11.9 s with the SQL step.
+- Workspaces, documents and chat at 1280, 768 and 320: no horizontal scroll, one primary-orange element each.
+
+**Gotchas for later phases:**
+- **Next 16 with `cacheComponents`:**
+  - URL hooks (`usePathname`, `useParams`, `useSearchParams`) must sit under `<Suspense>`. `SessionGate` provides it for authenticated routes.
+  - Next keeps the previous route mounted (hidden) after navigation, so close dialogs before calling `router.push`.
+- **shadcn `add`:** it resolved `@/lib/utils` to an unrelated npm package (`cn`) and skipped its own dependencies. Check `package.json` after every `npx shadcn add`.
+- **Streaming endpoints:** they must send `Cache-Control: no-cache, no-transform` or proxies buffer them. P8 must check this again on Vercel and Hugging Face.
+- **Accessible names:** components name things for screen readers (chips "title · location", icon buttons "Delete report.pdf"), and tests query those names.
+- **`openapi.json` and `schema.d.ts`:** after an API schema change, run `uv run provenance openapi` and `npm --prefix apps/web run api:types`.
+- **P6b:**
+  - `SourceOut` has no `stored_file_id`, so the drawer cannot offer "Open original" yet.
+  - Sub-nav pills are 40px on mobile per the brief.

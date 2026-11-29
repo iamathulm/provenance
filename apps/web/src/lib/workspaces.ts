@@ -1,0 +1,41 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { api } from "./api/client";
+import { unwrap } from "./api/errors";
+import type { components } from "./api/schema";
+
+export type Workspace = components["schemas"]["WorkspaceOut"];
+
+export function useWorkspaces() {
+  return useQuery({
+    queryKey: ["workspaces"],
+    queryFn: async () => unwrap(await api.GET("/v1/workspaces")),
+  });
+}
+
+export function useWorkspace(id: string) {
+  return useQuery({
+    queryKey: ["workspaces", id],
+    queryFn: async () =>
+      unwrap(await api.GET("/v1/workspaces/{workspace_id}", { params: { path: { workspace_id: id } } })),
+  });
+}
+
+export function useProfiles() {
+  return useQuery({
+    queryKey: ["profiles"],
+    queryFn: async () => unwrap(await api.GET("/v1/profiles")),
+    staleTime: Infinity,
+  });
+}
+
+export function useCreateWorkspace() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { name: string; profile: string }) =>
+      unwrap(await api.POST("/v1/workspaces", { body })),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["workspaces"] }),
+  });
+}

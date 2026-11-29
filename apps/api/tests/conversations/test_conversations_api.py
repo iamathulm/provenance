@@ -155,3 +155,16 @@ async def test_questions_are_rate_limited_per_user(
 
     assert refused.status_code == 429
     assert refused.json()["error"]["code"] == "rate_limited"
+
+
+async def test_answer_stream_tells_proxies_not_to_buffer(
+    app: FastAPI, client: AsyncClient, harness: Harness, conversation: str
+) -> None:
+    # Compressing or buffering proxies (the web app's /api rewrite, nginx, hosting front ends)
+    # would otherwise hold every event until the answer is finished.
+    use_llm(app, harness, "Land within 90 seconds and swap the pack [S1].")
+
+    response = await client.post(f"{conversation}/messages", json={"question": QUESTION})
+
+    assert "no-transform" in response.headers["cache-control"]
+    assert response.headers["x-accel-buffering"] == "no"

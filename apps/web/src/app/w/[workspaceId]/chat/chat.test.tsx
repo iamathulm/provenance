@@ -1,0 +1,266 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { networkError } from "@/lib/api/errors";
+import { splitCitations, type Citation, type Message } from "@/lib/chat";
+import { reportRequest } from "@/lib/online";
+import { apiError, json, mockApi } from "@/test/api";
+import { renderWithQuery } from "@/test/render";
+
+import { ChatView } from "./chat-view";
+
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, push: vi.fn() }),
+}));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  replace.mockReset();
+  act(() => reportRequest(null));
+});
+
+const WS = "ws-1";
+const BASE = `/v1/workspaces/${WS}/conversations`;
+const QUESTION = "When must the pilot land after a battery fault?";
+
+const S1: Citation = {
+  id: "S1",
+  kind: "chunk",
+  document_id: "d1",
+  version_id: "v1",
+  chunk_id: "c1",
+  title: "Flight operations manual",
+  location: "p. 14",
+  excerpt: "Land within 90 seconds.",
+  support: 0.91,
+  sheet: null,
+  rows: [],
+};
+
+function message(overrides: Partial<Message>): Message {
+  return {
+    id: "m-answer",
+    role: "assistant",
+    content: "Land within 90 seconds [S1].",
+    status: "answered",
+    citations: [S1],
+    guardrails: [],
+    notices: [],
+    route: { kind: "docs", reasons: [] },
+    sql: null,
+    model: "qwen/qwen3.8-27b",
+    prompt_version: "87e075ab0970",
+    latency_ms: 2140,
+    ttft_ms: 1380,
+    feedback: null,
+    correlation_id: "corr-1",
+    created_at: "2026-11-29T00:00:00Z",
+    ...overrides,
+  };
+}
+
+const ASKED: Message = message({ id: "m-question", role: "user", content: QUESTION, status: null, citations: [] });
+
+function sse(events: [string, unknown][], { cut = false } = {}): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const [event, data] of events) {
+        controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      }
+      // error() discards queued chunks, so drop the connection only after they have been read.
+      if (cut) setTimeout(() => controller.error(new TypeError("network error")), 20);
+      else controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+}
+
+function chat(
+  answer: Response | (() => Response),
+  history: Message[] = [],
+  source?: () => Response,
+  // What the server has stored once the ask is over (it stores failed turns too).
+  after: Message[] = [ASKED, message({})],
+) {
+  let asked = false;
+  return mockApi({
+    [`GET /v1/workspaces/${WS}`]: () =>
+      json(200, { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" }),
+    [`GET ${BASE}`]: () => json(200, [{ id: "c1", title: "Battery", created_at: "2026-11-29T00:00:00Z" }]),
+    [`GET ${BASE}/c1/messages`]: () => json(200, asked ? after : history),
+    [`POST ${BASE}/c1/messages`]: () => {
+      asked = true;
+      return typeof answer === "function" ? answer() : answer;
+    },
+    [`GET /v1/workspaces/${WS}/sources/c1`]: source ?? (() =>
+      json(200, {
+        chunk_id: "c1",
+        document_id: "d1",
+        version_id: "v1",
+        document_title: "Flight operations manual",
+        filename: "flight-ops.pdf",
+        anchor: { kind: "page", label: "p. 14", page: 14, slide: null, section_path: null, sheet: null, row_start: null, row_end: null },
+        text: "After a battery fault, land within 90 seconds. Then swap the pack.",
+      })),
+    [`PUT ${BASE}/c1/messages/m-answer/feedback`]: () => json(200, { message_id: "m-answer", rating: "up", comment: null }),
+  });
+}
+
+async function ask(text = QUESTION) {
+  const box = await screen.findByLabelText("Question");
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.keyDown(box, { key: "Enter" });
+}
+
+describe("splitCitations", () => {
+  it("turns markers into citations and keeps unknown ones as text", () => {
+    expect(splitCitations("Land fast [S1]. See [S9].", [S1])).toEqual(["Land fast ", S1, ". See [S9]."]);
+  });
+});
+
+describe("Composer", () => {
+  it("adds a line on Shift+Enter and only sends with text", async () => {
+    const { fetchMock } = chat(sse([]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const box = await screen.findByLabelText("Question");
+    const send = screen.getByRole("button", { name: "Ask" });
+
+    expect(send.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(box, { target: { value: "First line" } });
+    fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+
+    expect(fetchMock.mock.calls.filter(([r]) => (r as Request).method === "POST")).toHaveLength(0);
+    expect(send.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("is paused offline and keeps the draft", async () => {
+    chat(sse([]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    fireEvent.change(await screen.findByLabelText("Question"), { target: { value: "Draft" } });
+
+    act(() => reportRequest(networkError()));
+
+    expect(screen.getByRole("button", { name: "Ask" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText("You're offline")).toBeDefined();
+    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe("Draft");
+  });
+
+  it("offers labelled example questions in an empty conversation", async () => {
+    chat(sse([]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    const examples = await screen.findByRole("group", { name: "Example questions" });
+    const first = within(examples).getAllByRole("button")[0];
+
+    expect(first.tabIndex).toBe(0); // reachable with Tab, not a roving radio
+    fireEvent.click(first);
+    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe(first.textContent);
+  });
+});
+
+describe("Streaming answers", () => {
+  it("announces stages, streams text, then shows the cited answer", async () => {
+    chat(sse([["stage", { stage: "searching" }], ["token", { text: "Land within 90 seconds [S1]." }], ["final", message({})]]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await ask();
+
+    const chip = await screen.findByRole("button", { name: "Flight operations manual · p. 14" });
+    expect(chip).toBeDefined();
+    const live = screen.getByTestId("answer-status");
+    expect(live.getAttribute("aria-live")).toBe("polite");
+    expect(live.textContent).toBe("Answer ready.");
+    expect(screen.getByText("1380 ms")).toBeDefined();
+  });
+
+  it("opens the cited passage and returns focus to the chip", async () => {
+    chat(sse([["final", message({})]]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    await ask();
+    const chip = await screen.findByRole("button", { name: "Flight operations manual · p. 14" });
+
+    fireEvent.click(chip);
+    const drawer = await screen.findByRole("dialog", { name: "flight-ops.pdf" });
+    const mark = await within(drawer).findByText("land within 90 seconds.", { exact: false, selector: "mark" });
+    expect(mark).toBeDefined();
+    fireEvent.keyDown(drawer, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it("says when a cited source was revoked", async () => {
+    chat(sse([["final", message({})]]), [], () => apiError(410, "source_revoked", "Gone."));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    await ask();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Flight operations manual · p. 14" }));
+
+    expect(await screen.findByText("This source is no longer available.")).toBeDefined();
+  });
+
+  it("shows a failed turn once, as the server stored it, with its reference", async () => {
+    const failed = message({
+      id: "m-failed",
+      status: "error",
+      content: "The language model is unavailable.",
+      citations: [],
+      correlation_id: "corr-9",
+      latency_ms: null,
+      ttft_ms: null,
+    });
+    const events: [string, unknown][] = [
+      ["token", { text: "Land within" }],
+      ["error", { code: "llm_unavailable", message: "The language model is unavailable.", correlation_id: "corr-9" }],
+    ];
+    chat(sse(events), [], undefined, [ASKED, failed]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await ask();
+
+    expect(await screen.findByText("corr-9")).toBeDefined();
+    await waitFor(() => expect(screen.getAllByText(QUESTION, { selector: "p" })).toHaveLength(1));
+    expect(screen.getAllByText("Interrupted")).toHaveLength(1);
+    expect(screen.getAllByText("The language model is unavailable.")).toHaveLength(1);
+    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe(QUESTION);
+  });
+
+  it("keeps partial text marked interrupted when nothing was stored", async () => {
+    chat(sse([["token", { text: "Land within" }]], { cut: true }), [], undefined, []);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await ask();
+
+    expect(await screen.findByText("Interrupted")).toBeDefined();
+    expect(screen.getByText("Land within")).toBeDefined();
+    expect(screen.getByText(/The connection dropped before the answer finished\./)).toBeDefined();
+    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe(QUESTION);
+  });
+});
+
+describe("Stored answers", () => {
+  it("shows abstentions as a notice and table answers with their SQL", async () => {
+    chat(sse([]), [
+      ASKED,
+      message({ id: "m-a", status: "abstained", content: "No supporting passage found in workspace.", citations: [] }),
+      message({ id: "m-b", sql: "SELECT SUM(headcount) FROM t_headcount", route: { kind: "table", reasons: [] } }),
+    ]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    expect(await screen.findByText("No supporting passage found in workspace.")).toBeDefined();
+    expect(screen.getByText("Not enough evidence")).toBeDefined();
+    expect(screen.getByRole("figure", { name: "Generated SQL" }).textContent).toContain("SELECT SUM(headcount)");
+  });
+
+  it("records feedback with a pressed state", async () => {
+    chat(sse([]), [ASKED, message({})]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const helpful = await screen.findByRole("button", { name: "Helpful" });
+
+    fireEvent.click(helpful);
+
+    await waitFor(() => expect(helpful.getAttribute("aria-pressed")).toBe("true"));
+  });
+});

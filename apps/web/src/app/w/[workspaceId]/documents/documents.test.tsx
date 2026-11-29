@@ -1,0 +1,206 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { Document } from "@/lib/documents";
+import { networkError } from "@/lib/api/errors";
+import { reportRequest } from "@/lib/online";
+import { apiError, json, mockApi } from "@/test/api";
+import { renderWithQuery } from "@/test/render";
+
+import { DocumentDetail } from "./[documentId]/document-detail";
+import { DocumentList } from "./document-list";
+import { UploadDialog } from "./upload-dialog";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...props }: { href: string; children: ReactNode }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  act(() => reportRequest(null));
+});
+
+const WS = "ws-1";
+
+function doc(id: string, filename: string, status: string, extra: Partial<Document["latest_version"]> = {}): Document {
+  return {
+    id,
+    title: filename,
+    filename,
+    media_type: "application/pdf",
+    created_at: "2026-11-28T00:00:00Z",
+    searchable: status === "ready",
+    active_version_id: status === "ready" ? `v-${id}` : null,
+    latest_version: {
+      id: `v-${id}`,
+      number: 1,
+      status,
+      stage: null,
+      error_code: null,
+      error_message: null,
+      page_count: 3,
+      chunk_count: 7,
+      warnings: [],
+      stored_file_id: `f-${id}`,
+      created_at: "2026-11-28T00:00:00Z",
+      completed_at: null,
+      ...extra,
+    },
+  };
+}
+
+const DOCS = [
+  doc("d1", "report.pdf", "ready"),
+  doc("d2", "deck.pptx", "processing", { stage: "embedding" }),
+  doc("d3", "broken.docx", "failed", { error_message: "The file could not be read." }),
+];
+
+describe("DocumentList", () => {
+  it("shows each file with its type and real status", () => {
+    renderWithQuery(<DocumentList workspaceId={WS} documents={DOCS} />);
+    const row = screen.getByRole("listitem", { name: "report.pdf" });
+
+    expect(within(row).getByText("Indexed")).toBeDefined();
+    expect(within(row).getByText("PDF")).toBeDefined();
+    expect(within(screen.getByRole("listitem", { name: "deck.pptx" })).getByText("Processing")).toBeDefined();
+    expect(screen.getByText("1 of 3 files indexed")).toBeDefined();
+  });
+
+  it("filters by status and by name", () => {
+    renderWithQuery(<DocumentList workspaceId={WS} documents={DOCS} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Failed" }));
+    expect(screen.getAllByRole("listitem").map((li) => li.getAttribute("aria-label"))).toEqual(["broken.docx"]);
+
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    fireEvent.change(screen.getByLabelText("Search documents"), { target: { value: "deck" } });
+    expect(screen.getAllByRole("listitem").map((li) => li.getAttribute("aria-label"))).toEqual(["deck.pptx"]);
+  });
+
+  it("offers a labelled retry on failed rows and calls the API", async () => {
+    const { calls } = mockApi({
+      [`POST /v1/workspaces/${WS}/documents/d3/retry`]: () => json(202, DOCS[2]),
+    });
+    renderWithQuery(<DocumentList workspaceId={WS} documents={DOCS} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry indexing broken.docx" }));
+
+    await waitFor(() => expect(calls.map((c) => c.method)).toEqual(["POST"]));
+    expect(screen.getByText("The file could not be read.")).toBeDefined();
+  });
+
+  it("announces a status change once", () => {
+    const { rerender } = renderWithQuery(<DocumentList workspaceId={WS} documents={DOCS} />);
+    const live = screen.getByTestId("document-announcer");
+    expect(live.getAttribute("aria-live")).toBe("polite");
+    expect(live.textContent).toBe("");
+
+    const ready = [DOCS[0], doc("d2", "deck.pptx", "ready"), DOCS[2]];
+    rerender(<DocumentList workspaceId={WS} documents={ready} />);
+
+    expect(live.textContent).toBe("deck.pptx: Indexed");
+  });
+
+  it("asks before deleting and then deletes", async () => {
+    const { calls } = mockApi({
+      [`DELETE /v1/workspaces/${WS}/documents/d1`]: () => new Response(null, { status: 202 }),
+    });
+    renderWithQuery(<DocumentList workspaceId={WS} documents={DOCS} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete report.pdf" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Delete report.pdf? It is removed from search immediately.")).toBeDefined();
+    expect(calls).toHaveLength(0);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(calls.map((c) => c.method)).toEqual(["DELETE"]));
+  });
+
+  it("pauses upload and delete while offline", () => {
+    renderWithQuery(<DocumentList workspaceId={WS} documents={DOCS} />);
+
+    act(() => reportRequest(networkError()));
+
+    expect(screen.getByRole("button", { name: "Delete report.pdf" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Upload documents" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("explains supported formats and offers one upload action when empty", () => {
+    renderWithQuery(<DocumentList workspaceId={WS} documents={[]} />);
+
+    expect(screen.getByText(/PDF, DOCX, PPTX, TXT, CSV and XLSX up to 10 MB/)).toBeDefined();
+    expect(screen.getAllByRole("button", { name: "Upload documents" })).toHaveLength(1);
+  });
+});
+
+describe("UploadDialog", () => {
+  it("lists validation problems before sending anything", () => {
+    const { fetchMock } = mockApi({});
+    renderWithQuery(<UploadDialog workspaceId={WS} existing={[]} open onOpenChange={() => {}} />);
+
+    fireEvent.change(screen.getByLabelText("Choose files"), {
+      target: { files: [new File(["x"], "photo.png")] },
+    });
+
+    expect(screen.getByText("PDF, DOCX, PPTX, TXT, CSV or XLSX only")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Upload files" }).hasAttribute("disabled")).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows a server rejection on the file's row", async () => {
+    const send = vi.fn(async () => apiError(422, "unsupported_type", "This file type is not supported."));
+    const dialog = renderWithQuery(
+      <UploadDialog workspaceId={WS} existing={[]} open onOpenChange={() => {}} upload={send} />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Choose files"), {
+      target: { files: [new File(["x"], "renamed.pdf")] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
+
+    expect(await screen.findByText("This file type is not supported.")).toBeDefined();
+    expect(dialog.container).toBeDefined();
+  });
+});
+
+describe("DocumentDetail", () => {
+  it("shows anchors and chunks, and opens the original through a signed link", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    mockApi({
+      [`GET /v1/workspaces/${WS}/documents/d1`]: () => json(200, DOCS[0]),
+      [`GET /v1/workspaces/${WS}/documents/d1/chunks`]: () =>
+        json(200, [
+          {
+            id: "c1",
+            ordinal: 0,
+            text: "Land within 90 seconds.",
+            token_count: 5,
+            anchor: { kind: "page", label: "p. 2", page: 2, slide: null, section_path: null, sheet: null, row_start: null, row_end: null },
+          },
+        ]),
+      [`POST /v1/workspaces/${WS}/files/f-d1/link`]: () =>
+        json(200, { url: `/v1/workspaces/${WS}/files/f-d1/raw?expires=1&signature=ab`, expires_at: "2026-11-29T00:00:00Z" }),
+    });
+    renderWithQuery(<DocumentDetail workspaceId={WS} documentId="d1" />);
+
+    expect(await screen.findByRole("heading", { name: "report.pdf" })).toBeDefined();
+    expect(await screen.findByText("p. 2")).toBeDefined();
+    expect(screen.getByText("Land within 90 seconds.")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open original" }));
+
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(
+        `/api/v1/workspaces/${WS}/files/f-d1/raw?expires=1&signature=ab`,
+        "_blank",
+        "noopener",
+      ),
+    );
+  });
+});
