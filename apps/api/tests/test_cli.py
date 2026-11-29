@@ -84,3 +84,22 @@ def test_reports_print_on_a_legacy_windows_console() -> None:
     console.flush()
 
     assert console.buffer.getvalue().decode("cp1252").startswith("Winner leads by ? 0.02")
+
+
+def test_serve_runs_uvicorn_on_a_selector_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    import uvicorn
+
+    seen: dict[str, object] = {}
+
+    async def fake_serve(self: uvicorn.Server, sockets: object = None) -> None:  # noqa: ARG001
+        seen["loop"] = type(asyncio.get_running_loop())
+        seen["port"] = self.config.port
+        seen["host"] = self.config.host
+
+    monkeypatch.setattr(uvicorn.Server, "serve", fake_serve)
+
+    assert main(["serve", "--port", "8123"]) == 0
+    assert issubclass(seen["loop"], asyncio.SelectorEventLoop)  # type: ignore[arg-type]
+    assert (seen["host"], seen["port"]) == ("127.0.0.1", 8123)

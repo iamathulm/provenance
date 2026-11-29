@@ -32,6 +32,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# Non-secret development defaults (public flags only) are committed.
+!.env.development
 
 # vercel
 .vercel

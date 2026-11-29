@@ -18,5 +18,11 @@ const reachability: Middleware = {
   },
 };
 
-export const api = createClient<paths>({ baseUrl: API_BASE, credentials: "same-origin" });
+// Look fetch up per call (not once at import) so tests and polyfills can replace it.
+export const api = createClient<paths>({
+  // Absolute, because Request needs one outside the browser (tests); same origin either way.
+  baseUrl: typeof window === "undefined" ? API_BASE : `${window.location.origin}${API_BASE}`,
+  credentials: "same-origin",
+  fetch: (request) => globalThis.fetch(request),
+});
 api.use(reachability);
