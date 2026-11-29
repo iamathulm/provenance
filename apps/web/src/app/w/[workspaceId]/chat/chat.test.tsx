@@ -103,7 +103,10 @@ function chat(
         filename: "flight-ops.pdf",
         anchor: { kind: "page", label: "p. 14", page: 14, slide: null, section_path: null, sheet: null, row_start: null, row_end: null },
         text: "After a battery fault, land within 90 seconds. Then swap the pack.",
+        stored_file_id: "f1",
       })),
+    [`POST /v1/workspaces/${WS}/files/f1/link`]: () =>
+      json(200, { url: `/v1/workspaces/${WS}/files/f1/raw?expires=1&signature=ab`, expires_at: "2026-11-29T00:00:00Z" }),
     [`PUT ${BASE}/c1/messages/m-answer/feedback`]: () => json(200, { message_id: "m-answer", rating: "up", comment: null }),
   });
 }
@@ -189,6 +192,20 @@ describe("Streaming answers", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(chip);
+  });
+
+  it("opens the original file from the drawer", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    chat(sse([["final", message({})]]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    await ask();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Flight operations manual · p. 14" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open original" }));
+
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(`/api/v1/workspaces/${WS}/files/f1/raw?expires=1&signature=ab`, "_blank", "noopener"),
+    );
   });
 
   it("says when a cited source was revoked", async () => {

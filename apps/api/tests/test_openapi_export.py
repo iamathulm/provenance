@@ -53,3 +53,18 @@ def test_cli_check_exits_nonzero_on_drift(tmp_path: Path) -> None:
 
     assert main(["openapi", "--check", "--out", str(target)]) == 1
     assert target.read_text(encoding="utf-8") == "{}\n"  # --check never writes
+
+
+def test_insight_responses_are_typed() -> None:
+    document = create_app(Settings(_env_file=None)).openapi()
+
+    def response_ref(path: str) -> str:
+        schema = document["paths"][path]["get"]["responses"]["200"]["content"]["application/json"][
+            "schema"
+        ]
+        return str(schema.get("$ref"))
+
+    schemas = document["components"]["schemas"]
+    assert response_ref("/v1/workspaces/{workspace_id}/analytics").endswith("/AnalyticsOut")
+    assert response_ref("/v1/operator/overview").endswith("/OperatorOut")
+    assert "stored_file_id" in schemas["SourceOut"]["properties"]

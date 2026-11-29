@@ -1,11 +1,15 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useState, type RefObject } from "react";
+
+import { Button } from "@/components/ui/button";
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/errors";
 import { useSource, type Citation } from "@/lib/chat";
+import { openOriginal } from "@/lib/documents";
+import { useOnline } from "@/lib/online";
 
 /** The cited passage with the cited part marked; matching ignores case. */
 function Highlighted({ text, excerpt }: { text: string; excerpt: string }) {
@@ -19,6 +23,36 @@ function Highlighted({ text, excerpt }: { text: string; excerpt: string }) {
       <mark className="rounded-xs bg-highlight-citation px-xxs text-ink">{text.slice(start, end)}</mark>
       {text.slice(end)}
     </>
+  );
+}
+
+function OpenOriginal({ workspaceId, fileId }: { workspaceId: string; fileId: string }) {
+  const online = useOnline();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col gap-xs">
+      <Button
+        variant="outline"
+        className="self-start"
+        busy={busy}
+        disabled={!online}
+        onClick={async () => {
+          setBusy(true);
+          setFailed(null);
+          try {
+            await openOriginal(workspaceId, fileId);
+          } catch (error) {
+            setFailed(error instanceof ApiError ? error.message : "The file could not be opened.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Open original
+      </Button>
+      {failed ? <p className="text-sm text-badge-error">{failed}</p> : null}
+    </div>
   );
 }
 
@@ -76,6 +110,7 @@ export function SourceDrawer({ workspaceId, citation, onClose, returnFocus }: Pr
                 <p className="font-mono text-[11px] text-charcoal">
                   support {citation.support.toFixed(2)}
                 </p>
+                <OpenOriginal workspaceId={workspaceId} fileId={source.data.stored_file_id} />
               </>
             )}
           </>

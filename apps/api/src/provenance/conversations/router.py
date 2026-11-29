@@ -52,6 +52,7 @@ from provenance.core.config import Settings
 from provenance.core.context import RequestContext, correlation_id_var
 from provenance.core.errors import AppError
 from provenance.db.engine import DbSession
+from provenance.documents.models import DocumentVersion
 from provenance.documents.router import AnchorOut, anchor_out
 from provenance.guardrails.pii import redact
 from provenance.retrieval.search import Searcher
@@ -141,6 +142,7 @@ class SourceOut(BaseModel):
     filename: str
     anchor: AnchorOut
     text: str
+    stored_file_id: uuid.UUID  # the original file of the cited version, for "Open original"
 
 
 def _conversation_out(conversation: Conversation) -> ConversationOut:
@@ -353,6 +355,7 @@ async def ask(
 @router.get("/sources/{chunk_id}")
 async def source(chunk_id: uuid.UUID, workspace: OwnedWorkspace, db: DbSession) -> SourceOut:
     chunk, document = await resolve_source(db, workspace, chunk_id)
+    version = await db.get_one(DocumentVersion, chunk.version_id)
     return SourceOut(
         chunk_id=chunk.id,
         document_id=document.id,
@@ -361,4 +364,5 @@ async def source(chunk_id: uuid.UUID, workspace: OwnedWorkspace, db: DbSession) 
         filename=document.filename,
         anchor=anchor_out(chunk),
         text=chunk.text,
+        stored_file_id=version.stored_file_id,
     )
