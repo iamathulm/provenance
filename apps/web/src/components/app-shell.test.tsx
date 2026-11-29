@@ -24,8 +24,10 @@ afterEach(() => vi.unstubAllGlobals());
 
 const WORKSPACE = { id: "ws-1", name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" };
 
-function renderShell() {
+function renderShell(operator = false) {
   mockApi({
+    "GET /v1/operator/overview": () =>
+      operator ? json(200, {}) : json(403, { error: { code: "forbidden", message: "No.", correlation_id: "c" } }),
     "GET /v1/auth/me": () => json(200, { id: "u", email: "demo@provenance.local", display_name: "Demo" }),
     "POST /v1/auth/logout": () => new Response(null, { status: 204 }),
   });
@@ -61,6 +63,19 @@ describe("AppShell", () => {
 
     expect(menu.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("dialog", { name: "Navigation" })).toBeDefined();
+  });
+
+  it("links the operator view only for operators", async () => {
+    renderShell(true);
+
+    expect((await screen.findByRole("link", { name: "Operator" })).getAttribute("href")).toBe("/operator");
+  });
+
+  it("hides the operator view from everyone else", async () => {
+    renderShell(false);
+    await screen.findByRole("link", { name: "Account" });
+
+    expect(screen.queryByRole("link", { name: "Operator" })).toBeNull();
   });
 
   it("puts the page content in the main landmark", () => {

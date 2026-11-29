@@ -1,12 +1,13 @@
 "use client";
 
-import { ChartColumn, FileText, Menu, MessageSquare, Search, Settings, UserRound, type LucideIcon } from "lucide-react";
+import { Activity, ChartColumn, FileText, Menu, MessageSquare, Search, Settings, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useOperator } from "@/lib/operator";
 import { useMe, useSignOut } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import type { Workspace } from "@/lib/workspaces";
@@ -25,9 +26,13 @@ function sections(workspaceId: string): Section[] {
 
 function WorkspaceNav({ workspaceId, onNavigate }: { workspaceId: string; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const operator = useOperator();
+  const links = operator.isSuccess
+    ? [...sections(workspaceId), { href: "/operator", label: "Operator", icon: Activity }]
+    : sections(workspaceId);
   return (
     <nav aria-label="Workspace" className="flex flex-col gap-xs p-lg">
-      {sections(workspaceId).map(({ href, label, icon: Icon }) => {
+      {links.map(({ href, label, icon: Icon }) => {
         const current = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link

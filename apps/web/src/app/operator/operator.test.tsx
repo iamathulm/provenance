@@ -1,0 +1,92 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { apiError, json, mockApi } from "@/test/api";
+import { renderWithQuery } from "@/test/render";
+
+import { OperatorView } from "./operator-view";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...props }: { href: string; children: ReactNode }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+afterEach(() => vi.unstubAllGlobals());
+
+function overview(overrides: Record<string, unknown> = {}) {
+  return {
+    services: {
+      database: { ok: true, latency_ms: 1.8 },
+      vector_store: { ok: false, points: null },
+      worker: { active_leases: 0, last_job_at: "2026-11-29T09:23:00Z" },
+      llm: { key_configured: true, cassettes: "off" },
+    },
+    queue: { queued: 2, running: 1, failed: 0 },
+    models: [
+      { model: "qwen/qwen3.8-27b", purpose: "answer", calls_24h: 12, errors_24h: 1, rate_limited_24h: 2, tokens_today: 50_000, tokens_per_day_limit: 200_000 },
+    ],
+    answers_24h: { answered: 9, abstained: 2, blocked: 1, error: 0 },
+    latest_eval: {
+      created_at: "2026-11-28T14:02:31+00:00",
+      git_sha: "875ff1524cbb8a83",
+      domains: {
+        company: { recall_at_5: 0.92, mrr_at_10: 0.847, faithfulness: 0.817, citation_precision: 1, abstention_recall: 1 },
+        research: { recall_at_5: 0.806, mrr_at_10: 0.581, faithfulness: 1, citation_precision: 1, abstention_recall: 1 },
+      },
+    },
+    ...overrides,
+  };
+}
+
+describe("OperatorView", () => {
+  it("reports each service with an icon and text, never healthy when a check failed", async () => {
+    mockApi({ "GET /v1/operator/overview": () => json(200, overview()) });
+    renderWithQuery(<OperatorView />);
+    const services = await screen.findByRole("region", { name: "Services" });
+
+    expect(within(services).getByRole("listitem", { name: "Database" }).textContent).toContain("Healthy");
+    expect(within(services).getByRole("listitem", { name: "Vector store" }).textContent).toContain("Unavailable");
+    expect(within(services).getByRole("listitem", { name: "Language model" }).textContent).toContain("Key configured");
+  });
+
+  it("shows token use against the free-tier daily limit", async () => {
+    mockApi({ "GET /v1/operator/overview": () => json(200, overview()) });
+    renderWithQuery(<OperatorView />);
+    const models = await screen.findByRole("table", { name: "Model usage" });
+
+    expect(within(models).getByText("qwen/qwen3.8-27b")).toBeDefined();
+    expect(within(models).getByText("50,000 / 200,000 (25%)")).toBeDefined();
+  });
+
+  it("compares the latest evaluation per domain and exports it", async () => {
+    const createObjectURL = vi.fn(() => "blob:eval");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    mockApi({ "GET /v1/operator/overview": () => json(200, overview()) });
+    renderWithQuery(<OperatorView />);
+
+    const company = await screen.findByRole("article", { name: "company" });
+    expect(within(company).getByText("0.920")).toBeDefined();
+    expect(screen.getByText(/875ff1524cbb/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Export JSON" }));
+    expect(createObjectURL).toHaveBeenCalled();
+  });
+
+  it("explains missing evaluation reports", async () => {
+    mockApi({ "GET /v1/operator/overview": () => json(200, overview({ latest_eval: null })) });
+    renderWithQuery(<OperatorView />);
+
+    expect(await screen.findByText(/No evaluation reports yet\./)).toBeDefined();
+  });
+
+  it("tells non-operators the page is not for them", async () => {
+    mockApi({ "GET /v1/operator/overview": () => apiError(403, "forbidden", "The operator view is limited to operator accounts.") });
+    renderWithQuery(<OperatorView />);
+
+    expect(await screen.findByText("The operator view is for operator accounts.")).toBeDefined();
+    expect(screen.getByRole("link", { name: "Back to your workspaces" }).getAttribute("href")).toBe("/workspaces");
+  });
+});
