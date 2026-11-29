@@ -5,6 +5,7 @@ import { useId, useState, type DragEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { StarButton } from "@/components/motion/star-button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { toApiError } from "@/lib/api/errors";
 import { useInvalidateDocuments } from "@/lib/documents";
@@ -170,9 +171,9 @@ export function UploadDialog({ workspaceId, existing, open, onOpenChange, upload
           <Button variant="outline" onClick={() => close(false)}>
             {finished ? "Done" : "Cancel"}
           </Button>
-          <Button variant="primary" busy={busy} disabled={!online || sendable.length === 0} onClick={send}>
+          <StarButton tone="primary" busy={busy} disabled={!online || sendable.length === 0} onClick={send}>
             Upload files
-          </Button>
+          </StarButton>
         </div>
         {!online ? <p className="text-sm text-mute">Uploading is paused while you&apos;re offline.</p> : null}
       </DialogContent>

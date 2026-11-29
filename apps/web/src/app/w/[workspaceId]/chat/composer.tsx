@@ -2,7 +2,7 @@
 
 import { useId, type FormEvent, type KeyboardEvent } from "react";
 
-import { Button } from "@/components/ui/button";
+import { StarButton } from "@/components/motion/star-button";
 
 type Props = {
   value: string;
@@ -45,9 +45,9 @@ export function Composer({ value, onChange, onSubmit, busy, online }: Props) {
           onKeyDown={keyDown}
           className="min-h-[48px] flex-1 resize-none bg-transparent px-sm py-xs text-base text-ink outline-none placeholder:text-ash"
         />
-        <Button type="submit" variant="primary" busy={busy} disabled={!ready}>
+        <StarButton type="submit" tone="primary" busy={busy} disabled={!ready}>
           Ask
-        </Button>
+        </StarButton>
       </div>
       <p className="flex justify-between text-xs text-mute">
         <span>{online ? "Enter to ask, Shift+Enter for a new line" : "You're offline"}</span>

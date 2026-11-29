@@ -47,9 +47,9 @@ describe("OperatorView", () => {
     renderWithQuery(<OperatorView />);
     const services = await screen.findByRole("region", { name: "Services" });
 
-    expect(within(services).getByRole("listitem", { name: "Database" }).textContent).toContain("Healthy");
-    expect(within(services).getByRole("listitem", { name: "Vector store" }).textContent).toContain("Unavailable");
-    expect(within(services).getByRole("listitem", { name: "Language model" }).textContent).toContain("Key configured");
+    expect(within(services).getByRole("group", { name: "Database" }).textContent).toContain("Healthy");
+    expect(within(services).getByRole("group", { name: "Vector store" }).textContent).toContain("Unavailable");
+    expect(within(services).getByRole("group", { name: "Language model" }).textContent).toContain("Key configured");
   });
 
   it("shows token use against the free-tier daily limit", async () => {
@@ -99,13 +99,13 @@ describe("OperatorView freshness", () => {
     });
     const { client } = renderWithQuery(<OperatorView />);
     const services = await screen.findByRole("region", { name: "Services" });
-    expect(within(services).getByRole("listitem", { name: "Database" }).textContent).toContain("Healthy");
+    expect(within(services).getByRole("group", { name: "Database" }).textContent).toContain("Healthy");
 
     fail = true;
     await act(() => client.refetchQueries({ queryKey: ["operator"] }));
 
     await waitFor(() =>
-      expect(within(services).getByRole("listitem", { name: "Database" }).textContent).toContain("Unknown"),
+      expect(within(services).getByRole("group", { name: "Database" }).textContent).toContain("Unknown"),
     );
     expect(screen.getByRole("alert").textContent).toContain("could not be refreshed");
     expect(screen.getByText(/Checked at/)).toBeDefined();

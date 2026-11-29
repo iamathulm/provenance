@@ -289,3 +289,17 @@ describe("Stored answers", () => {
     await waitFor(() => expect(helpful.getAttribute("aria-pressed")).toBe("true"));
   });
 });
+
+describe("Thought line", () => {
+  it("lists the stages while answering and folds into a summary when done", async () => {
+    chat(sse([["stage", { stage: "searching" }], ["stage", { stage: "writing" }], ["final", message({})]]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await ask();
+
+    const line = await screen.findByTestId("thought-line");
+    expect(line.getAttribute("aria-hidden")).toBe("true"); // the polite live region announces instead
+    await waitFor(() => expect(screen.getByTestId("thought-line").textContent).toContain("Answered"));
+    expect(screen.getByTestId("thought-line").textContent).toContain("2 steps");
+  });
+});

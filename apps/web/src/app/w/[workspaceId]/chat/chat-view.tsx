@@ -19,6 +19,8 @@ import { useOnline } from "@/lib/online";
 import { useWorkspace } from "@/lib/workspaces";
 
 import { Answer, AnswerText } from "./answer";
+import { Thinking } from "@/components/motion/thinking";
+
 import { Composer } from "./composer";
 import { SourceDrawer } from "./source-drawer";
 
@@ -61,6 +63,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
   // The server stores every finished turn, failed ones included. Once the refetched history has
   // grown past what it held when the question was asked, that stored turn is the record: stop
   // echoing it locally. Only a turn that never reached the store keeps its local partial text.
+  const steps = asking.stages.map((stage) => stageLabel(stage).replace(/…$/, ""));
   const settled = asking.question !== null && !asking.busy && history.length >= baseline + 2;
 
   const examples = EXAMPLES[workspace.data?.profile ?? ""] ?? [];
@@ -116,24 +119,29 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
           message.role === "user" ? (
             <Question key={message.id} text={message.content} />
           ) : (
-            <Answer
-              key={message.id}
-              message={message}
-              onCite={cite}
-              onRate={(rating) => feedback.mutate({ messageId: message.id, rating })}
-            />
+            <div key={message.id} className="flex flex-col gap-sm">
+              {/* The latest streamed answer keeps its folded thought line once it is stored. */}
+              {message.id === asking.final?.id && steps.length > 0 ? (
+                <Thinking label="" steps={steps} working={false} />
+              ) : null}
+              <Answer
+                message={message}
+                onCite={cite}
+                onRate={(rating) => feedback.mutate({ messageId: message.id, rating })}
+              />
+            </div>
           ),
         )}
         {asking.question && !settled ? (
           <>
             <Question text={asking.question} />
+            {asking.busy || asking.final ? (
+              <Thinking label={stageLabel(asking.stage)} steps={steps} working={asking.busy} />
+            ) : null}
             {asking.final ? (
               <Answer message={asking.final} onCite={cite} />
             ) : (
               <div className="flex flex-col gap-md" aria-busy={asking.busy}>
-                {asking.busy ? (
-                  <p className="font-mono text-[11px] text-charcoal">{stageLabel(asking.stage)}</p>
-                ) : null}
                 {asking.partial ? <AnswerText text={asking.partial} citations={[]} onCite={cite} /> : null}
                 {asking.failure ? (
                   <div role="alert" className="flex flex-col gap-xs rounded-md border border-badge-error bg-surface-error p-lg text-sm text-badge-error">

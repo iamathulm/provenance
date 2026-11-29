@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, CircleDashed, ShieldAlert, TriangleAlert, typ
 import { useState } from "react";
 
 import { BarChart } from "@/components/charts";
+import { Bento } from "@/components/motion/bento";
 import { Button } from "@/components/ui/button";
 import { Pills } from "@/components/ui/pills";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,9 +39,9 @@ function ms(value: number | null): string {
 
 function Tile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-xs rounded-md bg-canvas p-xl">
-      <dt className="text-sm text-charcoal">{label}</dt>
-      <dd className="font-display text-2xl leading-[1.2] font-semibold tracking-[-0.35px] text-ink">{value}</dd>
+    <div role="group" aria-label={label} className="flex h-full flex-col justify-between gap-xs">
+      <span className="text-sm text-charcoal">{label}</span>
+      <span className="font-display text-2xl leading-[1.2] font-semibold tracking-[-0.35px] text-ink">{value}</span>
     </div>
   );
 }
@@ -118,12 +119,17 @@ export function AnalyticsView({ workspaceId }: { workspaceId: string }) {
       ) : (
         <>
           <section aria-label="Summary" className="rounded-lg bg-surface-bone p-lg">
-            <dl className="grid gap-md sm:grid-cols-2 xl:grid-cols-4">
-              <Tile label="Questions" value={String(questions)} />
-              <Tile label="Answered" value={answered === null ? "–" : `${answered}%`} />
-              <Tile label="Latency p50 / p95" value={`${ms(data.latency_ms.p50)} / ${ms(data.latency_ms.p95)} ms`} />
-              <Tile label="Feedback" value={`${data.feedback.up} up · ${data.feedback.down} down`} />
-            </dl>
+            <Bento
+              cells={[
+                { id: "questions", content: <Tile label="Questions" value={String(questions)} /> },
+                { id: "answered", content: <Tile label="Answered" value={answered === null ? "–" : `${answered}%`} /> },
+                {
+                  id: "latency",
+                  content: <Tile label="Latency p50 / p95" value={`${ms(data.latency_ms.p50)} / ${ms(data.latency_ms.p95)} ms`} />,
+                },
+                { id: "feedback", content: <Tile label="Feedback" value={`${data.feedback.up} up · ${data.feedback.down} down`} /> },
+              ]}
+            />
             <p className="mt-md font-mono text-[11px] text-charcoal">
               First text p50 / p95: {ms(data.ttft_ms.p50)} / {ms(data.ttft_ms.p95)} ms · updated{" "}
               {TIME.format(analytics.dataUpdatedAt)}

@@ -47,7 +47,8 @@ describe("AnalyticsView", () => {
     setup(json(200, payload()));
     const tiles = await screen.findByRole("region", { name: "Summary" });
 
-    expect(within(tiles).getByText("10")).toBeDefined(); // questions
+    // Each tile is a named group in the bento grid.
+    expect(within(within(tiles).getByRole("group", { name: "Questions" })).getByText("10")).toBeDefined();
     expect(within(tiles).getByText("70%")).toBeDefined(); // answered
     expect(within(tiles).getByText("2140 / 11870 ms")).toBeDefined();
     expect(within(tiles).getByText("3 up · 1 down")).toBeDefined();

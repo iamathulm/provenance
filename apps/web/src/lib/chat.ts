@@ -119,6 +119,7 @@ type AskFailure = { message: string; correlationId?: string };
 type AskState = {
   question: string | null;
   stage: string | null;
+  stages: string[]; // every stage reached, in order, for the thought line
   partial: string;
   final: Message | null;
   failure: AskFailure | null;
@@ -129,6 +130,7 @@ type AskState = {
 const IDLE: AskState = {
   question: null,
   stage: null,
+  stages: [],
   partial: "",
   final: null,
   failure: null,
@@ -176,7 +178,12 @@ export function useAsk(workspaceId: string, conversationId: string) {
         for await (const { event, data } of parseSse(response.body)) {
           if (event === "stage") {
             const stage = (data as { stage: string }).stage;
-            setState((s) => ({ ...s, stage, announcement: stageLabel(stage) }));
+            setState((s) => ({
+              ...s,
+              stage,
+              stages: s.stages.includes(stage) ? s.stages : [...s.stages, stage],
+              announcement: stageLabel(stage),
+            }));
           }
           else if (event === "token") {
             const text = (data as { text: string }).text;

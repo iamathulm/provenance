@@ -111,3 +111,18 @@ describe("CodeBlock", () => {
     expect(screen.getByRole("tabpanel").textContent).toBe("dense 0.82");
   });
 });
+
+describe("primary actions", () => {
+  it("only the chosen primary actions carry the star border", async () => {
+    const { StarButton } = await import("@/components/motion/star-button");
+    render(
+      <>
+        <StarButton tone="primary">Ask</StarButton>
+        <Button variant="dark">Search</Button>
+      </>,
+    );
+
+    expect(screen.getByRole("button", { name: "Ask" }).querySelector("canvas")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Search" }).querySelector("canvas")).toBeNull();
+  });
+});
