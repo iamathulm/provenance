@@ -124,12 +124,14 @@ async def test_revoked_source(
     citation = final["citations"][0]
     base = f"/v1/workspaces/{harness.workspace_id}"
 
+    document = (await client.get(f"{base}/documents/{citation['document_id']}")).json()
     live = await client.get(f"{base}/sources/{citation['chunk_id']}")
     await client.delete(f"{base}/documents/{citation['document_id']}")
     revoked = await client.get(f"{base}/sources/{citation['chunk_id']}")
 
     assert live.status_code == 200
     assert live.json()["anchor"]["label"] == "Battery fault"
+    assert live.json()["stored_file_id"] == document["latest_version"]["stored_file_id"]
     assert revoked.status_code == 410
     assert revoked.json()["error"]["code"] == "source_revoked"
 

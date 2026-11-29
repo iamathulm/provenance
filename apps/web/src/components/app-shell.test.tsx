@@ -24,8 +24,10 @@ afterEach(() => vi.unstubAllGlobals());
 
 const WORKSPACE = { id: "ws-1", name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" };
 
-function renderShell() {
+function renderShell(operator = false) {
   mockApi({
+    "GET /v1/operator/overview": () =>
+      operator ? json(200, {}) : json(403, { error: { code: "forbidden", message: "No.", correlation_id: "c" } }),
     "GET /v1/auth/me": () => json(200, { id: "u", email: "demo@provenance.local", display_name: "Demo" }),
     "POST /v1/auth/logout": () => new Response(null, { status: 204 }),
   });
@@ -37,7 +39,7 @@ function renderShell() {
 }
 
 describe("AppShell", () => {
-  it("marks the current section in the workspace navigation", () => {
+  it("marks the current section in the workspace navigation", async () => {
     renderShell();
     const nav = screen.getByRole("navigation", { name: "Workspace" });
 
@@ -45,6 +47,10 @@ describe("AppShell", () => {
 
     expect(current?.textContent).toBe("Documents");
     expect(nav.querySelector('a[href="/w/ws-1/chat"]')?.textContent).toBe("Chat");
+    expect(nav.querySelector('a[href="/w/ws-1/search"]')?.textContent).toBe("Search Explorer");
+    expect(nav.querySelector('a[href="/w/ws-1/analytics"]')?.textContent).toBe("Analytics");
+    expect(nav.querySelector('a[href="/w/ws-1/settings"]')?.textContent).toBe("Settings");
+    expect((await screen.findByRole("link", { name: "Account" })).getAttribute("href")).toBe("/account");
     expect(screen.getByText("Company KB")).toBeDefined();
   });
 
@@ -57,6 +63,19 @@ describe("AppShell", () => {
 
     expect(menu.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("dialog", { name: "Navigation" })).toBeDefined();
+  });
+
+  it("links the operator view only for operators", async () => {
+    renderShell(true);
+
+    expect((await screen.findByRole("link", { name: "Operator" })).getAttribute("href")).toBe("/operator");
+  });
+
+  it("hides the operator view from everyone else", async () => {
+    renderShell(false);
+    await screen.findByRole("link", { name: "Account" });
+
+    expect(screen.queryByRole("link", { name: "Operator" })).toBeNull();
   });
 
   it("puts the page content in the main landmark", () => {

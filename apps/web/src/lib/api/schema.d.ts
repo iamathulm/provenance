@@ -460,6 +460,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalyticsOut */
+        AnalyticsOut: {
+            /** Days */
+            days: number;
+            /** Degraded Answers */
+            degraded_answers: number;
+            /** Documents */
+            documents: {
+                [key: string]: number;
+            };
+            feedback: components["schemas"]["Feedback"];
+            /** Guardrails */
+            guardrails: components["schemas"]["GuardrailCount"][];
+            latency_ms: components["schemas"]["Percentiles"];
+            /** Questions By Day */
+            questions_by_day: components["schemas"]["DayCount"][];
+            /** Statuses */
+            statuses: {
+                [key: string]: number;
+            };
+            /** Top Documents */
+            top_documents: components["schemas"]["TopDocument"][];
+            ttft_ms: components["schemas"]["Percentiles"];
+        };
         /** AnchorOut */
         AnchorOut: {
             /** Kind */
@@ -555,6 +579,23 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** DatabaseHealth */
+        DatabaseHealth: {
+            /** Latency Ms */
+            latency_ms: number;
+            /** Ok */
+            ok: boolean;
+        };
+        /** DayCount */
+        DayCount: {
+            /** Count */
+            count: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
         /** DemoLoginIn */
         DemoLoginIn: {
             /**
@@ -587,6 +628,13 @@ export interface components {
             searchable: boolean;
             /** Title */
             title: string;
+        };
+        /** Feedback */
+        Feedback: {
+            /** Down */
+            down: number;
+            /** Up */
+            up: number;
         };
         /** FeedbackIn */
         FeedbackIn: {
@@ -622,6 +670,15 @@ export interface components {
             expires_at: string;
             /** Url */
             url: string;
+        };
+        /** GuardrailCount */
+        GuardrailCount: {
+            /** Action */
+            action: string;
+            /** Count */
+            count: number;
+            /** Name */
+            name: string;
         };
         /** GuardrailOut */
         GuardrailOut: {
@@ -675,6 +732,26 @@ export interface components {
              */
             version_id: string;
         };
+        /** LatestEval */
+        LatestEval: {
+            /** Created At */
+            created_at: string;
+            /** Domains */
+            domains: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Git Sha */
+            git_sha: string;
+        };
+        /** LlmHealth */
+        LlmHealth: {
+            /** Cassettes */
+            cassettes: string;
+            /** Key Configured */
+            key_configured: boolean;
+        };
         /** LoginIn */
         LoginIn: {
             /** Email */
@@ -726,6 +803,45 @@ export interface components {
             status: string | null;
             /** Ttft Ms */
             ttft_ms: number | null;
+        };
+        /** ModelUsage */
+        ModelUsage: {
+            /** Calls 24H */
+            calls_24h: number;
+            /** Errors 24H */
+            errors_24h: number;
+            /** Model */
+            model: string;
+            /** Purpose */
+            purpose: string;
+            /** Rate Limited 24H */
+            rate_limited_24h: number;
+            /** Tokens Per Day Limit */
+            tokens_per_day_limit: number;
+            /** Tokens Today */
+            tokens_today: number;
+        };
+        /** OperatorOut */
+        OperatorOut: {
+            /** Answers 24H */
+            answers_24h: {
+                [key: string]: number;
+            };
+            latest_eval: components["schemas"]["LatestEval"] | null;
+            /** Models */
+            models: components["schemas"]["ModelUsage"][];
+            /** Queue */
+            queue: {
+                [key: string]: number;
+            };
+            services: components["schemas"]["Services"];
+        };
+        /** Percentiles */
+        Percentiles: {
+            /** P50 */
+            p50: number | null;
+            /** P95 */
+            p95: number | null;
         };
         /** ProfileOut */
         ProfileOut: {
@@ -845,6 +961,13 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** Services */
+        Services: {
+            database: components["schemas"]["DatabaseHealth"];
+            llm: components["schemas"]["LlmHealth"];
+            vector_store: components["schemas"]["VectorStoreHealth"];
+            worker: components["schemas"]["WorkerHealth"];
+        };
         /** SourceOut */
         SourceOut: {
             anchor: components["schemas"]["AnchorOut"];
@@ -862,6 +985,11 @@ export interface components {
             document_title: string;
             /** Filename */
             filename: string;
+            /**
+             * Stored File Id
+             * Format: uuid
+             */
+            stored_file_id: string;
             /** Text */
             text: string;
             /**
@@ -895,6 +1023,18 @@ export interface components {
             /** Sql Name */
             sql_name: string;
         };
+        /** TopDocument */
+        TopDocument: {
+            /** Citations */
+            citations: number;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Title */
+            title: string;
+        };
         /** UserOut */
         UserOut: {
             /** Display Name */
@@ -919,6 +1059,13 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VectorStoreHealth */
+        VectorStoreHealth: {
+            /** Ok */
+            ok: boolean;
+            /** Points */
+            points: number | null;
         };
         /** VersionOut */
         VersionOut: {
@@ -957,6 +1104,13 @@ export interface components {
             warnings: {
                 [key: string]: unknown;
             }[];
+        };
+        /** WorkerHealth */
+        WorkerHealth: {
+            /** Active Leases */
+            active_leases: number;
+            /** Last Job At */
+            last_job_at: string | null;
         };
         /** WorkspaceCreate */
         WorkspaceCreate: {
@@ -1195,9 +1349,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OperatorOut"];
                 };
             };
         };
@@ -1360,9 +1512,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AnalyticsOut"];
                 };
             };
             /** @description Validation Error */

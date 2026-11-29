@@ -65,3 +65,32 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Landing page frame (design-taste layout rules): one container for the nav, every section and the
+ * footer, with equal margins (80px at 1440, 24px on a phone), and sections one screen tall.
+ */
+@layer components {
+  .wrap {
+    --gut: 24px;
+    width: min(100% - 2 * var(--gut), 1280px);
+    margin-inline: auto;
+  }
+  @media (min-width: 1024px) {
+    .wrap {
+      --gut: 80px;
+    }
+  }
+  .screen {
+    display: flex;
+    flex-direction: column;
+    min-height: 100lvh;
+    padding-block: var(--spacing-xxxl);
+  }
+  @media (min-width: 640px) {
+    .screen {
+      min-height: calc(var(--h, 1) * 100svh);
+      padding-block: var(--spacing-section);
+    }
+  }
+}

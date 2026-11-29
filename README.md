@@ -21,4 +21,4 @@ npm --prefix apps/web install
 npm --prefix apps/web run dev                   # web app on http://localhost:3000
 ```
 
-Open http://localhost:3000/sign-in and choose **Continue as demo user**. The web app reaches the API through its own `/api` path, proxied to `API_ORIGIN` (default `http://127.0.0.1:8000`), so the session cookie stays first-party.
+Open http://localhost:3000/sign-in and choose **Continue as demo user**. The web app reaches the API through its own `/api` path, proxied to `API_ORIGIN` (default `http://127.0.0.1:8000`), so the session cookie stays first-party. The Operator view is limited to the emails in `OPERATOR_EMAILS` (the demo user by default).

@@ -1,6 +1,76 @@
 {
   "components": {
     "schemas": {
+      "AnalyticsOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "degraded_answers": {
+            "title": "Degraded Answers",
+            "type": "integer"
+          },
+          "documents": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Documents",
+            "type": "object"
+          },
+          "feedback": {
+            "$ref": "#/components/schemas/Feedback"
+          },
+          "guardrails": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailCount"
+            },
+            "title": "Guardrails",
+            "type": "array"
+          },
+          "latency_ms": {
+            "$ref": "#/components/schemas/Percentiles"
+          },
+          "questions_by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Questions By Day",
+            "type": "array"
+          },
+          "statuses": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Statuses",
+            "type": "object"
+          },
+          "top_documents": {
+            "items": {
+              "$ref": "#/components/schemas/TopDocument"
+            },
+            "title": "Top Documents",
+            "type": "array"
+          },
+          "ttft_ms": {
+            "$ref": "#/components/schemas/Percentiles"
+          }
+        },
+        "required": [
+          "days",
+          "questions_by_day",
+          "statuses",
+          "latency_ms",
+          "ttft_ms",
+          "feedback",
+          "guardrails",
+          "top_documents",
+          "documents",
+          "degraded_answers"
+        ],
+        "title": "AnalyticsOut",
+        "type": "object"
+      },
       "AnchorOut": {
         "properties": {
           "kind": {
@@ -289,6 +359,43 @@
         "title": "ConversationOut",
         "type": "object"
       },
+      "DatabaseHealth": {
+        "properties": {
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "latency_ms"
+        ],
+        "title": "DatabaseHealth",
+        "type": "object"
+      },
+      "DayCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "count"
+        ],
+        "title": "DayCount",
+        "type": "object"
+      },
       "DemoLoginIn": {
         "properties": {
           "account": {
@@ -359,6 +466,24 @@
           "latest_version"
         ],
         "title": "DocumentOut",
+        "type": "object"
+      },
+      "Feedback": {
+        "properties": {
+          "down": {
+            "title": "Down",
+            "type": "integer"
+          },
+          "up": {
+            "title": "Up",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "up",
+          "down"
+        ],
+        "title": "Feedback",
         "type": "object"
       },
       "FeedbackIn": {
@@ -442,6 +567,29 @@
           "expires_at"
         ],
         "title": "FileLinkOut",
+        "type": "object"
+      },
+      "GuardrailCount": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "action",
+          "count"
+        ],
+        "title": "GuardrailCount",
         "type": "object"
       },
       "GuardrailOut": {
@@ -553,6 +701,53 @@
           "scores"
         ],
         "title": "HitOut",
+        "type": "object"
+      },
+      "LatestEval": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "domains": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "title": "Domains",
+            "type": "object"
+          },
+          "git_sha": {
+            "title": "Git Sha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "git_sha",
+          "domains"
+        ],
+        "title": "LatestEval",
+        "type": "object"
+      },
+      "LlmHealth": {
+        "properties": {
+          "cassettes": {
+            "title": "Cassettes",
+            "type": "string"
+          },
+          "key_configured": {
+            "title": "Key Configured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key_configured",
+          "cassettes"
+        ],
+        "title": "LlmHealth",
         "type": "object"
       },
       "LoginIn": {
@@ -753,6 +948,128 @@
           "created_at"
         ],
         "title": "MessageOut",
+        "type": "object"
+      },
+      "ModelUsage": {
+        "properties": {
+          "calls_24h": {
+            "title": "Calls 24H",
+            "type": "integer"
+          },
+          "errors_24h": {
+            "title": "Errors 24H",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "rate_limited_24h": {
+            "title": "Rate Limited 24H",
+            "type": "integer"
+          },
+          "tokens_per_day_limit": {
+            "title": "Tokens Per Day Limit",
+            "type": "integer"
+          },
+          "tokens_today": {
+            "title": "Tokens Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "purpose",
+          "calls_24h",
+          "errors_24h",
+          "rate_limited_24h",
+          "tokens_today",
+          "tokens_per_day_limit"
+        ],
+        "title": "ModelUsage",
+        "type": "object"
+      },
+      "OperatorOut": {
+        "properties": {
+          "answers_24h": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Answers 24H",
+            "type": "object"
+          },
+          "latest_eval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestEval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsage"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "queue": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Queue",
+            "type": "object"
+          },
+          "services": {
+            "$ref": "#/components/schemas/Services"
+          }
+        },
+        "required": [
+          "services",
+          "queue",
+          "models",
+          "answers_24h",
+          "latest_eval"
+        ],
+        "title": "OperatorOut",
+        "type": "object"
+      },
+      "Percentiles": {
+        "properties": {
+          "p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50"
+          },
+          "p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95"
+          }
+        },
+        "required": [
+          "p50",
+          "p95"
+        ],
+        "title": "Percentiles",
         "type": "object"
       },
       "ProfileOut": {
@@ -1109,6 +1426,30 @@
         "title": "SearchOut",
         "type": "object"
       },
+      "Services": {
+        "properties": {
+          "database": {
+            "$ref": "#/components/schemas/DatabaseHealth"
+          },
+          "llm": {
+            "$ref": "#/components/schemas/LlmHealth"
+          },
+          "vector_store": {
+            "$ref": "#/components/schemas/VectorStoreHealth"
+          },
+          "worker": {
+            "$ref": "#/components/schemas/WorkerHealth"
+          }
+        },
+        "required": [
+          "database",
+          "vector_store",
+          "worker",
+          "llm"
+        ],
+        "title": "Services",
+        "type": "object"
+      },
       "SourceOut": {
         "properties": {
           "anchor": {
@@ -1132,6 +1473,11 @@
             "title": "Filename",
             "type": "string"
           },
+          "stored_file_id": {
+            "format": "uuid",
+            "title": "Stored File Id",
+            "type": "string"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -1149,7 +1495,8 @@
           "document_title",
           "filename",
           "anchor",
-          "text"
+          "text",
+          "stored_file_id"
         ],
         "title": "SourceOut",
         "type": "object"
@@ -1204,6 +1551,30 @@
           "row_count"
         ],
         "title": "TableOut",
+        "type": "object"
+      },
+      "TopDocument": {
+        "properties": {
+          "citations": {
+            "title": "Citations",
+            "type": "integer"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "citations"
+        ],
+        "title": "TopDocument",
         "type": "object"
       },
       "UserOut": {
@@ -1268,6 +1639,31 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VectorStoreHealth": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          }
+        },
+        "required": [
+          "ok",
+          "points"
+        ],
+        "title": "VectorStoreHealth",
         "type": "object"
       },
       "VersionOut": {
@@ -1386,6 +1782,32 @@
           "completed_at"
         ],
         "title": "VersionOut",
+        "type": "object"
+      },
+      "WorkerHealth": {
+        "properties": {
+          "active_leases": {
+            "title": "Active Leases",
+            "type": "integer"
+          },
+          "last_job_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Job At"
+          }
+        },
+        "required": [
+          "active_leases",
+          "last_job_at"
+        ],
+        "title": "WorkerHealth",
         "type": "object"
       },
       "WorkspaceCreate": {
@@ -1688,9 +2110,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Overview V1 Operator Overview Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OperatorOut"
                 }
               }
             },
@@ -1919,9 +2339,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Analytics V1 Workspaces  Workspace Id  Analytics Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AnalyticsOut"
                 }
               }
             },
