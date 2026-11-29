@@ -1,0 +1,119 @@
+import { render, screen } from "@testing-library/react";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const props: Record<string, Record<string, unknown>> = {};
+function capture(name: string) {
+  return function Fake(p: Record<string, unknown> & { children?: ReactNode }) {
+    props[name] = p;
+    const Tag = (p.as as "button" | undefined) ?? "div";
+    const { children, as: _as, ...rest } = p;
+    void _as;
+    const domSafe = Object.fromEntries(
+      Object.entries(rest).filter(([k]) => k === "className" || k === "disabled" || k.startsWith("aria-") || k === "type" || k === "onClick"),
+    );
+    return <Tag data-kit={name} {...domSafe}>{children}</Tag>;
+  };
+}
+vi.mock("@/components/bits/ClickSpark", () => ({ default: capture("ClickSpark") }));
+vi.mock("@/components/bits/StarBorder", () => ({ default: capture("StarBorder") }));
+vi.mock("@/components/bits/Particles", () => ({ default: capture("Particles") }));
+vi.mock("@/components/bits/ScrollReveal", () => ({ default: capture("ScrollReveal") }));
+vi.mock("@/components/bits/AnimatedContent", () => ({ default: capture("AnimatedContent") }));
+
+import { ParticlesField } from "./particles-field";
+import { useReducedMotion } from "./reduced-motion";
+import { Reveal, RevealHeading } from "./reveal";
+import { SparkLayer } from "./spark";
+import { StarButton } from "./star-button";
+
+function mockReducedMotion(reduce: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: reduce && query.includes("reduce"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+function Probe() {
+  return <p>{useReducedMotion() ? "reduce" : "full"}</p>;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  for (const key of Object.keys(props)) delete props[key];
+});
+
+describe("motion wrappers", () => {
+  it("reads the reduced-motion preference", () => {
+    mockReducedMotion(true);
+    render(<Probe />);
+
+    expect(screen.getByText("reduce")).toBeDefined();
+  });
+
+  it("sparks only on buttons, in the button's own colour, and not at all under reduced motion", () => {
+    mockReducedMotion(false);
+    const { unmount } = render(<SparkLayer>app</SparkLayer>);
+    expect(props.ClickSpark).toMatchObject({ targets: expect.stringContaining("button"), sparkColor: "currentColor", glow: 0, disabled: false });
+    unmount();
+
+    mockReducedMotion(true);
+    render(<SparkLayer>app</SparkLayer>);
+    expect(props.ClickSpark.disabled).toBe(true);
+  });
+
+  it("shows the star only on hover or focus, without glow, and keeps the button's name and busy state", () => {
+    mockReducedMotion(false);
+    render(
+      <StarButton tone="primary" busy>
+        Ask
+      </StarButton>,
+    );
+
+    expect(props.StarBorder).toMatchObject({ hover: "reveal", glow: 0, sparkle: false, stars: 1 });
+    const button = screen.getByRole("button", { name: "Ask" });
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("keeps the particle field calm and hidden from assistive tech", () => {
+    mockReducedMotion(false);
+    const { container } = render(<ParticlesField />);
+
+    expect(container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+    expect(props.Particles).toMatchObject({ glow: 0, connections: false, moveParticlesOnHover: false, clickBurst: false });
+    expect(props.Particles.particleCount as number).toBeLessThanOrEqual(80);
+  });
+
+  it("reveals headings and sections once, on entering, without tilt or heavy blur", () => {
+    mockReducedMotion(false);
+    render(
+      <>
+        <RevealHeading className="text-ink">How a question is answered</RevealHeading>
+        <Reveal>
+          <p>Body</p>
+        </Reveal>
+      </>,
+    );
+
+    expect(props.ScrollReveal).toMatchObject({ mode: "enter", effect: "rise", children: "How a question is answered" });
+    expect(props.ScrollReveal.blurStrength as number).toBeLessThanOrEqual(4);
+    expect(props.AnimatedContent).toMatchObject({ once: true, tilt: 0, rotate: 0, scale: 1, blur: 0, distance: 24 });
+    expect(screen.getByText("Body")).toBeDefined();
+  });
+
+  it("keeps colours in tokens in the wrappers, and Hugeicons out of the kit", () => {
+    const motionDir = __dirname;
+    for (const file of readdirSync(motionDir).filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"))) {
+      expect(readFileSync(join(motionDir, file), "utf8")).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    }
+    const bits = join(motionDir, "..", "bits");
+    for (const file of readdirSync(bits)) {
+      expect(readFileSync(join(bits, file), "utf8")).not.toContain("@hugeicons");
+    }
+  });
+});
