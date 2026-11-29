@@ -45,6 +45,7 @@ describe("AppShell", () => {
 
     expect(current?.textContent).toBe("Documents");
     expect(nav.querySelector('a[href="/w/ws-1/chat"]')?.textContent).toBe("Chat");
+    expect(nav.querySelector('a[href="/w/ws-1/search"]')?.textContent).toBe("Search Explorer");
     expect(screen.getByText("Company KB")).toBeDefined();
   });
 
