@@ -11,7 +11,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
-from typing import Any
+from typing import Literal
 
 import structlog
 from fastapi import APIRouter, Request, status
@@ -76,15 +76,42 @@ class MessageIn(BaseModel):
     question: str = Field(min_length=1, max_length=2_000)
 
 
+class CitationOut(BaseModel):
+    id: str  # the [S1] marker the answer text uses
+    kind: Literal["chunk", "rows"]
+    document_id: uuid.UUID
+    version_id: uuid.UUID | None
+    chunk_id: uuid.UUID | None
+    title: str
+    location: str
+    excerpt: str
+    support: float
+    sheet: str | None
+    rows: list[int]
+
+
+class GuardrailOut(BaseModel):
+    name: str
+    stage: Literal["input", "context", "output"]
+    action: Literal["flag", "redact", "block", "quarantine"]
+    rule: str
+    detail: str
+
+
+class RouteOut(BaseModel):
+    kind: Literal["docs", "table", "both"]
+    reasons: list[str]
+
+
 class MessageOut(BaseModel):
     id: uuid.UUID
     role: str
     content: str
     status: str | None
-    citations: list[dict[str, Any]]
-    guardrails: list[dict[str, Any]]
+    citations: list[CitationOut]
+    guardrails: list[GuardrailOut]
     notices: list[str]
-    route: dict[str, Any] | None
+    route: RouteOut | None
     sql: str | None
     model: str | None
     prompt_version: str | None
@@ -127,10 +154,10 @@ def _message_out(message: Message, feedback: str | None = None) -> MessageOut:
         role=message.role,
         content=message.content,
         status=message.status,
-        citations=message.citations or [],
-        guardrails=message.guardrails or [],
+        citations=[CitationOut.model_validate(c) for c in message.citations or []],
+        guardrails=[GuardrailOut.model_validate(g) for g in message.guardrails or []],
         notices=message.notices or [],
-        route=message.route,
+        route=RouteOut.model_validate(message.route) if message.route else None,
         sql=message.sql,
         model=message.model,
         prompt_version=message.prompt_version,

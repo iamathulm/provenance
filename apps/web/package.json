@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "knip": "knip"
+    "knip": "knip",
+    "api:types": "openapi-typescript src/lib/api/openapi.json -o src/lib/api/schema.d.ts"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -30,6 +31,7 @@
     "eslint-config-next": "16.4.6",
     "jsdom": "^31.0.1",
     "knip": "^6.48.0",
+    "openapi-typescript": "^7.13.0",
     "tailwindcss": "4.3.5",
     "typescript": "^5",
     "vite-tsconfig-paths": "^6.1.1",
