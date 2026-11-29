@@ -54,6 +54,7 @@ function message(overrides: Partial<Message>): Message {
     latency_ms: 2140,
     ttft_ms: 1380,
     feedback: null,
+    correlation_id: "corr-1",
     created_at: "2026-11-29T00:00:00Z",
     ...overrides,
   };
@@ -68,7 +69,8 @@ function sse(events: [string, unknown][], { cut = false } = {}): Response {
       for (const [event, data] of events) {
         controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
       }
-      if (cut) controller.error(new TypeError("network error"));
+      // error() discards queued chunks, so drop the connection only after they have been read.
+      if (cut) setTimeout(() => controller.error(new TypeError("network error")), 20);
       else controller.close();
     },
   });
@@ -79,13 +81,15 @@ function chat(
   answer: Response | (() => Response),
   history: Message[] = [],
   source?: () => Response,
+  // What the server has stored once the ask is over (it stores failed turns too).
+  after: Message[] = [ASKED, message({})],
 ) {
   let asked = false;
   return mockApi({
     [`GET /v1/workspaces/${WS}`]: () =>
       json(200, { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" }),
     [`GET ${BASE}`]: () => json(200, [{ id: "c1", title: "Battery", created_at: "2026-11-29T00:00:00Z" }]),
-    [`GET ${BASE}/c1/messages`]: () => json(200, asked ? [ASKED, message({})] : history),
+    [`GET ${BASE}/c1/messages`]: () => json(200, asked ? after : history),
     [`POST ${BASE}/c1/messages`]: () => {
       asked = true;
       return typeof answer === "function" ? answer() : answer;
@@ -147,7 +151,12 @@ describe("Composer", () => {
     chat(sse([]));
     renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
 
-    expect(await screen.findByRole("radiogroup", { name: "Example questions" })).toBeDefined();
+    const examples = await screen.findByRole("group", { name: "Example questions" });
+    const first = within(examples).getAllByRole("button")[0];
+
+    expect(first.tabIndex).toBe(0); // reachable with Tab, not a roving radio
+    fireEvent.click(first);
+    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe(first.textContent);
   });
 });
 
@@ -192,27 +201,42 @@ describe("Streaming answers", () => {
     expect(await screen.findByText("This source is no longer available.")).toBeDefined();
   });
 
-  it("keeps partial text marked interrupted when the stream fails", async () => {
-    chat(sse([["token", { text: "Land within" }], ["error", { code: "llm_unavailable", message: "The language model is unavailable.", correlation_id: "corr-9" }]]));
+  it("shows a failed turn once, as the server stored it, with its reference", async () => {
+    const failed = message({
+      id: "m-failed",
+      status: "error",
+      content: "The language model is unavailable.",
+      citations: [],
+      correlation_id: "corr-9",
+      latency_ms: null,
+      ttft_ms: null,
+    });
+    const events: [string, unknown][] = [
+      ["token", { text: "Land within" }],
+      ["error", { code: "llm_unavailable", message: "The language model is unavailable.", correlation_id: "corr-9" }],
+    ];
+    chat(sse(events), [], undefined, [ASKED, failed]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await ask();
+
+    expect(await screen.findByText("corr-9")).toBeDefined();
+    await waitFor(() => expect(screen.getAllByText(QUESTION, { selector: "p" })).toHaveLength(1));
+    expect(screen.getAllByText("Interrupted")).toHaveLength(1);
+    expect(screen.getAllByText("The language model is unavailable.")).toHaveLength(1);
+    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe(QUESTION);
+  });
+
+  it("keeps partial text marked interrupted when nothing was stored", async () => {
+    chat(sse([["token", { text: "Land within" }]], { cut: true }), [], undefined, []);
     renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
 
     await ask();
 
     expect(await screen.findByText("Interrupted")).toBeDefined();
     expect(screen.getByText("Land within")).toBeDefined();
-    expect(screen.getByText(/The language model is unavailable\./)).toBeDefined();
-    expect(screen.getByText("corr-9")).toBeDefined();
-    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe(QUESTION);
-  });
-
-  it("treats a dropped connection the same way", async () => {
-    chat(sse([["token", { text: "Land within" }]], { cut: true }));
-    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
-
-    await ask();
-
-    expect(await screen.findByText("Interrupted")).toBeDefined();
     expect(screen.getByText(/The connection dropped before the answer finished\./)).toBeDefined();
+    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe(QUESTION);
   });
 });
 

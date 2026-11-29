@@ -75,6 +75,11 @@ describe("safeNext", () => {
     ["//evil.example", "/workspaces"],
     ["https://evil.example", "/workspaces"],
     ["/\\evil.example", "/workspaces"],
+    // URL parsing strips tabs and newlines, so these would resolve to https://evil.example/.
+    ["/\t/evil.example", "/workspaces"],
+    ["/\n/evil.example", "/workspaces"],
+    ["/\r/evil.example", "/workspaces"],
+    ["/w/1/chat?x=1#top", "/w/1/chat?x=1#top"],
   ])("maps %s to %s", (next, expected) => {
     expect(safeNext(next)).toBe(expected);
   });

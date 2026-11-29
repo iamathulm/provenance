@@ -26,8 +26,29 @@ function onOffline(): void {
   notify();
 }
 
+const PROBE_MS = 5_000;
+let probe: ReturnType<typeof setInterval> | null = null;
+
+/** While the API is unreachable nothing else may ask again (actions are disabled), so poll it. */
+function probeUntilReachable(): void {
+  if (probe !== null) return;
+  probe = setInterval(async () => {
+    try {
+      const response = await fetch(`${window.location.origin}/api/healthz`, { cache: "no-store" });
+      if (response.ok) reportRequest(null);
+    } catch {
+      // still unreachable; try again on the next tick
+    }
+  }, PROBE_MS);
+}
+
 export function reportRequest(error: ApiError | null): void {
   const next = error?.code === "offline";
+  if (next && probe === null && typeof window !== "undefined") probeUntilReachable();
+  if (!next && probe !== null) {
+    clearInterval(probe);
+    probe = null;
+  }
   if (next !== unreachable) {
     unreachable = next;
     notify();

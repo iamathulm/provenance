@@ -118,6 +118,7 @@ class MessageOut(BaseModel):
     latency_ms: float | None
     ttft_ms: float | None
     feedback: Rating | None  # the current user's rating
+    correlation_id: str | None  # the request that produced it; shown with failed answers
     created_at: datetime
 
 
@@ -164,6 +165,7 @@ def _message_out(message: Message, feedback: str | None = None) -> MessageOut:
         latency_ms=message.latency_ms,
         ttft_ms=message.ttft_ms,
         feedback=feedback,
+        correlation_id=message.correlation_id,
         created_at=message.created_at,
     )
 

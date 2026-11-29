@@ -8,12 +8,22 @@ import { unwrap } from "./api/errors";
 const ME_KEY = ["me"] as const;
 const HOME = "/workspaces";
 
-/** Only same-origin paths survive the round trip through sign-in (no open redirects). */
+/**
+ * Only same-origin paths survive the round trip through sign-in (no open redirects). The value is
+ * resolved the way the router will resolve it: URL parsing drops tabs and newlines, so "/\t/evil"
+ * becomes "//evil" and leaves the site; comparing origins after parsing catches every such trick.
+ */
 export function safeNext(next: string | null): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) {
+  if (!next || !next.startsWith("/")) return HOME;
+  const base = typeof window === "undefined" ? "http://localhost" : window.location.origin;
+  let target: URL;
+  try {
+    target = new URL(next, base);
+  } catch {
     return HOME;
   }
-  return next;
+  if (target.origin !== new URL(base).origin) return HOME;
+  return `${target.pathname}${target.search}${target.hash}`;
 }
 
 export function useMe() {

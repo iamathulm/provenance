@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/errors";
@@ -60,5 +60,70 @@ describe("SessionGate", () => {
     );
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/sign-in?next=%2Fw%2F1%2Fchat"));
+  });
+});
+
+function ExpiringMutation() {
+  const mutation = useMutation({
+    mutationFn: async () => {
+      throw new ApiError(401, "unauthenticated", "Sign in to continue.");
+    },
+  });
+  return (
+    <button type="button" onClick={() => mutation.mutate()}>
+      Save
+    </button>
+  );
+}
+
+describe("SessionGate on expiry", () => {
+  it("redirects when a mutation finds the session expired", async () => {
+    mockApi({ "GET /v1/auth/me": () => json(200, { id: "u", email: "a@b.example", display_name: "A" }) });
+    renderWithQuery(
+      <SessionGate>
+        <ExpiringMutation />
+      </SessionGate>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/sign-in?next=%2Fw%2F1%2Fchat"));
+  });
+
+  it("drops the expired user's cached data before redirecting", async () => {
+    mockApi({ "GET /v1/auth/me": () => apiError(401, "unauthenticated", "Sign in to continue.") });
+    const { client } = renderWithQuery(
+      <SessionGate>
+        <p>Workspace content</p>
+      </SessionGate>,
+    );
+    client.setQueryData(["workspaces"], [{ id: "ws-private" }]);
+
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+
+    expect(client.getQueryData(["workspaces"])).toBeUndefined();
+  });
+
+  it("explains a failed session check instead of loading forever", async () => {
+    let calls = 0;
+    mockApi({
+      "GET /v1/auth/me": () => {
+        calls += 1;
+        return calls === 1
+          ? apiError(503, "unavailable", "Service unavailable.")
+          : json(200, { id: "u", email: "a@b.example", display_name: "A" });
+      },
+    });
+    renderWithQuery(
+      <SessionGate>
+        <p>Workspace content</p>
+      </SessionGate>,
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toContain("could not be checked");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Workspace content")).toBeDefined();
+    expect(replace).not.toHaveBeenCalled();
   });
 });

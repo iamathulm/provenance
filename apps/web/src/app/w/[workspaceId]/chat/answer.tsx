@@ -54,7 +54,7 @@ function Status({ message }: { message: Message }) {
     return (
       <span className="inline-flex items-center gap-xs self-start rounded-full border border-badge-error bg-surface-error px-[10px] py-xs text-xs text-badge-error">
         <CircleAlert aria-hidden="true" className="size-3.5" />
-        No answer
+        Interrupted
       </span>
     );
   }
@@ -72,6 +72,11 @@ export function Answer({ message, onCite, onRate }: AnswerProps) {
     <article aria-label="Answer" className="flex flex-col gap-md">
       <Status message={message} />
       <AnswerText text={message.content} citations={message.citations} onCite={onCite} />
+      {message.status === "error" && message.correlation_id ? (
+        <p className="text-sm text-charcoal">
+          Reference <code className="font-mono text-[11px]">{message.correlation_id}</code>
+        </p>
+      ) : null}
       {message.notices.length > 0 ? (
         <ul className="flex flex-col gap-xs text-sm text-charcoal">
           {message.notices.map((notice) => (

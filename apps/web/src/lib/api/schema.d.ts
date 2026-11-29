@@ -693,6 +693,8 @@ export interface components {
             citations: components["schemas"]["CitationOut"][];
             /** Content */
             content: string;
+            /** Correlation Id */
+            correlation_id: string | null;
             /**
              * Created At
              * Format: date-time

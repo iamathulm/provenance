@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ApiError, networkError } from "./api/errors";
 import { reportRequest, useOnline } from "./online";
@@ -35,5 +35,28 @@ describe("useOnline", () => {
     act(() => reportRequest(new ApiError(404, "not_found", "Not found.")));
 
     expect(result.current).toBe(true);
+  });
+});
+
+describe("recovery", () => {
+  it("probes the API while it is unreachable and comes back online", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn<(input: RequestInfo | URL) => Promise<Response>>(
+      async () => new Response("{}", { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useOnline());
+
+    act(() => reportRequest(networkError()));
+    expect(result.current).toBe(false);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/api/healthz");
+    expect(result.current).toBe(true);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 });

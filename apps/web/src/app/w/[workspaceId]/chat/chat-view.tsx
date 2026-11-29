@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Pills } from "@/components/ui/pills";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   stageLabel,
@@ -57,9 +56,12 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
   const trigger = useRef<HTMLElement | null>(null);
   const selectId = useId();
 
+  const [baseline, setBaseline] = useState(0);
   const history = messages.data ?? [];
-  // Once the stored history holds the streamed answer, show that copy only.
-  const settled = asking.final !== null && history.some((m) => m.id === asking.final?.id);
+  // The server stores every finished turn, failed ones included. Once the refetched history has
+  // grown past what it held when the question was asked, that stored turn is the record: stop
+  // echoing it locally. Only a turn that never reached the store keeps its local partial text.
+  const settled = asking.question !== null && !asking.busy && history.length >= baseline + 2;
 
   const examples = EXAMPLES[workspace.data?.profile ?? ""] ?? [];
   const cite = (citation: Citation, from: HTMLElement) => {
@@ -153,8 +155,22 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
         ) : null}
         {history.length === 0 && !asking.question && examples.length > 0 ? (
           <div className="flex flex-col gap-sm">
-            <p className="text-sm text-charcoal">Examples from the demo documents</p>
-            <Pills label="Example questions" options={examples.map((q) => ({ value: q, label: q }))} value={draft} onChange={setDraft} />
+            <p className="text-sm text-charcoal">
+              Examples from the demo documents
+            </p>
+            {/* Plain buttons, not a radio group: each one fills the composer, none is "selected". */}
+            <div role="group" aria-label="Example questions" className="flex flex-wrap gap-sm">
+              {examples.map((question) => (
+                <button
+                  key={question}
+                  type="button"
+                  onClick={() => setDraft(question)}
+                  className="min-h-10 rounded-full border border-hairline bg-surface-card px-lg py-sm text-left text-sm font-semibold text-ink outline-none hover:bg-surface-bone focus-visible:ring-3 focus-visible:ring-ring lg:min-h-9"
+                >
+                  {question}
+                </button>
+              ))}
+            </div>
           </div>
         ) : null}
       </section>
@@ -166,6 +182,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
         online={online}
         onSubmit={async () => {
           // The draft stays until an answer arrives, so a failed ask can be retried as typed.
+          setBaseline(history.length);
           if ((await asking.ask(draft.trim())) === "answered") setDraft("");
         }}
       />

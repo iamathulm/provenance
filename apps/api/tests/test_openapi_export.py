@@ -35,6 +35,7 @@ def test_message_schema_is_typed() -> None:
         "detail",
     }
     assert set(schemas["RouteOut"]["properties"]) == {"kind", "reasons"}
+    assert "correlation_id" in message  # failed turns can be matched and referenced
 
 
 def test_export_check_detects_drift(tmp_path: Path) -> None:

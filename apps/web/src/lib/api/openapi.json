@@ -603,6 +603,17 @@
             "title": "Content",
             "type": "string"
           },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -738,6 +749,7 @@
           "latency_ms",
           "ttft_ms",
           "feedback",
+          "correlation_id",
           "created_at"
         ],
         "title": "MessageOut",
