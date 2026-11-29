@@ -39,3 +39,17 @@ export function useCreateWorkspace() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["workspaces"] }),
   });
 }
+
+export function useUpdateWorkspace(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { name?: string; profile?: string }) =>
+      unwrap(await api.PATCH("/v1/workspaces/{workspace_id}", { params: { path: { workspace_id: id } }, body })),
+    // A profile change re-indexes every document: refresh their statuses too.
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["workspaces"] }),
+        client.invalidateQueries({ queryKey: ["documents", id] }),
+      ]),
+  });
+}

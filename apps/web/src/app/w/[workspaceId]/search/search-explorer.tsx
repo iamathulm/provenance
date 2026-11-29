@@ -140,7 +140,7 @@ export function SearchExplorer({ workspaceId }: { workspaceId: string }) {
             <legend className="mb-sm text-sm font-semibold text-ink">Limit to documents (optional)</legend>
             <div className="flex flex-wrap gap-sm">
               {ready.map((d) => (
-                <label key={d.id} className="inline-flex min-h-10 cursor-pointer items-center gap-sm rounded-full border border-hairline bg-surface-card px-lg text-sm text-ink has-[:checked]:border-surface-dark has-[:checked]:bg-surface-dark has-[:checked]:text-on-dark has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring">
+                <label key={d.id} className="inline-flex min-h-10 cursor-pointer items-center gap-sm rounded-full border border-hairline bg-surface-card px-lg text-sm text-ink has-[:checked]:border-action has-[:checked]:bg-action has-[:checked]:text-on-action has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring">
                   <input
                     type="checkbox"
                     className="sr-only"

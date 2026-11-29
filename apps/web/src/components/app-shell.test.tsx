@@ -37,7 +37,7 @@ function renderShell() {
 }
 
 describe("AppShell", () => {
-  it("marks the current section in the workspace navigation", () => {
+  it("marks the current section in the workspace navigation", async () => {
     renderShell();
     const nav = screen.getByRole("navigation", { name: "Workspace" });
 
@@ -47,6 +47,8 @@ describe("AppShell", () => {
     expect(nav.querySelector('a[href="/w/ws-1/chat"]')?.textContent).toBe("Chat");
     expect(nav.querySelector('a[href="/w/ws-1/search"]')?.textContent).toBe("Search Explorer");
     expect(nav.querySelector('a[href="/w/ws-1/analytics"]')?.textContent).toBe("Analytics");
+    expect(nav.querySelector('a[href="/w/ws-1/settings"]')?.textContent).toBe("Settings");
+    expect((await screen.findByRole("link", { name: "Account" })).getAttribute("href")).toBe("/account");
     expect(screen.getByText("Company KB")).toBeDefined();
   });
 

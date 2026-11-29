@@ -56,7 +56,7 @@ export function Pills<T extends string>({ label, options, value, onChange, class
             className={cn(
               "h-10 shrink-0 rounded-full border px-lg text-sm font-semibold transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring lg:h-9",
               checked
-                ? "border-surface-dark bg-surface-dark text-on-dark"
+                ? "border-action bg-action text-on-action"
                 : "border-hairline bg-surface-card text-ink hover:bg-surface-bone",
             )}
           >

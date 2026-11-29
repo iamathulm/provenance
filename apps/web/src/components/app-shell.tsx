@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, FileText, Menu, MessageSquare, Search, type LucideIcon } from "lucide-react";
+import { ChartColumn, FileText, Menu, MessageSquare, Search, Settings, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -19,6 +19,7 @@ function sections(workspaceId: string): Section[] {
     { href: `/w/${workspaceId}/documents`, label: "Documents", icon: FileText },
     { href: `/w/${workspaceId}/search`, label: "Search Explorer", icon: Search },
     { href: `/w/${workspaceId}/analytics`, label: "Analytics", icon: ChartColumn },
+    { href: `/w/${workspaceId}/settings`, label: "Settings", icon: Settings },
   ];
 }
 
@@ -36,7 +37,7 @@ function WorkspaceNav({ workspaceId, onNavigate }: { workspaceId: string; onNavi
             aria-current={current ? "page" : undefined}
             className={cn(
               "flex h-11 items-center gap-md rounded-full px-lg text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring",
-              current ? "bg-surface-dark text-on-dark" : "text-ink hover:bg-canvas",
+              current ? "bg-action text-on-action" : "text-ink hover:bg-canvas",
             )}
           >
             <Icon aria-hidden="true" className="size-4" />
@@ -81,9 +82,15 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
         </span>
         <span className="hidden min-w-0 truncate text-sm font-semibold text-charcoal sm:inline">{workspace.name}</span>
         <div className="ml-auto flex shrink-0 items-center gap-md">
-          {me.data ? (
-            <span className="hidden text-sm text-charcoal md:inline">{me.data.email}</span>
-          ) : null}
+          <Link
+            href="/account"
+            aria-label="Account"
+            title={me.data?.email}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-sm rounded-full text-sm text-charcoal underline-offset-4 outline-none hover:text-ink hover:underline focus-visible:ring-3 focus-visible:ring-ring md:justify-start"
+          >
+            <UserRound aria-hidden="true" className="size-5 md:hidden" />
+            <span className="hidden md:inline">{me.data?.email}</span>
+          </Link>
           <Button
             variant="ghost"
             busy={signOut.isPending}

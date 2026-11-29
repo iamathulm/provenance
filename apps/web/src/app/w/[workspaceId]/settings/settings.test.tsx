@@ -1,0 +1,77 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { json, mockApi } from "@/test/api";
+import { renderWithQuery } from "@/test/render";
+
+import { WorkspaceSettings } from "./workspace-settings";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+afterEach(() => vi.unstubAllGlobals());
+
+const WS = "ws-1";
+const PROFILES = [
+  { name: "company", display_name: "Company documents", description: "Policies and specs." },
+  { name: "research", display_name: "Research papers", description: "Long-form papers." },
+];
+
+function setup() {
+  const patches: unknown[] = [];
+  let workspace = { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" };
+  mockApi({
+    [`GET /v1/workspaces/${WS}`]: () => json(200, workspace),
+    "GET /v1/profiles": () => json(200, PROFILES),
+    [`GET /v1/workspaces/${WS}/documents`]: () =>
+      json(200, [{ id: "d1", filename: "a.pdf", latest_version: { status: "ready" } }, { id: "d2", filename: "b.pdf", latest_version: { status: "ready" } }]),
+    [`PATCH /v1/workspaces/${WS}`]: async (request) => {
+      const body = await request.json();
+      patches.push(body);
+      workspace = { ...workspace, ...body };
+      return json(200, workspace);
+    },
+  });
+  renderWithQuery(<WorkspaceSettings workspaceId={WS} />);
+  return patches;
+}
+
+describe("WorkspaceSettings", () => {
+  it("renames the workspace", async () => {
+    const patches = setup();
+    const name = await screen.findByLabelText("Name");
+    await waitFor(() => expect((name as HTMLInputElement).value).toBe("Company KB"));
+
+    fireEvent.change(name, { target: { value: "Kestrel Ridge KB" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(patches).toEqual([{ name: "Kestrel Ridge KB" }]));
+  });
+
+  it("warns before a profile change re-indexes every document", async () => {
+    const patches = setup();
+    fireEvent.click(await screen.findByRole("radio", { name: "Research papers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(
+        "Changing the document type re-indexes all 2 documents. They stay searchable on the current index until each finishes.",
+      ),
+    ).toBeDefined();
+    expect(patches).toEqual([]);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Re-index and save" }));
+
+    await waitFor(() => expect(patches).toEqual([{ profile: "research" }]));
+  });
+
+  it("changes nothing when the re-index is cancelled", async () => {
+    const patches = setup();
+    fireEvent.click(await screen.findByRole("radio", { name: "Research papers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(patches).toEqual([]);
+  });
+});

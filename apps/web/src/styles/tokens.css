@@ -67,3 +67,76 @@
   /* Elevation — level 4 soft drop only for floating surfaces */
   --shadow-float: 0 8px 24px rgba(32, 32, 32, 0.08);
 }
+
+/*
+ * Primary-weight actions (the "dark" button, selected pills, the current nav item). Light: ink on
+ * cream. Dark: they invert to a light pill, because a #202020 button would vanish on a #202020
+ * card. Code wells keep --color-surface-dark in both themes.
+ */
+@theme {
+  --color-action: #202020;
+  --color-on-action: #fcfcfc;
+}
+
+/*
+ * Dark theme (DESIGN_BRIEF §3 extensions: canvas #181817, cards #202020, text #fcfcfc, citation
+ * highlight #3d3122; the rest derived and contrast-checked in tokens.test.ts). Applied by an
+ * explicit choice (data-theme="dark") or by the system when no choice is stored.
+ */
+[data-theme="dark"] {
+  --color-canvas: #181817;
+  --color-surface-bone: #232321;
+  --color-surface-card: #202020;
+  --color-surface-dark: #0c0c0b;
+  --color-surface-deep: #000000;
+  --color-hairline: rgba(252, 252, 252, 0.14);
+  --color-hairline-strong: #fcfcfc;
+  --color-ink: #fcfcfc;
+  --color-body: #e4e2dd;
+  --color-charcoal: #bdbbb5;
+  --color-mute: #a9a7a1;
+  --color-ash: #8c8a85;
+  --color-stone: #5c5b57;
+  --color-link: #ff8f75;
+  --color-action: #fcfcfc;
+  --color-on-action: #202020;
+  --color-badge-success: #6fd6a4;
+  --color-surface-success: #11301f;
+  --color-badge-warning: #f2bd5a;
+  --color-surface-warning: #33260c;
+  --color-badge-error: #ff9483;
+  --color-surface-error: #3a1612;
+  --color-highlight-citation: #3d3122;
+  --color-ring-focus: rgba(96, 165, 250, 0.75);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-canvas: #181817;
+    --color-surface-bone: #232321;
+    --color-surface-card: #202020;
+    --color-surface-dark: #0c0c0b;
+    --color-surface-deep: #000000;
+    --color-hairline: rgba(252, 252, 252, 0.14);
+    --color-hairline-strong: #fcfcfc;
+    --color-ink: #fcfcfc;
+    --color-body: #e4e2dd;
+    --color-charcoal: #bdbbb5;
+    --color-mute: #a9a7a1;
+    --color-ash: #8c8a85;
+    --color-stone: #5c5b57;
+    --color-link: #ff8f75;
+    --color-action: #fcfcfc;
+    --color-on-action: #202020;
+    --color-badge-success: #6fd6a4;
+    --color-surface-success: #11301f;
+    --color-badge-warning: #f2bd5a;
+    --color-surface-warning: #33260c;
+    --color-badge-error: #ff9483;
+    --color-surface-error: #3a1612;
+    --color-highlight-citation: #3d3122;
+    --color-ring-focus: rgba(96, 165, 250, 0.75);
+    color-scheme: dark;
+  }
+}

@@ -84,3 +84,57 @@ describe("design tokens", () => {
     expect(declares(globalsCss, "--color-primary")).toBe(false);
   });
 });
+
+/** Hex colours declared inside the dark-theme block (`[data-theme="dark"]`). */
+function darkTokens(): Map<string, string> {
+  const block = tokensCss.match(/\[data-theme="dark"\]\s*\{([^}]*)\}/)?.[1] ?? "";
+  return new Map([...block.matchAll(/(--color-[a-z-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+describe("dark theme tokens", () => {
+  it("keeps the brief's fixed dark values", () => {
+    const dark = darkTokens();
+    expect(dark.get("--color-canvas")).toBe("#181817");
+    expect(dark.get("--color-surface-card")).toBe("#202020");
+    expect(dark.get("--color-highlight-citation")).toBe("#3d3122");
+  });
+
+  it.each([
+    // [foreground, background, minimum]
+    ["--color-ink", "--color-canvas", 4.5],
+    ["--color-body", "--color-canvas", 4.5],
+    ["--color-body", "--color-surface-card", 4.5],
+    ["--color-charcoal", "--color-surface-card", 4.5],
+    ["--color-charcoal", "--color-surface-bone", 4.5],
+    ["--color-mute", "--color-canvas", 4.5],
+    ["--color-link", "--color-canvas", 4.5],
+    ["--color-on-action", "--color-action", 4.5],
+    ["--color-ink", "--color-highlight-citation", 4.5],
+    ["--color-badge-success", "--color-surface-success", 4.5],
+    ["--color-badge-warning", "--color-surface-warning", 4.5],
+    ["--color-badge-error", "--color-surface-error", 4.5],
+    ["--color-charcoal", "--color-canvas", 3], // input and pill boundaries
+    ["--color-action", "--color-canvas", 3], // the dark button's own edge
+  ])("%s on %s meets %s:1", (fg, bg, minimum) => {
+    const dark = darkTokens();
+    const ratio = contrast(dark.get(fg as string) ?? "#000000", dark.get(bg as string) ?? "#000000");
+    expect(ratio).toBeGreaterThanOrEqual(minimum as number);
+  });
+
+  it("switches themes before the first paint and follows the system when unset", () => {
+    expect(tokensCss).toMatch(/@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)/);
+  });
+});

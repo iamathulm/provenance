@@ -16,7 +16,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: "h-11 bg-primary px-xl text-base text-on-primary hover:bg-primary-pressed active:bg-primary-pressed",
-        dark: "h-11 bg-surface-dark px-xl text-base text-on-dark hover:bg-surface-deep",
+        dark: "h-11 bg-action px-xl text-base text-on-action hover:bg-action/85",
         outline:
           "h-11 border border-hairline-strong bg-surface-card px-xl text-base text-ink hover:bg-surface-bone",
         ghost: "h-11 px-lg text-sm text-ink hover:bg-surface-bone aria-pressed:bg-surface-bone lg:h-9",
