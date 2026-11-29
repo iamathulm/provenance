@@ -18,12 +18,15 @@ const RANGES = [
 const DAY = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 const TIME = new Intl.DateTimeFormat("en", { timeStyle: "short" });
 
-/** Every day of the period, oldest first, with zero for quiet days (the API lists active days only). */
+/**
+ * Every date of the period, oldest first, with zero for quiet days (the API lists active days only).
+ * The API's window is rolling (now minus N days), so it touches N + 1 calendar dates.
+ */
 function periodDays(data: Analytics): { label: string; value: number }[] {
   const counts = new Map(data.questions_by_day.map((d) => [d.date, d.count]));
   const today = new Date();
-  return Array.from({ length: data.days }, (_, index) => {
-    const day = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - (data.days - 1 - index)));
+  return Array.from({ length: data.days + 1 }, (_, index) => {
+    const day = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - (data.days - index)));
     const key = day.toISOString().slice(0, 10);
     return { label: DAY.format(day), value: counts.get(key) ?? 0 };
   });

@@ -14,7 +14,7 @@ function payload(overrides: Record<string, unknown> = {}) {
   return {
     days: 7,
     questions_by_day: [
-      { date: "2026-11-28", count: 4 },
+      { date: "2026-11-22", count: 4 }, // the rolling window's oldest bucket
       { date: "2026-11-29", count: 6 },
     ],
     statuses: { answered: 7, abstained: 2, blocked: 1, error: 0 },
@@ -58,8 +58,8 @@ describe("AnalyticsView", () => {
     vi.setSystemTime(new Date("2026-11-29T12:00:00Z"));
     setup(json(200, payload()));
 
-    // The whole period is charted, quiet days included.
-    expect(await screen.findByRole("img", { name: /^Questions per day: 10 questions over 7 days/ })).toBeDefined();
+    // The whole period is charted, quiet days included; a 7-day rolling window spans 8 dates.
+    expect(await screen.findByRole("img", { name: /^Questions per day: 10 questions over 8 days/ })).toBeDefined();
     expect(screen.getByRole("table", { name: "Questions per day" })).toBeDefined();
     vi.useRealTimers();
   });

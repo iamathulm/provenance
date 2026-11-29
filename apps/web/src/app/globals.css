@@ -89,8 +89,7 @@
   }
   @media (min-width: 640px) {
     .screen {
-      height: calc(var(--h, 1) * 100svh);
-      min-height: 0;
+      min-height: calc(var(--h, 1) * 100svh);
       padding-block: var(--spacing-section);
     }
   }

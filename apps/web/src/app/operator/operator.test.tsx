@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -88,5 +88,26 @@ describe("OperatorView", () => {
 
     expect(await screen.findByText("The operator view is for operator accounts.")).toBeDefined();
     expect(screen.getByRole("link", { name: "Back to your workspaces" }).getAttribute("href")).toBe("/workspaces");
+  });
+});
+
+describe("OperatorView freshness", () => {
+  it("stops claiming Healthy once a refresh fails", async () => {
+    let fail = false;
+    mockApi({
+      "GET /v1/operator/overview": () => (fail ? apiError(503, "unavailable", "Down.") : json(200, overview())),
+    });
+    const { client } = renderWithQuery(<OperatorView />);
+    const services = await screen.findByRole("region", { name: "Services" });
+    expect(within(services).getByRole("listitem", { name: "Database" }).textContent).toContain("Healthy");
+
+    fail = true;
+    await act(() => client.refetchQueries({ queryKey: ["operator"] }));
+
+    await waitFor(() =>
+      expect(within(services).getByRole("listitem", { name: "Database" }).textContent).toContain("Unknown"),
+    );
+    expect(screen.getByRole("alert").textContent).toContain("could not be refreshed");
+    expect(screen.getByText(/Checked at/)).toBeDefined();
   });
 });

@@ -1,11 +1,12 @@
 "use client";
 
-import { CircleAlert, CircleCheck, Download, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, Download, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/errors";
+import { useOnline } from "@/lib/online";
 import { useOperator, type Overview } from "@/lib/operator";
 import { cn } from "@/lib/utils";
 
@@ -20,14 +21,20 @@ const METRICS: [string, string][] = [
   ["abstention_recall", "Abstention recall"],
 ];
 
-function Service({ name, ok, detail }: { name: string; ok: boolean; detail: string }) {
-  const Icon: LucideIcon = ok ? CircleCheck : CircleAlert;
+/** `ok: null` is unknown: the last check is stale, so it must not read as healthy. */
+function Service({ name, ok, detail }: { name: string; ok: boolean | null; detail: string }) {
+  const Icon: LucideIcon = ok === null ? CircleDashed : ok ? CircleCheck : CircleAlert;
   return (
     <li aria-label={name} className="flex flex-col gap-sm rounded-md bg-canvas p-xl">
       <span className="text-sm text-charcoal">{name}</span>
-      <span className={cn("inline-flex items-center gap-xs font-semibold", ok ? "text-badge-success" : "text-badge-error")}>
+      <span
+        className={cn(
+          "inline-flex items-center gap-xs font-semibold",
+          ok === null ? "text-charcoal" : ok ? "text-badge-success" : "text-badge-error",
+        )}
+      >
         <Icon aria-hidden="true" className="size-4" />
-        {ok ? "Healthy" : "Unavailable"}
+        {ok === null ? "Unknown" : ok ? "Healthy" : "Unavailable"}
       </span>
       <span className="font-mono text-[11px] text-charcoal">{detail}</span>
     </li>
@@ -44,17 +51,17 @@ function exportEval(data: NonNullable<Overview["latest_eval"]>) {
   URL.revokeObjectURL(url);
 }
 
-function Dashboard({ data }: { data: Overview }) {
+function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
   const { services } = data;
   const evaluation = data.latest_eval;
   return (
     <>
       <section aria-label="Services" className="rounded-lg bg-surface-bone p-lg">
         <ul className="grid gap-md sm:grid-cols-2 xl:grid-cols-4">
-          <Service name="Database" ok={services.database.ok} detail={`${services.database.latency_ms} ms`} />
+          <Service name="Database" ok={stale ? null : services.database.ok} detail={`${services.database.latency_ms} ms`} />
           <Service
             name="Vector store"
-            ok={services.vector_store.ok}
+            ok={stale ? null : services.vector_store.ok}
             detail={services.vector_store.points === null ? "no response" : `${NUMBER.format(services.vector_store.points)} vectors`}
           />
           {/* No heartbeat endpoint: an idle worker and a stopped one look alike, so never claim "Healthy". */}
@@ -199,15 +206,32 @@ function Dashboard({ data }: { data: Overview }) {
   );
 }
 
+const REFRESH_MS = 30_000;
+const CHECKED = new Intl.DateTimeFormat("en", { timeStyle: "medium" });
+
 export function OperatorView() {
-  const overview = useOperator();
+  const online = useOnline();
+  const overview = useOperator(REFRESH_MS);
+  // Health shown after a failed refresh, or while offline, is history: say so instead.
+  const stale = overview.isError || !online;
   const forbidden = overview.error instanceof ApiError && overview.error.status === 403;
 
   return (
     <div className="flex flex-col gap-xl">
       <h1 className="font-display text-5xl leading-none font-bold tracking-[-1px] text-ink">Operator</h1>
       {overview.data ? (
-        <Dashboard data={overview.data} />
+        <>
+          {stale ? (
+            <p role="alert" className="flex items-center gap-sm rounded-md border border-badge-warning bg-surface-warning p-lg text-sm text-badge-warning">
+              <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+              Status could not be refreshed. The figures below are from the last successful check.
+            </p>
+          ) : null}
+          <p className="font-mono text-[11px] text-charcoal">
+            Checked at {CHECKED.format(overview.dataUpdatedAt)} · refreshes every 30 s
+          </p>
+          <Dashboard data={overview.data} stale={stale} />
+        </>
       ) : forbidden ? (
         <div className="flex flex-col items-start gap-md">
           <p className="text-lg text-body">The operator view is for operator accounts.</p>

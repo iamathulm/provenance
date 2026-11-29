@@ -42,12 +42,30 @@ describe("Landing page", () => {
   it("shows the measured numbers from the evaluation report", () => {
     render(<Home />);
     const report = readFileSync(join(__dirname, "../../../../docs/eval-report.md"), "utf8");
-    const results = screen.getByRole("region", { name: "Measured on held-out questions" });
+    const results = screen.getByRole("region", { name: "Measured on the test split" });
 
     for (const value of ["0.92", "0.81", "1.00"]) {
       expect(report).toContain(value);
       expect(within(results).getAllByText(value).length).toBeGreaterThan(0);
     }
+  });
+
+  it("does not call answer measures held out, as the report does not", () => {
+    render(<Home />);
+    const results = screen.getByRole("region", { name: "Measured on the test split" });
+
+    expect(results.textContent).not.toMatch(/kept out of tuning|held-out questions/i);
+    expect(results.textContent).toContain("the answer prompt was chosen on these questions");
+  });
+
+  it("lets landing sections grow with their content", () => {
+    const css = readFileSync(join(__dirname, "globals.css"), "utf8");
+    const screenRule = css.slice(css.indexOf(".screen"));
+
+    // A fixed height let content spill under the next section on short screens (the report link
+    // became unclickable at 1024x600).
+    expect(screenRule).not.toContain("  height: calc");
+    expect(screenRule).toContain("min-height: calc(var(--h, 1) * 100svh)");
   });
 
   it("keeps colours in tokens", () => {

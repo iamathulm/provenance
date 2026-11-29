@@ -26,7 +26,8 @@ const STEPS = [
   },
 ];
 
-// Held-out test split, docs/eval-report.md (10 to 26 questions per domain; intervals in the report).
+// Test split, docs/eval-report.md. Recall@5 is held out; the answer rows are not fully held out
+// (the answer prompt was picked on these questions), and the page says so.
 const RESULTS = [
   { label: "Recall@5", company: "0.92", research: "0.81" },
   { label: "Citation precision", company: "1.00", research: "1.00" },
@@ -142,17 +143,18 @@ export default function Home() {
         </section>
 
         <section
-          aria-label="Measured on held-out questions"
+          aria-label="Measured on the test split"
           className="screen"
         >
           <div className="wrap flex flex-col gap-xl">
           <div className="flex max-w-[60ch] flex-col gap-md">
             <h2 className="font-display text-4xl leading-none font-bold tracking-[-0.8px] text-ink sm:text-5xl sm:tracking-[-1px]">
-              Measured on held-out questions
+              Measured on the test split
             </h2>
             <p className="text-lg leading-[1.56] text-body">
-              Scored on questions kept out of tuning, for each demo collection separately. Samples are small,
-              so the report shows every confidence interval.
+              Each demo collection is scored on its own test questions. Retrieval was tuned elsewhere; the answer
+              prompt was chosen on these questions, so the answer rows lean optimistic. Samples are small; the
+              report shows every interval.
             </p>
           </div>
           <div className="overflow-x-auto rounded-md border border-hairline bg-surface-card">

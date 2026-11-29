@@ -76,7 +76,7 @@ function SettingsForm({ workspace }: { workspace: Workspace }) {
         ) : null}
       </section>
 
-      {update.error ? (
+      {update.error && !confirming ? (
         <p role="alert" className="text-sm text-badge-error">
           {update.error instanceof ApiError ? update.error.message : "Settings could not be saved."}
         </p>
@@ -95,6 +95,11 @@ function SettingsForm({ workspace }: { workspace: Workspace }) {
             Changing the document type re-indexes all {count} documents. They stay searchable on the current
             index until each finishes.
           </DialogDescription>
+          {update.error ? (
+            <p role="alert" className="text-sm text-badge-error">
+              {update.error instanceof ApiError ? update.error.message : "Settings could not be saved."}
+            </p>
+          ) : null}
           <p className="text-sm text-charcoal">
             Follow progress on the{" "}
             <Link href={`/w/${workspace.id}/documents`} className="text-link underline underline-offset-4">

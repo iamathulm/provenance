@@ -75,3 +75,23 @@ describe("WorkspaceSettings", () => {
     expect(patches).toEqual([]);
   });
 });
+
+describe("WorkspaceSettings errors", () => {
+  it("shows a failed re-index save inside the dialog", async () => {
+    mockApi({
+      [`GET /v1/workspaces/${WS}`]: () => json(200, { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" }),
+      "GET /v1/profiles": () => json(200, PROFILES),
+      [`GET /v1/workspaces/${WS}/documents`]: () => json(200, []),
+      [`PATCH /v1/workspaces/${WS}`]: () =>
+        json(500, { error: { code: "internal", message: "Settings could not be saved right now.", correlation_id: "c" } }),
+    });
+    renderWithQuery(<WorkspaceSettings workspaceId={WS} />);
+    fireEvent.click(await screen.findByRole("radio", { name: "Research papers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Re-index and save" }));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("Settings could not be saved right now.");
+  });
+});
