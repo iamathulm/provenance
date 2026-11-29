@@ -1,0 +1,67 @@
+import { fireEvent, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { json, mockApi } from "@/test/api";
+import { renderWithQuery } from "@/test/render";
+
+import { AppShell } from "./app-shell";
+
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, push: vi.fn() }),
+  usePathname: () => "/w/ws-1/documents",
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...props }: { href: string; children: ReactNode }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+afterEach(() => vi.unstubAllGlobals());
+
+const WORKSPACE = { id: "ws-1", name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" };
+
+function renderShell() {
+  mockApi({
+    "GET /v1/auth/me": () => json(200, { id: "u", email: "demo@provenance.local", display_name: "Demo" }),
+    "POST /v1/auth/logout": () => new Response(null, { status: 204 }),
+  });
+  return renderWithQuery(
+    <AppShell workspace={WORKSPACE}>
+      <p>Screen</p>
+    </AppShell>,
+  );
+}
+
+describe("AppShell", () => {
+  it("marks the current section in the workspace navigation", () => {
+    renderShell();
+    const nav = screen.getByRole("navigation", { name: "Workspace" });
+
+    const current = nav.querySelector('[aria-current="page"]');
+
+    expect(current?.textContent).toBe("Documents");
+    expect(nav.querySelector('a[href="/w/ws-1/chat"]')?.textContent).toBe("Chat");
+    expect(screen.getByText("Company KB")).toBeDefined();
+  });
+
+  it("opens the navigation from a menu button on small screens", () => {
+    renderShell();
+    const menu = screen.getByRole("button", { name: "Open navigation" });
+
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(menu);
+
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("dialog", { name: "Navigation" })).toBeDefined();
+  });
+
+  it("puts the page content in the main landmark", () => {
+    renderShell();
+
+    expect(screen.getByRole("main").textContent).toBe("Screen");
+  });
+});

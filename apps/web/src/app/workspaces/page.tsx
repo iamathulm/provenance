@@ -1,0 +1,25 @@
+"use client";
+
+import Link from "next/link";
+
+import { SessionGate } from "@/components/session-gate";
+
+import { WorkspaceGrid } from "./workspace-grid";
+
+export default function WorkspacesPage() {
+  return (
+    <SessionGate>
+      <header className="flex h-[60px] items-center border-b border-hairline px-lg">
+        <Link
+          href="/workspaces"
+          className="font-display text-xl font-bold tracking-[-0.3px] text-ink outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          Provenance
+        </Link>
+      </header>
+      <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-lg py-xxxl sm:px-xl">
+        <WorkspaceGrid />
+      </main>
+    </SessionGate>
+  );
+}
