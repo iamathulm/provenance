@@ -1,6 +1,11 @@
 import { ArrowRight, FileSearch, FileUp, ListChecks, PenLine } from "lucide-react";
 import Link from "next/link";
 
+import { Reveal, RevealHeading } from "@/components/motion/reveal";
+
+import { HeroBackground } from "./landing/hero-background";
+import { LandingNav } from "./landing/landing-nav";
+
 const REPO = "https://github.com/iamathulm/provenance";
 
 const STEPS = [
@@ -71,20 +76,15 @@ function ProductFrame() {
 export default function Home() {
   return (
     <>
-      <header className="nav border-b border-hairline bg-canvas">
-        <div className="wrap flex h-[60px] items-center justify-between">
-        <span className="font-display text-xl font-bold tracking-[-0.3px] text-ink">Provenance</span>
-        <Link
-          href="/sign-in"
-          className="inline-flex h-11 items-center rounded-full px-lg text-sm font-semibold text-ink outline-none hover:bg-surface-bone focus-visible:ring-3 focus-visible:ring-ring"
-        >
-          Sign in
-        </Link>
+      <header className="nav bg-canvas py-sm">
+        <div className="wrap">
+          <LandingNav />
         </div>
       </header>
       <main id="main" className="flex flex-col">
-        <section aria-label="Introduction" className="hero flex min-h-[calc(100svh-60px)] flex-col justify-center bg-brand py-xxxl text-on-primary" data-enter="">
-          <div className="wrap flex flex-col gap-xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-500">
+        <section aria-label="Introduction" className="relative isolate flex min-h-[calc(100svh-76px)] flex-col justify-center overflow-hidden bg-brand py-xxxl text-on-primary">
+          <HeroBackground />
+          <div className="wrap relative flex flex-col gap-xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-500">
             <h1 className="max-w-[14ch] font-display text-5xl leading-none font-bold tracking-[-1px] sm:text-6xl lg:text-7xl sm:tracking-[-1.8px] xl:text-[96px] xl:tracking-[-3px]">
               Document Q&amp;A with a cited source for every answer
             </h1>
@@ -110,26 +110,25 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="product" className="screen">
+        <section aria-label="The answer and its source, side by side" className="screen">
           <div className="wrap flex flex-col gap-xl">
           <div className="flex max-w-[60ch] flex-col gap-md">
-            <h2 id="product" className="font-display text-4xl leading-none font-bold tracking-[-0.8px] text-ink sm:text-5xl sm:tracking-[-1px]">
-              The answer and its source, side by side
-            </h2>
+            <RevealHeading className="font-display text-4xl leading-none font-bold tracking-[-0.8px] text-ink sm:text-5xl sm:tracking-[-1px]">The answer and its source, side by side</RevealHeading>
             <p className="text-lg leading-[1.56] text-body">
               Every claim carries a chip; opening it shows the passage, its page or section, and how strongly
               it supports the sentence.
             </p>
           </div>
-          <ProductFrame />
+          <Reveal>
+            <ProductFrame />
+          </Reveal>
           </div>
         </section>
 
-        <section aria-labelledby="steps" className="screen bg-surface-bone">
+        <section aria-label="How a question is answered" className="screen bg-surface-bone">
           <div className="wrap flex flex-col gap-xl">
-            <h2 id="steps" className="font-display text-4xl leading-none font-bold tracking-[-0.8px] text-ink sm:text-5xl sm:tracking-[-1px]">
-              How a question is answered
-            </h2>
+            <RevealHeading className="font-display text-4xl leading-none font-bold tracking-[-0.8px] text-ink sm:text-5xl sm:tracking-[-1px]">How a question is answered</RevealHeading>
+            <Reveal>
             <ol className="grid gap-lg md:grid-cols-2 xl:grid-cols-4">
               {STEPS.map(({ icon: Icon, title, body }) => (
                 <li key={title} className="flex flex-col gap-md rounded-md bg-canvas p-xl">
@@ -139,6 +138,7 @@ export default function Home() {
                 </li>
               ))}
             </ol>
+            </Reveal>
           </div>
         </section>
 
@@ -148,16 +148,14 @@ export default function Home() {
         >
           <div className="wrap flex flex-col gap-xl">
           <div className="flex max-w-[60ch] flex-col gap-md">
-            <h2 className="font-display text-4xl leading-none font-bold tracking-[-0.8px] text-ink sm:text-5xl sm:tracking-[-1px]">
-              Measured on the test split
-            </h2>
+            <RevealHeading className="font-display text-4xl leading-none font-bold tracking-[-0.8px] text-ink sm:text-5xl sm:tracking-[-1px]">Measured on the test split</RevealHeading>
             <p className="text-lg leading-[1.56] text-body">
               Each demo collection is scored on its own test questions. Retrieval was tuned elsewhere; the answer
               prompt was chosen on these questions, so the answer rows lean optimistic. Samples are small; the
               report shows every interval.
             </p>
           </div>
-          <div className="overflow-x-auto rounded-md border border-hairline bg-surface-card">
+          <Reveal className="overflow-x-auto rounded-md border border-hairline bg-surface-card">
             <table className="w-full min-w-[420px] text-left">
               <thead>
                 <tr className="border-b border-hairline">
@@ -176,7 +174,7 @@ export default function Home() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Reveal>
           <a
             href={`${REPO}/blob/main/docs/eval-report.md`}
             className="self-start text-base text-link underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
@@ -186,11 +184,12 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="close" className="screen bg-surface-dark text-on-dark">
+        <section aria-label="Ask the demo documents a question" className="screen bg-surface-dark text-on-dark">
           <div className="wrap flex flex-col items-start gap-xl">
-            <h2 id="close" className="max-w-[18ch] font-display text-4xl leading-none font-bold tracking-[-0.8px] sm:text-5xl sm:tracking-[-1px]">
+            <RevealHeading className="max-w-[18ch] font-display text-4xl leading-none font-bold tracking-[-0.8px] sm:text-5xl sm:tracking-[-1px]">
               Ask the demo documents a question
-            </h2>
+            </RevealHeading>
+            <Reveal className="flex flex-col items-start gap-xl">
             <p className="max-w-[50ch] text-lg leading-[1.56] text-on-dark-mute">
               The demo account opens both collections. Your own uploads stay in a private workspace.
             </p>
@@ -201,6 +200,7 @@ export default function Home() {
               Try the demo
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
+            </Reveal>
           </div>
         </section>
       </main>

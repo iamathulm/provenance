@@ -39,6 +39,7 @@ export function Reveal({ children, className }: { children: ReactNode; className
       tilt={0}
       rotate={0}
       scale={1}
+      data-reveal=""
       className={className}
     >
       {children}
