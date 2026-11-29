@@ -247,3 +247,38 @@ instruction, research chunks 450 → 220 words, NFKC text cleaning; done on `dev
 - **P6b:**
   - `SourceOut` has no `stored_file_id`, so the drawer cannot offer "Open original" yet.
   - Sub-nav pills are 40px on mobile per the brief.
+
+## P6b: Insight screens, settings, theme and landing page
+
+**Done:**
+- **Search Explorer** (FR-08):
+  - mode pills and a document filter
+  - ranked hits with "Show diagnostics": dense, sparse, fused and rerank scores, plus the route, mode and timings, in a dark code well
+  - a labelled reranker-fallback banner, zero-hit guidance, and "Open source" into the drawer
+- **Analytics** (FR-09, NFR-08):
+  - 7, 30 and 90-day periods
+  - summary tiles
+  - an SVG bar chart of questions per day across the whole period, with the same numbers as a table
+  - answer outcomes that keep answered, abstained, blocked, failed and degraded apart
+  - top documents, guardrail actions and document states
+  - an empty period gets a plain notice
+- **Settings:** rename; changing the document type asks before re-indexing every document.
+- **Account:** a Light, Dark or System theme. The dark palette is the brief's fixed values plus derived greys and status pairs, all pinned by WCAG contrast tests. A pre-paint script stops a light flash.
+- **Operator:**
+  - service health, the queue, and answers in the last 24 hours
+  - token use per model against the free-tier daily limit
+  - the latest held-out evaluation per domain, with Export JSON
+  - only operators see the link
+- **API:** typed `AnalyticsOut` and `OperatorOut`. `SourceOut.stored_file_id` gives the source drawer its "Open original".
+- **Landing page:** the hero on the orange band, the real product answer and drawer, how it works, and the evaluation numbers. Built under the design-taste skill.
+
+**Measured:**
+- 36 views (6 screens × 3 widths × 2 themes): no horizontal scroll, and never more than one primary-orange element.
+- Search through the UI: about 0.7 s for hybrid, vector or keyword; about 3.4 s for the first reranked query, which includes the model's warm-up.
+
+**Gotchas for later phases:**
+- **Action tokens:** primary-weight controls use `bg-action` and `text-on-action` (inverted in dark mode). `surface-dark` is for code wells and featured cards only. DESIGN.md should gain the action pair (P9).
+- **Theme:** `THEME_SCRIPT` lives in `lib/theme-script.ts` because the server layout imports it. Never add `"use client"` there.
+- **Operator link:** the shell decides it by fetching `/v1/operator/overview` (60 s stale time). A role endpoint would be cheaper.
+- **Design-taste gate:** the landing page ends `GATE: OPEN`. Its remaining checks want marketing devices (photos or effects in every section, scroll moments) that DESIGN_BRIEF rules out. Copy-lint is clean.
+- **Worker card:** it never claims "Healthy", because there is no heartbeat. P7 should add one.

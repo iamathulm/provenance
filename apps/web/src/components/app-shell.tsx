@@ -96,8 +96,10 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
             <UserRound aria-hidden="true" className="size-5 md:hidden" />
             <span className="hidden md:inline">{me.data?.email}</span>
           </Link>
+          {/* On phones Sign out lives on the Account page: the bar fits 320px with the account icon. */}
           <Button
             variant="ghost"
+            className="hidden sm:inline-flex"
             busy={signOut.isPending}
             onClick={() => signOut.mutate(undefined, { onSettled: () => router.replace("/sign-in") })}
           >
