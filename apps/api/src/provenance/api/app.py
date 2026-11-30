@@ -1,5 +1,6 @@
 """FastAPI application factory."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from importlib.metadata import version
@@ -7,9 +8,10 @@ from importlib.metadata import version
 import httpx
 import structlog
 from fastapi import FastAPI
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from qdrant_client import AsyncQdrantClient
+from sqlalchemy import text
 
 from provenance.api.v1 import router as v1_router
 from provenance.auth.rate_limit import LoginRateLimiter
@@ -29,9 +31,20 @@ from provenance.profiles.loader import load_profiles
 from provenance.retrieval.embeddings import FastEmbedder
 from provenance.retrieval.index import ChunkIndex
 from provenance.retrieval.rerank import FlashRanker
+from provenance.retrieval.warmup import warm_models
 
 APP_VERSION = version("provenance-api")
 log = structlog.get_logger()
+
+
+async def _warm(app: FastAPI) -> None:
+    try:
+        await asyncio.to_thread(warm_models, app.state.embedder, app.state.reranker)
+    except Exception as error:  # stays not ready; searches still try to load lazily
+        log.warning("model_warmup_failed", error_class=type(error).__name__)
+        return
+    app.state.models_ready.set()
+    log.info("models_ready")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -45,17 +58,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_engine_from_settings(resolved)
         app.state.session_factory = session_factory(engine)
         app.state.telemetry = TelemetryRecorder(app.state.session_factory)
-        qdrant = AsyncQdrantClient(url=resolved.qdrant_url)
+        # No version probe: it runs in a thread and only warns when Qdrant starts after the API.
+        qdrant = AsyncQdrantClient(url=resolved.qdrant_url, check_compatibility=False)
         app.state.chunk_index = ChunkIndex(
             qdrant, resolved.qdrant_collection, resolved.embedding_dimension
         )
         llm_http = httpx.AsyncClient(base_url=resolved.groq_base_url)
         app.state.llm = build_llm_client(resolved, llm_http, app.state.telemetry)
+        app.state.qdrant = qdrant
         try:
             await app.state.chunk_index.ensure_collection()
         except Exception as error:
             log.warning("vector_store_unavailable", error_class=type(error).__name__)
+        app.state.models_ready = asyncio.Event()
+        warmup = None
+        if resolved.warm_models_on_start:
+            warmup = asyncio.create_task(_warm(app))
+        else:
+            app.state.models_ready.set()  # models still load lazily on first use
         yield
+        if warmup is not None:
+            warmup.cancel()
         await llm_http.aclose()
         await qdrant.close()
         await engine.dispose()
@@ -83,5 +106,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/healthz", tags=["ops"])
     def healthz() -> dict[str, str]:
         return {"status": "ok", "version": APP_VERSION}
+
+    @app.get("/readyz", tags=["ops"], responses={503: {"description": "Not ready yet"}})
+    async def readyz() -> JSONResponse:
+        """Ready once the database and vector store answer and the models are loaded."""
+        unreachable = []
+        try:
+            async with app.state.session_factory() as db:
+                await db.execute(text("SELECT 1"))
+        except Exception:
+            unreachable.append("database")
+        try:
+            await app.state.qdrant.get_collections()
+        except Exception:
+            unreachable.append("vector_store")
+        if unreachable:
+            return JSONResponse({"status": "unavailable", "waiting_for": unreachable}, 503)
+        if not app.state.models_ready.is_set():
+            return JSONResponse({"status": "starting", "waiting_for": ["models"]}, 503)
+        return JSONResponse({"status": "ready"})
 
     return app

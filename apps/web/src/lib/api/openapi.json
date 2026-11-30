@@ -1944,6 +1944,29 @@
         ]
       }
     },
+    "/readyz": {
+      "get": {
+        "description": "Ready once the database and vector store answer and the models are loaded.",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "description": "Not ready yet"
+          }
+        },
+        "summary": "Readyz",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
     "/v1/auth/demo-login": {
       "post": {
         "operationId": "demo_login_v1_auth_demo_login_post",

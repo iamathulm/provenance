@@ -12,7 +12,7 @@ from provenance.core.errors import error_response
 
 REQUEST_ID_HEADER = b"x-request-id"
 _VALID_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
-_UNLOGGED_PATHS = frozenset({"/healthz"})
+_UNLOGGED_PATHS = frozenset({"/healthz", "/readyz"})
 log = structlog.get_logger()
 
 
