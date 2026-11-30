@@ -203,3 +203,13 @@ async def test_restore_uses_the_vector_snapshot_the_manifest_names(
     assert not (tmp_path / "qdrant" / "old_build.snapshot").exists()  # export starts clean
     assert restore_snapshot(seeded, tmp_path) is True
     assert _points(seeded) == manifest.points
+
+
+async def test_restore_names_an_older_snapshot_format(seeded: Settings, tmp_path: Path) -> None:
+    export_snapshot(seeded, tmp_path)
+    _wipe(seeded)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(json.loads(manifest.read_text()) | {"format": 1}))
+
+    with pytest.raises(SnapshotMismatchError, match="format 1, this app reads format 2"):
+        restore_snapshot(seeded, tmp_path)

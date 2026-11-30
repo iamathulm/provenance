@@ -135,8 +135,13 @@ def export_snapshot(settings: Settings, out: Path) -> Manifest:
 
 
 def _check(manifest: dict[str, object], settings: Settings) -> None:
+    if manifest.get("format") != FORMAT:
+        raise SnapshotMismatchError(
+            f"demo snapshot uses format {manifest.get('format')}, this app reads format {FORMAT}; "
+            "rebuild it (make snapshot)"
+        )
     head = alembic_head()
-    if manifest.get("format") != FORMAT or manifest.get("alembic_head") != head:
+    if manifest.get("alembic_head") != head:
         raise SnapshotMismatchError(
             f"demo snapshot is from migration {manifest.get('alembic_head')}, the database is at "
             f"{head}; rebuild it (make snapshot)"
