@@ -21,7 +21,7 @@ function overview(overrides: Record<string, unknown> = {}) {
     services: {
       database: { ok: true, latency_ms: 1.8 },
       vector_store: { ok: false, points: null },
-      worker: { active_leases: 0, last_job_at: "2026-11-29T09:23:00Z" },
+      worker: { active_leases: 0, last_job_at: "2026-11-29T09:23:00Z", live_workers: 1, last_beat_at: "2026-11-29T09:24:00Z" },
       llm: { key_configured: true, cassettes: "off" },
     },
     queue: { queued: 2, running: 1, failed: 0 },
@@ -50,6 +50,20 @@ describe("OperatorView", () => {
     expect(within(services).getByRole("group", { name: "Database" }).textContent).toContain("Healthy");
     expect(within(services).getByRole("group", { name: "Vector store" }).textContent).toContain("Unavailable");
     expect(within(services).getByRole("group", { name: "Language model" }).textContent).toContain("Key configured");
+    expect(within(services).getByRole("group", { name: "Worker" }).textContent).toContain("Healthy");
+  });
+
+  it("shows the worker as unavailable when no heartbeat is recent", async () => {
+    const services = overview().services;
+    mockApi({
+      "GET /v1/operator/overview": () =>
+        json(200, overview({ services: { ...services, worker: { ...services.worker, live_workers: 0 } } })),
+    });
+    renderWithQuery(<OperatorView />);
+    const worker = await screen.findByRole("group", { name: "Worker" });
+
+    expect(worker.textContent).toContain("Unavailable");
+    expect(worker.textContent).toContain("last beat");
   });
 
   it("shows token use against the free-tier daily limit", async () => {

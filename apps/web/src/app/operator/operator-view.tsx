@@ -113,25 +113,20 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
             },
             {
               id: "worker",
-              // No heartbeat endpoint: an idle worker and a stopped one look alike, so never "Healthy".
+              // Healthy only while a worker heartbeat is recent: idle and stopped no longer look alike.
               content: (
-                <div
-                  role="group"
-                  aria-label="Worker"
-                  className="flex h-full flex-col gap-sm"
-                >
-                  <span className="text-sm text-charcoal">Worker</span>
-                  <span className="font-semibold text-ink">
-                    {services.worker.active_leases > 0
-                      ? `Working (${services.worker.active_leases} jobs)`
-                      : "Idle"}
-                  </span>
-                  <span className="font-mono text-[11px] text-charcoal">
-                    {services.worker.last_job_at
-                      ? `last job ${WHEN.format(new Date(services.worker.last_job_at))}`
-                      : "no jobs yet"}
-                  </span>
-                </div>
+                <Service
+                  name="Worker"
+                  ok={stale ? null : services.worker.live_workers > 0}
+                  detail={[
+                    services.worker.active_leases > 0
+                      ? `${services.worker.active_leases} jobs running`
+                      : "idle",
+                    services.worker.last_beat_at
+                      ? `last beat ${WHEN.format(new Date(services.worker.last_beat_at))}`
+                      : "no heartbeat yet",
+                  ].join(" · ")}
+                />
               ),
             },
             {

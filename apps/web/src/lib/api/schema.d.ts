@@ -1129,8 +1129,12 @@ export interface components {
         WorkerHealth: {
             /** Active Leases */
             active_leases: number;
+            /** Last Beat At */
+            last_beat_at: string | null;
             /** Last Job At */
             last_job_at: string | null;
+            /** Live Workers */
+            live_workers: number;
         };
         /** WorkspaceCreate */
         WorkspaceCreate: {

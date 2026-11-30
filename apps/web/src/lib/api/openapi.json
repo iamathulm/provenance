@@ -1790,6 +1790,18 @@
             "title": "Active Leases",
             "type": "integer"
           },
+          "last_beat_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Beat At"
+          },
           "last_job_at": {
             "anyOf": [
               {
@@ -1801,11 +1813,17 @@
               }
             ],
             "title": "Last Job At"
+          },
+          "live_workers": {
+            "title": "Live Workers",
+            "type": "integer"
           }
         },
         "required": [
           "active_leases",
-          "last_job_at"
+          "last_job_at",
+          "live_workers",
+          "last_beat_at"
         ],
         "title": "WorkerHealth",
         "type": "object"

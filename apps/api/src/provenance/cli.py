@@ -53,6 +53,7 @@ from provenance.evaluation.retrieval import NullRecorder, RetrievalReport, evalu
 from provenance.evaluation.runner import eval_runtime, write_report
 from provenance.evaluation.sql_eval import evaluate_sql
 from provenance.generation.prompts import Prompt
+from provenance.ingest.heartbeat import live_workers
 from provenance.ingest.runtime import build_worker
 from provenance.observability.logging import configure_logging
 from provenance.retrieval.embeddings import FastEmbedder
@@ -107,6 +108,17 @@ async def _worker(*, until_idle: bool) -> None:
     finally:
         await qdrant.close()
         await engine.dispose()
+
+
+async def _worker_health() -> int:
+    engine = create_engine_from_settings(get_settings())
+    try:
+        async with session_factory(engine)() as db:
+            live = await live_workers(db)
+    finally:
+        await engine.dispose()
+    _say(f"worker-health: {live} live worker(s)")
+    return 0 if live else 1
 
 
 async def _seed_demo(*, with_corpora: bool) -> None:
@@ -319,6 +331,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--until-idle", action="store_true", help="exit once no job is ready (seeding, CI)"
     )
     commands.add_parser(
+        "worker-health", help="exit 0 if a worker beat in the last 30 s (container healthcheck)"
+    )
+    commands.add_parser(
         "build-company-corpus", help="render data/company/source/*.yaml into office files"
     )
     research = commands.add_parser(
@@ -383,6 +398,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     match args.command:
         case "migrate":
             _migrate()
+        case "worker-health":
+            return _run(_worker_health())
         case "worker":
             _run(_worker(until_idle=args.until_idle))
         case "build-company-corpus":

@@ -18,7 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from provenance.conversations.models import Conversation, Feedback, Message
 from provenance.core.config import Settings
 from provenance.documents.models import Document, DocumentVersion
-from provenance.ingest.models import Job
+from provenance.ingest.heartbeat import live_workers
+from provenance.ingest.models import Job, WorkerHeartbeat
 from provenance.observability.models import GuardrailEvent, ProviderCallLog
 
 STATUSES = ("answered", "abstained", "blocked", "error")
@@ -160,7 +161,12 @@ async def operator_overview(
         "services": {
             "database": database,
             "vector_store": vector_store,
-            "worker": {"active_leases": worker[0], "last_job_at": worker[1]},
+            "worker": {
+                "active_leases": worker[0],
+                "last_job_at": worker[1],
+                "live_workers": await live_workers(db),
+                "last_beat_at": await db.scalar(select(func.max(WorkerHeartbeat.beat_at))),
+            },
             "llm": {
                 "key_configured": settings.groq_api_key is not None,
                 "cassettes": settings.llm_cassettes,

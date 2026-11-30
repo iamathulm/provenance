@@ -60,6 +60,8 @@ class VectorStoreHealth(BaseModel):
 class WorkerHealth(BaseModel):
     active_leases: int
     last_job_at: datetime | None
+    live_workers: int  # heartbeat within the last 30 s
+    last_beat_at: datetime | None
 
 
 class LlmHealth(BaseModel):
