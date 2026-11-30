@@ -5,6 +5,9 @@ import type { NextConfig } from "next";
 const API_ORIGIN = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
 
 const nextConfig: NextConfig = {
+  // A self-contained server (`.next/standalone/server.js`) for the Docker image. Rewrites, and so
+  // API_ORIGIN, are resolved at build time: the image is built with API_ORIGIN=http://api:8000.
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
