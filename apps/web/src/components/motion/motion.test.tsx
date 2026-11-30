@@ -68,7 +68,7 @@ describe("motion wrappers", () => {
     expect(props.ClickSpark.disabled).toBe(true);
   });
 
-  it("shows the star only on hover or focus, without glow, and keeps the button's name and busy state", () => {
+  it("circles the star at all times, laps on hover, without glow, and keeps the button's name and busy state", () => {
     mockReducedMotion(false);
     render(
       <StarButton tone="primary" busy>
@@ -76,7 +76,8 @@ describe("motion wrappers", () => {
       </StarButton>,
     );
 
-    expect(props.StarBorder).toMatchObject({ hover: "reveal", glow: 0, sparkle: false, stars: 1 });
+    expect(props.StarBorder).toMatchObject({ hover: "lap", glow: 0, sparkle: false, stars: 1 });
+    expect(props.StarBorder.thickness as number).toBeGreaterThanOrEqual(1.5);
     const button = screen.getByRole("button", { name: "Ask" });
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.hasAttribute("disabled")).toBe(true);
@@ -86,7 +87,8 @@ describe("motion wrappers", () => {
     mockReducedMotion(true);
     render(<StarButton tone="primary">Ask</StarButton>);
 
-    // "reveal" hides the star until hover or focus; the kit already stops its travel under reduce.
+    // "lap" would park a still star on the outline; "reveal" hides it until hover or focus, and the
+    // kit already stops its travel under reduce.
     expect(props.StarBorder.hover).toBe("reveal");
   });
 
@@ -97,16 +99,17 @@ describe("motion wrappers", () => {
     expect(props.MagicBento.rowHeight as number).toBeGreaterThanOrEqual(150);
   });
 
-  it("keeps the particle field calm and hidden from assistive tech", () => {
+  it("keeps the particle field visible behind the hero and hidden from assistive tech", () => {
     mockReducedMotion(false);
     const { container } = render(<ParticlesField />);
 
     expect(container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
     expect(props.Particles).toMatchObject({ glow: 0, connections: false, moveParticlesOnHover: false, clickBurst: false });
-    expect(props.Particles.particleCount as number).toBeLessThanOrEqual(80);
+    expect(props.Particles.particleCount as number).toBeGreaterThanOrEqual(100);
+    expect(props.Particles.opacity as number).toBeGreaterThanOrEqual(0.6); // 0.25 on orange read as nothing
   });
 
-  it("reveals headings and sections once, on entering, without tilt or heavy blur", () => {
+  it("replays heading and section reveals with the scroll, without tilt", () => {
     mockReducedMotion(false);
     render(
       <>
@@ -117,11 +120,11 @@ describe("motion wrappers", () => {
       </>,
     );
 
-    expect(props.ScrollReveal).toMatchObject({ mode: "enter", effect: "rise", children: "How a question is answered" });
-    expect(props.ScrollReveal.blurStrength as number).toBeLessThanOrEqual(4);
+    expect(props.ScrollReveal).toMatchObject({ mode: "scrub", effect: "rise", children: "How a question is answered" });
+    expect(props.ScrollReveal.baseOffset as number).toBeGreaterThanOrEqual(24);
     expect(props.ScrollReveal.baseRotation).toBe(0); // the kit tilts headings 3 degrees by default
     expect(props.ScrollReveal.textClassName).toContain("[font-size:inherit]!"); // beat the kit clamp, keep the design type scale
-    expect(props.AnimatedContent).toMatchObject({ once: true, tilt: 0, rotate: 0, scale: 1, blur: 0, distance: 24 });
+    expect(props.AnimatedContent).toMatchObject({ once: false, tilt: 0, rotate: 0, blur: 0, distance: 60 });
     expect(screen.getByText("Body")).toBeDefined();
   });
 

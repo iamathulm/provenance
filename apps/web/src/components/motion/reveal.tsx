@@ -5,17 +5,17 @@ import type { ReactNode } from "react";
 import AnimatedContent from "@/components/bits/AnimatedContent";
 import ScrollReveal from "@/components/bits/ScrollReveal";
 
-/** A section heading (h2) whose words rise and unblur once as it enters the screen. */
+/** A section heading (h2) whose words rise and unblur with the scroll, and fold back when scrolled up. */
 export function RevealHeading({ children, className }: { children: string; className?: string }) {
   return (
     <ScrollReveal
-      mode="enter"
+      mode="scrub"
       effect="rise"
       splitBy="words"
       enableBlur
-      blurStrength={4}
+      blurStrength={8}
       baseOpacity={0}
-      baseOffset={12}
+      baseOffset={28}
       baseRotation={0}
       stagger={0.04}
       duration={0.5}
@@ -28,20 +28,20 @@ export function RevealHeading({ children, className }: { children: string; class
   );
 }
 
-/** Section content that rises 24px and fades in once; no tilt, scale or blur. */
+/** Section content that rises 60px, scales up slightly and fades in each time it enters; no tilt or blur. */
 export function Reveal({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <AnimatedContent
       trigger="scroll"
-      once
-      distance={24}
-      duration={0.5}
+      once={false}
+      distance={60}
+      duration={0.8}
       ease="power2.out"
       initialOpacity={0}
       blur={0}
       tilt={0}
       rotate={0}
-      scale={1}
+      scale={0.96}
       data-reveal=""
       className={className}
     >

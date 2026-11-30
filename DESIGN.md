@@ -405,15 +405,18 @@ only on full-bleed bands (landing hero, footer).
 
 ## Motion
 
-Work screens stay calm: 150–200ms ease-out for drawers and disclosures, nothing that moves on its
-own. These React Bits effects are approved exceptions (P6c). Each is tuned to the tokens and rests
-under `prefers-reduced-motion`:
+Work screens stay calm: 150–200ms ease-out for drawers and disclosures. These React Bits effects
+are approved exceptions (P6c, strengthened on review so they read at a glance). Each is tuned to
+the tokens and rests under `prefers-reduced-motion`:
 
-- **Landing only:** a sparse, slow particle field behind the hero (no glow or lines), section
-  headings and bodies that rise once as they scroll in, and a card navigation menu.
+- **Landing only:** a visible drifting, lightly twinkling particle field behind the hero (no glow
+  or lines); section headings whose words rise and unblur with the scroll and fold back when
+  scrolled up; section bodies that rise 60px and scale in each time they enter; and a card
+  navigation menu.
 - **Everywhere:** a short spark in a button's own text colour on click.
-- **Primary actions only** (Ask, Upload files, Create workspace): one star travels the outline
-  while the button is hovered or focused, never idle.
+- **Primary actions only** (Ask, Upload files, Create workspace): one star circles the outline
+  slowly at all times, disabled or not, and runs a fast lap on hover or focus. This is the one
+  idle motion on work screens.
 - **Chat:** a one-line thought line with the answer's stages and a timer, folding to
   "Answered · N steps".
 - **Analytics and Operator tiles:** a bento grid with a faint cursor-following edge light.

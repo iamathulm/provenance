@@ -6,15 +6,18 @@ import type { ComponentProps } from "react";
 import StarBorder from "@/components/bits/StarBorder";
 import { cn } from "@/lib/utils";
 
+import { useReducedMotion } from "./reduced-motion";
 import { useTokenColour } from "./tokens";
 
 type Props = Omit<ComponentProps<"button">, "color"> & { tone: "primary" | "dark"; busy?: boolean };
 
 /**
- * The few most important actions: a pill button whose star travels its outline only while it is
- * hovered or focused (never idle), with no glow or sparkle. Same sizes as the primary/dark Button.
+ * The few most important actions: a pill button whose star circles its outline slowly at all times
+ * and runs a fast lap on hover or focus, with no glow or sparkle. Under reduced motion the star stays
+ * hidden until hover or focus. Same sizes as the primary/dark Button.
  */
 export function StarButton({ tone, busy = false, disabled, className, children, ...props }: Props) {
+  const reduce = useReducedMotion();
   const star = useTokenColour(tone === "primary" ? "--color-on-primary" : "--color-on-action", "white");
   return (
     // The star canvas reaches 48px past the button (room for glow, unused here). A 6px frame with
@@ -26,14 +29,14 @@ export function StarButton({ tone, busy = false, disabled, className, children, 
       {...props}
       aria-busy={busy || undefined}
       disabled={disabled || busy}
-      hover="reveal"
+      hover={reduce ? "reveal" : "lap"}
       stars={1}
       glow={0}
       sparkle={false}
       clickPulse={false}
-      thickness={1}
+      thickness={1.5}
       radius={9999}
-      duration={2.4}
+      duration={3.2}
       color={star}
       backgroundColor={tone === "primary" ? "var(--color-primary)" : "var(--color-action)"}
       textColor={tone === "primary" ? "var(--color-on-primary)" : "var(--color-on-action)"}

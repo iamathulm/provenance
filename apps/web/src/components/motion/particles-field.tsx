@@ -5,28 +5,28 @@ import Particles from "@/components/bits/Particles";
 import { useReducedMotion } from "./reduced-motion";
 import { useTokenColour } from "./tokens";
 
-/** A sparse, slow field behind the landing hero: no glow, lines, cursor play or click bursts. */
+/** A drifting field behind the landing hero, clearly visible but under the text: a light twinkle, no glow, lines, cursor play or click bursts. */
 export function ParticlesField() {
   const reduce = useReducedMotion();
   const dot = useTokenColour("--color-on-primary", "white");
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
       <Particles
-        particleCount={60}
+        particleCount={140}
         particleSpread={10}
-        speed={0.04}
+        speed={0.1}
         particleColors={[dot]}
-        particleBaseSize={60}
+        particleBaseSize={220}
         sizeRandomness={0.6}
-        alphaParticles
-        opacity={0.25}
+        alphaParticles={false}
+        opacity={0.75}
         glow={0}
-        twinkle={0}
+        twinkle={0.3}
         connections={false}
         moveParticlesOnHover={false}
         clickBurst={false}
         drift="up"
-        driftSpeed={0.15}
+        driftSpeed={0.35}
         pixelRatio={1.5}
         intro={false}
         paused={reduce}

@@ -289,10 +289,10 @@ instruction, research chunks 450 → 220 words, NFKC text cleaning; done on `dev
 
 | Component | Where | Tailoring |
 |---|---|---|
-| Particles | Landing hero only | 60 faint dots, slow drift, no glow, lines, cursor play or bursts; loaded client-only on `/` |
-| ScrollReveal / AnimatedContent | Landing headings and section bodies | Rise once on entering; no tilt, scale or heavy blur |
+| Particles | Landing hero only | 140 solid dots at 0.75 opacity, upward drift, light twinkle; no glow, lines, cursor play or bursts; loaded client-only on `/` |
+| ScrollReveal / AnimatedContent | Landing headings and section bodies | Headings scrub with the scroll (words rise 28px, blur 8); bodies rise 60px and scale from 0.96, replaying on re-entry; no tilt |
 | ClickSpark | Every button | Short dashes in the button's own text colour, no glow |
-| StarBorder | Ask, Upload files, Create workspace | One star, visible only while hovered or focused; no glow or sparkle |
+| StarBorder | Ask, Upload files, Create workspace | One star circling at all times, fast lap on hover or focus; hidden until hover under reduced motion; no glow or sparkle |
 | ThoughtLine | Chat | Stages and a timer while answering, folding to "Answered · N steps"; `aria-hidden`, since the live region announces |
 | MagicBento | Analytics tiles, Operator service cards | Flat token surfaces, hairline edge, faint cursor edge light; no stars, tilt, spotlight or intro |
 | CardNav | Landing header | Token colours, the dark call to action (the hero band stays the one orange); Escape closes it |
