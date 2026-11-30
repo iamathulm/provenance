@@ -64,14 +64,22 @@ const ASKED: Message = message({ id: "m-question", role: "user", content: QUESTI
 
 function sse(events: [string, unknown][], { cut = false } = {}): Response {
   const encoder = new TextEncoder();
+  let next = 0;
+  // Pull-based: one event per read, then close or drop on the read after the last one, so a cut
+  // stream always delivers its events first, however busy the test machine is.
   const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      for (const [event, data] of events) {
-        controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+    pull(controller) {
+      if (next < events.length) {
+        const [event, data] = events[next++];
+        controller.enqueue(encoder.encode(`event: ${event}
+data: ${JSON.stringify(data)}
+
+`));
+      } else if (cut) {
+        controller.error(new TypeError("network error"));
+      } else {
+        controller.close();
       }
-      // error() discards queued chunks, so drop the connection only after they have been read.
-      if (cut) setTimeout(() => controller.error(new TypeError("network error")), 20);
-      else controller.close();
     },
   });
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
@@ -279,5 +287,20 @@ describe("Stored answers", () => {
     fireEvent.click(helpful);
 
     await waitFor(() => expect(helpful.getAttribute("aria-pressed")).toBe("true"));
+  });
+});
+
+describe("Thought line", () => {
+  it("lists the stages while answering and folds into a summary when done", async () => {
+    chat(sse([["stage", { stage: "searching" }], ["stage", { stage: "writing" }], ["final", message({})]]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await ask();
+
+    const line = await screen.findByTestId("thought-line");
+    expect(line.getAttribute("aria-hidden")).toBe("true"); // the polite live region announces instead
+    expect(line.hasAttribute("inert")).toBe(true); // and its fold toggle is not a hidden tab stop
+    await waitFor(() => expect(screen.getByTestId("thought-line").textContent).toContain("Answered"));
+    expect(screen.getByTestId("thought-line").textContent).toContain("2 steps");
   });
 });

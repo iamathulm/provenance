@@ -1,9 +1,16 @@
 "use client";
 
-import { CircleAlert, CircleCheck, CircleDashed, Download, type LucideIcon } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  Download,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { Bento } from "@/components/motion/bento";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/errors";
 import { useOnline } from "@/lib/online";
@@ -11,7 +18,10 @@ import { useOperator, type Overview } from "@/lib/operator";
 import { cn } from "@/lib/utils";
 
 const NUMBER = new Intl.NumberFormat("en");
-const WHEN = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+const WHEN = new Intl.DateTimeFormat("en", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 
 const METRICS: [string, string][] = [
   ["recall_at_5", "Recall@5"],
@@ -22,27 +32,42 @@ const METRICS: [string, string][] = [
 ];
 
 /** `ok: null` is unknown: the last check is stale, so it must not read as healthy. */
-function Service({ name, ok, detail }: { name: string; ok: boolean | null; detail: string }) {
-  const Icon: LucideIcon = ok === null ? CircleDashed : ok ? CircleCheck : CircleAlert;
+function Service({
+  name,
+  ok,
+  detail,
+}: {
+  name: string;
+  ok: boolean | null;
+  detail: string;
+}) {
+  const Icon: LucideIcon =
+    ok === null ? CircleDashed : ok ? CircleCheck : CircleAlert;
   return (
-    <li aria-label={name} className="flex flex-col gap-sm rounded-md bg-canvas p-xl">
+    <div role="group" aria-label={name} className="flex h-full flex-col gap-sm">
       <span className="text-sm text-charcoal">{name}</span>
       <span
         className={cn(
           "inline-flex items-center gap-xs font-semibold",
-          ok === null ? "text-charcoal" : ok ? "text-badge-success" : "text-badge-error",
+          ok === null
+            ? "text-charcoal"
+            : ok
+              ? "text-badge-success"
+              : "text-badge-error",
         )}
       >
         <Icon aria-hidden="true" className="size-4" />
         {ok === null ? "Unknown" : ok ? "Healthy" : "Unavailable"}
       </span>
       <span className="font-mono text-[11px] text-charcoal">{detail}</span>
-    </li>
+    </div>
   );
 }
 
 function exportEval(data: NonNullable<Overview["latest_eval"]>) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json",
+  });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -56,43 +81,100 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
   const evaluation = data.latest_eval;
   return (
     <>
-      <section aria-label="Services" className="rounded-lg bg-surface-bone p-lg">
-        <ul className="grid gap-md sm:grid-cols-2 xl:grid-cols-4">
-          <Service name="Database" ok={stale ? null : services.database.ok} detail={`${services.database.latency_ms} ms`} />
-          <Service
-            name="Vector store"
-            ok={stale ? null : services.vector_store.ok}
-            detail={services.vector_store.points === null ? "no response" : `${NUMBER.format(services.vector_store.points)} vectors`}
-          />
-          {/* No heartbeat endpoint: an idle worker and a stopped one look alike, so never claim "Healthy". */}
-          <li aria-label="Worker" className="flex flex-col gap-sm rounded-md bg-canvas p-xl">
-            <span className="text-sm text-charcoal">Worker</span>
-            <span className="font-semibold text-ink">
-              {services.worker.active_leases > 0 ? `Working (${services.worker.active_leases} jobs)` : "Idle"}
-            </span>
-            <span className="font-mono text-[11px] text-charcoal">
-              {services.worker.last_job_at ? `last job ${WHEN.format(new Date(services.worker.last_job_at))}` : "no jobs yet"}
-            </span>
-          </li>
-          <li aria-label="Language model" className="flex flex-col gap-sm rounded-md bg-canvas p-xl">
-            <span className="text-sm text-charcoal">Language model</span>
-            <span
-              className={cn(
-                "inline-flex items-center gap-xs font-semibold",
-                services.llm.key_configured ? "text-badge-success" : "text-badge-warning",
-              )}
-            >
-              {services.llm.key_configured ? <CircleCheck aria-hidden="true" className="size-4" /> : <CircleAlert aria-hidden="true" className="size-4" />}
-              {services.llm.key_configured ? "Key configured" : "No GROQ_API_KEY"}
-            </span>
-            <span className="font-mono text-[11px] text-charcoal">cassettes {services.llm.cassettes}</span>
-          </li>
-        </ul>
+      <section
+        aria-label="Services"
+        className="rounded-lg bg-surface-bone p-lg"
+      >
+        <Bento
+          cells={[
+            {
+              id: "database",
+              content: (
+                <Service
+                  name="Database"
+                  ok={stale ? null : services.database.ok}
+                  detail={`${services.database.latency_ms} ms`}
+                />
+              ),
+            },
+            {
+              id: "vector-store",
+              content: (
+                <Service
+                  name="Vector store"
+                  ok={stale ? null : services.vector_store.ok}
+                  detail={
+                    services.vector_store.points === null
+                      ? "no response"
+                      : `${NUMBER.format(services.vector_store.points)} vectors`
+                  }
+                />
+              ),
+            },
+            {
+              id: "worker",
+              // No heartbeat endpoint: an idle worker and a stopped one look alike, so never "Healthy".
+              content: (
+                <div
+                  role="group"
+                  aria-label="Worker"
+                  className="flex h-full flex-col gap-sm"
+                >
+                  <span className="text-sm text-charcoal">Worker</span>
+                  <span className="font-semibold text-ink">
+                    {services.worker.active_leases > 0
+                      ? `Working (${services.worker.active_leases} jobs)`
+                      : "Idle"}
+                  </span>
+                  <span className="font-mono text-[11px] text-charcoal">
+                    {services.worker.last_job_at
+                      ? `last job ${WHEN.format(new Date(services.worker.last_job_at))}`
+                      : "no jobs yet"}
+                  </span>
+                </div>
+              ),
+            },
+            {
+              id: "llm",
+              content: (
+                <div
+                  role="group"
+                  aria-label="Language model"
+                  className="flex h-full flex-col gap-sm"
+                >
+                  <span className="text-sm text-charcoal">Language model</span>
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-xs font-semibold",
+                      services.llm.key_configured
+                        ? "text-badge-success"
+                        : "text-badge-warning",
+                    )}
+                  >
+                    {services.llm.key_configured ? (
+                      <CircleCheck aria-hidden="true" className="size-4" />
+                    ) : (
+                      <CircleAlert aria-hidden="true" className="size-4" />
+                    )}
+                    {services.llm.key_configured
+                      ? "Key configured"
+                      : "No GROQ_API_KEY"}
+                  </span>
+                  <span className="font-mono text-[11px] text-charcoal">
+                    cassettes {services.llm.cassettes}
+                  </span>
+                </div>
+              ),
+            },
+          ]}
+        />
       </section>
 
       <div className="grid gap-xl lg:grid-cols-2">
         <section className="flex flex-col gap-md rounded-md border border-hairline bg-surface-card p-xl">
-          <h2 className="text-xl leading-[1.4] font-semibold tracking-[-0.3px] text-ink">Ingestion queue</h2>
+          <h2 className="text-xl leading-[1.4] font-semibold tracking-[-0.3px] text-ink">
+            Ingestion queue
+          </h2>
           <dl className="grid grid-cols-3 gap-md">
             {Object.entries(data.queue).map(([state, count]) => (
               <div key={state} className="flex flex-col gap-xs">
@@ -103,7 +185,9 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
           </dl>
         </section>
         <section className="flex flex-col gap-md rounded-md border border-hairline bg-surface-card p-xl">
-          <h2 className="text-xl leading-[1.4] font-semibold tracking-[-0.3px] text-ink">Answers, last 24 hours</h2>
+          <h2 className="text-xl leading-[1.4] font-semibold tracking-[-0.3px] text-ink">
+            Answers, last 24 hours
+          </h2>
           <dl className="grid grid-cols-2 gap-md sm:grid-cols-4">
             {Object.entries(data.answers_24h).map(([status, count]) => (
               <div key={status} className="flex flex-col gap-xs">
@@ -116,15 +200,29 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
       </div>
 
       <section className="flex flex-col gap-md rounded-md border border-hairline bg-surface-card p-xl">
-        <h2 className="text-xl leading-[1.4] font-semibold tracking-[-0.3px] text-ink">Model usage (Groq free tier)</h2>
+        <h2 className="text-xl leading-[1.4] font-semibold tracking-[-0.3px] text-ink">
+          Model usage (Groq free tier)
+        </h2>
         {data.models.length === 0 ? (
-          <p className="text-sm text-charcoal">No model calls in the last 24 hours.</p>
+          <p className="text-sm text-charcoal">
+            No model calls in the last 24 hours.
+          </p>
         ) : (
           <div className="overflow-x-auto">
-            <table aria-label="Model usage" className="w-full min-w-[560px] text-left text-sm">
+            <table
+              aria-label="Model usage"
+              className="w-full min-w-[560px] text-left text-sm"
+            >
               <thead>
                 <tr className="border-b border-hairline">
-                  {["Model", "Purpose", "Tokens today", "Calls 24 h", "Errors", "Rate limited"].map((h) => (
+                  {[
+                    "Model",
+                    "Purpose",
+                    "Tokens today",
+                    "Calls 24 h",
+                    "Errors",
+                    "Rate limited",
+                  ].map((h) => (
                     <th key={h} className="py-sm pr-md font-semibold text-ink">
                       {h}
                     </th>
@@ -133,22 +231,41 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
               </thead>
               <tbody>
                 {data.models.map((m) => {
-                  const share = Math.round((m.tokens_today / m.tokens_per_day_limit) * 100);
+                  const share = Math.round(
+                    (m.tokens_today / m.tokens_per_day_limit) * 100,
+                  );
                   return (
-                    <tr key={`${m.model}-${m.purpose}`} className="border-b border-hairline align-top">
-                      <td className="py-sm pr-md font-mono text-[12px] text-ink">{m.model}</td>
+                    <tr
+                      key={`${m.model}-${m.purpose}`}
+                      className="border-b border-hairline align-top"
+                    >
+                      <td className="py-sm pr-md font-mono text-[12px] text-ink">
+                        {m.model}
+                      </td>
                       <td className="py-sm pr-md text-body">{m.purpose}</td>
                       <td className="py-sm pr-md">
                         <span className="font-mono text-[12px] text-ink">
                           {`${NUMBER.format(m.tokens_today)} / ${NUMBER.format(m.tokens_per_day_limit)} (${share}%)`}
                         </span>
-                        <span aria-hidden="true" className="mt-xs block h-xs w-full max-w-[160px] rounded-full bg-surface-bone">
-                          <span className="block h-full rounded-full bg-ink" style={{ width: `${Math.min(100, share)}%` }} />
+                        <span
+                          aria-hidden="true"
+                          className="mt-xs block h-xs w-full max-w-[160px] rounded-full bg-surface-bone"
+                        >
+                          <span
+                            className="block h-full rounded-full bg-ink"
+                            style={{ width: `${Math.min(100, share)}%` }}
+                          />
                         </span>
                       </td>
-                      <td className="py-sm pr-md font-mono text-ink">{m.calls_24h}</td>
-                      <td className="py-sm pr-md font-mono text-ink">{m.errors_24h}</td>
-                      <td className="py-sm pr-md font-mono text-ink">{m.rate_limited_24h}</td>
+                      <td className="py-sm pr-md font-mono text-ink">
+                        {m.calls_24h}
+                      </td>
+                      <td className="py-sm pr-md font-mono text-ink">
+                        {m.errors_24h}
+                      </td>
+                      <td className="py-sm pr-md font-mono text-ink">
+                        {m.rate_limited_24h}
+                      </td>
                     </tr>
                   );
                 })}
@@ -160,7 +277,9 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
 
       <section className="flex flex-col gap-md">
         <div className="flex flex-col gap-sm sm:flex-row sm:items-end sm:justify-between">
-          <h2 className="text-xl leading-[1.4] font-semibold tracking-[-0.3px] text-ink">Latest evaluation (held-out test split)</h2>
+          <h2 className="text-xl leading-[1.4] font-semibold tracking-[-0.3px] text-ink">
+            Latest evaluation (held-out test split)
+          </h2>
           {evaluation ? (
             <Button variant="outline" onClick={() => exportEval(evaluation)}>
               <Download aria-hidden="true" />
@@ -174,31 +293,54 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
               Run {evaluation.created_at} at {evaluation.git_sha.slice(0, 12)}
             </p>
             <div className="grid gap-lg md:grid-cols-2">
-              {Object.entries(evaluation.domains).map(([domain, metrics], index) => (
-                <article
-                  key={domain}
-                  aria-label={domain}
-                  className={cn(
-                    "flex flex-col gap-md rounded-lg p-xxl",
-                    index === 0 ? "bg-surface-dark text-on-dark" : "border border-hairline bg-surface-card text-ink",
-                  )}
-                >
-                  <h3 className="font-display text-3xl leading-[1.2] font-semibold capitalize">{domain}</h3>
-                  <dl className="grid grid-cols-2 gap-md">
-                    {METRICS.filter(([key]) => key in metrics).map(([key, label]) => (
-                      <div key={key} className="flex flex-col gap-xs">
-                        <dt className={cn("text-sm", index === 0 ? "text-on-dark-mute" : "text-charcoal")}>{label}</dt>
-                        <dd className="font-mono text-xl">{metrics[key].toFixed(3)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </article>
-              ))}
+              {Object.entries(evaluation.domains).map(
+                ([domain, metrics], index) => (
+                  <article
+                    key={domain}
+                    aria-label={domain}
+                    className={cn(
+                      "flex flex-col gap-md rounded-lg p-xxl",
+                      index === 0
+                        ? "bg-surface-dark text-on-dark"
+                        : "border border-hairline bg-surface-card text-ink",
+                    )}
+                  >
+                    <h3 className="font-display text-3xl leading-[1.2] font-semibold capitalize">
+                      {domain}
+                    </h3>
+                    <dl className="grid grid-cols-2 gap-md">
+                      {METRICS.filter(([key]) => key in metrics).map(
+                        ([key, label]) => (
+                          <div key={key} className="flex flex-col gap-xs">
+                            <dt
+                              className={cn(
+                                "text-sm",
+                                index === 0
+                                  ? "text-on-dark-mute"
+                                  : "text-charcoal",
+                              )}
+                            >
+                              {label}
+                            </dt>
+                            <dd className="font-mono text-xl">
+                              {metrics[key].toFixed(3)}
+                            </dd>
+                          </div>
+                        ),
+                      )}
+                    </dl>
+                  </article>
+                ),
+              )}
             </div>
           </>
         ) : (
           <p className="text-base text-charcoal">
-            No evaluation reports yet. Run <code className="font-mono text-sm">uv run provenance eval --split test --out eval/reports</code>.
+            No evaluation reports yet. Run{" "}
+            <code className="font-mono text-sm">
+              uv run provenance eval --split test --out eval/reports
+            </code>
+            .
           </p>
         )}
       </section>
@@ -214,35 +356,50 @@ export function OperatorView() {
   const overview = useOperator(REFRESH_MS);
   // Health shown after a failed refresh, or while offline, is history: say so instead.
   const stale = overview.isError || !online;
-  const forbidden = overview.error instanceof ApiError && overview.error.status === 403;
+  const forbidden =
+    overview.error instanceof ApiError && overview.error.status === 403;
 
   return (
     <div className="flex flex-col gap-xl">
-      <h1 className="font-display text-5xl leading-none font-bold tracking-[-1px] text-ink">Operator</h1>
+      <h1 className="font-display text-5xl leading-none font-bold tracking-[-1px] text-ink">
+        Operator
+      </h1>
       {overview.data ? (
         <>
           {stale ? (
-            <p role="alert" className="flex items-center gap-sm rounded-md border border-badge-warning bg-surface-warning p-lg text-sm text-badge-warning">
+            <p
+              role="alert"
+              className="flex items-center gap-sm rounded-md border border-badge-warning bg-surface-warning p-lg text-sm text-badge-warning"
+            >
               <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-              Status could not be refreshed. The figures below are from the last successful check.
+              Status could not be refreshed. The figures below are from the last
+              successful check.
             </p>
           ) : null}
           <p className="font-mono text-[11px] text-charcoal">
-            Checked at {CHECKED.format(overview.dataUpdatedAt)} · refreshes every 30 s
+            Checked at {CHECKED.format(overview.dataUpdatedAt)} · refreshes
+            every 30 s
           </p>
           <Dashboard data={overview.data} stale={stale} />
         </>
       ) : forbidden ? (
         <div className="flex flex-col items-start gap-md">
-          <p className="text-lg text-body">The operator view is for operator accounts.</p>
-          <Link href="/workspaces" className="text-link underline underline-offset-4">
+          <p className="text-lg text-body">
+            The operator view is for operator accounts.
+          </p>
+          <Link
+            href="/workspaces"
+            className="text-link underline underline-offset-4"
+          >
             Back to your workspaces
           </Link>
         </div>
       ) : overview.isError ? (
         // Never show a stale "healthy": if the overview fails, say the status is unknown.
         <div role="alert" className="flex flex-col items-start gap-md">
-          <p className="text-lg text-badge-error">Service status is unknown: the overview could not be loaded.</p>
+          <p className="text-lg text-badge-error">
+            Service status is unknown: the overview could not be loaded.
+          </p>
           <Button variant="dark" onClick={() => void overview.refetch()}>
             Try again
           </Button>

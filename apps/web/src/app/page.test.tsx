@@ -1,8 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+
+// WebGL is not available in jsdom: the particle field is checked in the browser.
+vi.mock("@/components/bits/Particles", () => ({ default: () => <canvas data-testid="particles" /> }));
 
 import Home from "./page";
 
@@ -72,5 +75,50 @@ describe("Landing page", () => {
     const source = readFileSync(join(__dirname, "page.tsx"), "utf8");
 
     expect(source).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  });
+
+  it("opens the header menu as cards with real links and closes it with Escape", async () => {
+    render(<Home />);
+    const toggle = screen.getByRole("button", { expanded: false });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(toggle);
+
+    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
+    const menu = screen.getByRole("navigation", { name: "Site" });
+    expect(within(menu).getByRole("link", { name: "Evaluation report" }).getAttribute("href")).toContain("docs/eval-report.md");
+    expect(within(menu).getByRole("link", { name: "Source on GitHub" }).getAttribute("href")).toContain("github.com");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
+  });
+
+  it("draws the calm particle field behind the hero, hidden from assistive tech", async () => {
+    render(<Home />);
+    const hero = screen.getByRole("region", { name: "Introduction" });
+
+    const field = await within(hero).findByTestId("particles");
+    expect(field.closest("[aria-hidden=true]")).not.toBeNull();
+  });
+
+  it("reveals section headings and bodies as they scroll in", () => {
+    render(<Home />);
+
+    for (const name of ["The answer and its source, side by side", "How a question is answered", "Measured on the test split"]) {
+      expect(screen.getByRole("heading", { level: 2, name })).toBeDefined();
+    }
+    expect(document.querySelectorAll("[data-reveal]").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("keeps reveal content visible without JavaScript", () => {
+    const css = readFileSync(join(__dirname, "globals.css"), "utf8");
+
+    expect(css).toContain("html:not(.js) [data-reveal]");
+  });
+
+  it("keeps toasts above dialogs: the toaster sits outside the spark layer", () => {
+    const layout = readFileSync(join(__dirname, "layout.tsx"), "utf8");
+
+    expect(layout.indexOf("<Toaster")).toBeGreaterThan(layout.indexOf("</Providers>"));
   });
 });

@@ -94,3 +94,10 @@
     }
   }
 }
+
+/* Reveal effects hide content until they play. Without JavaScript they never would, so keep it. */
+html:not(.js) [data-reveal] {
+  visibility: visible !important;
+  opacity: 1 !important;
+  transform: none !important;
+}

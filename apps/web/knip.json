@@ -1,6 +1,20 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/app/**/{page,layout}.tsx"],
-  "project": ["src/**/*.{ts,tsx}"],
-  "ignoreDependencies": ["tailwindcss", "tw-animate-css", "shadcn"]
+  "entry": [
+    "src/app/**/{page,layout}.tsx"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}"
+  ],
+  "ignoreDependencies": [
+    "tailwindcss",
+    "tw-animate-css",
+    "shadcn"
+  ],
+  "ignoreIssues": {
+    "src/components/bits/**": [
+      "exports",
+      "types"
+    ]
+  }
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { StarButton } from "@/components/motion/star-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOnline } from "@/lib/online";
 import { useProfiles, useWorkspaces } from "@/lib/workspaces";
@@ -34,9 +35,9 @@ export function WorkspaceGrid() {
           </p>
         </div>
         <div className="flex flex-col gap-xs sm:items-end">
-          <Button variant="primary" onClick={() => setCreating(true)} disabled={!online}>
+          <StarButton tone="primary" onClick={() => setCreating(true)} disabled={!online}>
             Create workspace
-          </Button>
+          </StarButton>
           {!online ? (
             <p className="text-sm text-mute">Creating a workspace is paused while you&apos;re offline.</p>
           ) : null}
