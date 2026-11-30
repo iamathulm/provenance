@@ -40,11 +40,13 @@ log = structlog.get_logger()
 async def _warm(app: FastAPI) -> None:
     try:
         await asyncio.to_thread(warm_models, app.state.embedder, app.state.reranker)
-    except Exception as error:  # stays not ready; searches still try to load lazily
-        log.warning("model_warmup_failed", error_class=type(error).__name__)
-        return
+    except Exception as error:
+        # Ready anyway: searches load the models lazily (or degrade to RRF), and an API that never
+        # turns healthy would keep the whole stack down.
+        log.warning("model_warmup_failed", error_class=type(error).__name__, error=str(error)[:200])
+    else:
+        log.info("models_ready")
     app.state.models_ready.set()
-    log.info("models_ready")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

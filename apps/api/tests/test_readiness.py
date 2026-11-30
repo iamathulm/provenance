@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from provenance.api.app import create_app
 from provenance.core.config import Settings
 from provenance.retrieval.warmup import warm_models
-from tests.retrieval.fakes import FakeEmbedder, FakeReranker
+from tests.retrieval.fakes import FailingReranker, FakeEmbedder, FakeReranker
 
 
 def test_warm_models_touches_each_model_once() -> None:
@@ -54,3 +54,12 @@ async def test_readyz_names_an_unreachable_vector_store(settings: Settings) -> N
 
     assert response.status_code == 503
     assert response.json() == {"status": "unavailable", "waiting_for": ["vector_store"]}
+
+
+async def test_a_failed_warm_up_does_not_keep_the_api_unready(settings: Settings) -> None:
+    # Models also load lazily on first use; a broken warm-up must not hold the stack down forever.
+    app = create_app(settings.model_copy(update={"warm_models_on_start": True}))
+    app.state.embedder, app.state.reranker = FakeEmbedder(), FailingReranker()
+
+    async with app.router.lifespan_context(app):
+        await asyncio.wait_for(app.state.models_ready.wait(), timeout=5)
