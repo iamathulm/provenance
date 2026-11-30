@@ -19,6 +19,12 @@ from provenance.api.openapi_export import WEB_OPENAPI, export_openapi, render_op
 from provenance.core.config import REPO_ROOT, get_settings
 from provenance.db.engine import create_engine_from_settings, session_factory
 from provenance.demo import company_corpus, research_corpus
+from provenance.demo.snapshot import (
+    SNAPSHOT_DIR,
+    SnapshotMismatchError,
+    export_snapshot,
+    restore_snapshot,
+)
 from provenance.evaluation.answers import AnswerReport, evaluate_answers
 from provenance.evaluation.golden import Domain, Split, load_golden
 from provenance.evaluation.guardrail_eval import (
@@ -108,6 +114,32 @@ async def _worker(*, until_idle: bool) -> None:
     finally:
         await qdrant.close()
         await engine.dispose()
+
+
+def _bootstrap() -> None:
+    """Container start: migrate, then restore the demo snapshot into an empty database.
+
+    Without a usable snapshot an empty database is seeded and indexed from the corpora instead
+    (minutes, not seconds); a database that already has users is left alone.
+    """
+    _migrate()
+    settings = get_settings()
+    manifest = SNAPSHOT_DIR / "manifest.json"
+    if manifest.exists():
+        try:
+            restored = restore_snapshot(settings, SNAPSHOT_DIR)
+        except SnapshotMismatchError as error:
+            _say(f"bootstrap: {error}; seeding from the corpora instead")
+        else:
+            _say(
+                "bootstrap: demo snapshot restored"
+                if restored
+                else "bootstrap: data present, snapshot skipped"
+            )
+            return
+    else:
+        _say("bootstrap: no demo snapshot in this image")
+    _run(_seed_demo(with_corpora=True))
 
 
 async def _worker_health() -> int:
@@ -331,6 +363,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--until-idle", action="store_true", help="exit once no job is ready (seeding, CI)"
     )
     commands.add_parser(
+        "bootstrap", help="migrate, then restore the demo snapshot into an empty database"
+    )
+    snapshot = commands.add_parser(
+        "snapshot-export", help="write the seeded demo database and vectors as a snapshot"
+    )
+    snapshot.add_argument("--out", type=Path, default=None, help="default: <repo>/snapshot")
+    commands.add_parser(
         "worker-health", help="exit 0 if a worker beat in the last 30 s (container healthcheck)"
     )
     commands.add_parser(
@@ -398,6 +437,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     match args.command:
         case "migrate":
             _migrate()
+        case "bootstrap":
+            _bootstrap()
+        case "snapshot-export":
+            manifest = export_snapshot(get_settings(), args.out or SNAPSHOT_DIR)
+            _say(f"snapshot: {sum(manifest.tables.values())} rows, {manifest.points} vectors")
         case "worker-health":
             return _run(_worker_health())
         case "worker":
