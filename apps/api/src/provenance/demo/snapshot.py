@@ -9,6 +9,7 @@ transaction, so a crash part-way leaves no users and the next boot simply tries 
 """
 
 import json
+import shutil
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,7 +26,7 @@ from provenance.db.base import Base
 from provenance.db.models import import_all_models
 
 SNAPSHOT_DIR = REPO_ROOT / "snapshot"
-FORMAT = 1
+FORMAT = 2  # 2: the manifest names its vector snapshot file
 # Per-boot state (sign-ins, heartbeats), telemetry, and answers cached under other prompts/models.
 SKIPPED_TABLES = frozenset(
     {
@@ -55,6 +56,7 @@ class Manifest:
     sparse_model: str
     tables: dict[str, int]
     points: int
+    vectors: str  # the Qdrant snapshot, relative to the snapshot folder
     format: int = FORMAT
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat(timespec="seconds"))
 
@@ -84,9 +86,15 @@ def has_users(settings: Settings) -> bool:
 
 
 def export_snapshot(settings: Settings, out: Path) -> Manifest:
-    """Write every demo table and the vector collection under `out`; returns the manifest."""
-    (out / "postgres").mkdir(parents=True, exist_ok=True)
-    (out / "qdrant").mkdir(parents=True, exist_ok=True)
+    """Write every demo table and the vector collection under `out`; returns the manifest.
+
+    Starts from empty folders, so files from an earlier export (another database or collection)
+    can never be restored alongside this one.
+    """
+    for part in ("postgres", "qdrant"):
+        shutil.rmtree(out / part, ignore_errors=True)
+        (out / part).mkdir(parents=True)
+    (out / "manifest.json").unlink(missing_ok=True)
     tables: dict[str, int] = {}
     with psycopg.connect(_conninfo(settings.database_url)) as conn, conn.cursor() as cursor:
         for table in _tables():
@@ -99,13 +107,14 @@ def export_snapshot(settings: Settings, out: Path) -> Manifest:
             count = cursor.execute(f'SELECT count(*) FROM "{table}"').fetchone()  # noqa: S608 - name from metadata
             tables[table] = int(count[0]) if count else 0
     collection = settings.qdrant_collection
+    vectors = Path("qdrant") / f"{collection}.snapshot"
     with httpx.Client(base_url=settings.qdrant_url, timeout=QDRANT_TIMEOUT_S) as qdrant:
         created = qdrant.post(f"/collections/{collection}/snapshots", params={"wait": "true"})
         created.raise_for_status()
         name = created.json()["result"]["name"]
         with (
             qdrant.stream("GET", f"/collections/{collection}/snapshots/{name}") as download,
-            (out / "qdrant" / f"{collection}.snapshot").open("wb") as file,
+            (out / vectors).open("wb") as file,
         ):
             download.raise_for_status()
             for chunk in download.iter_bytes():
@@ -119,6 +128,7 @@ def export_snapshot(settings: Settings, out: Path) -> Manifest:
         sparse_model=settings.sparse_model,
         tables=tables,
         points=int(points.json()["result"]["count"]),
+        vectors=vectors.as_posix(),
     )
     (out / "manifest.json").write_text(json.dumps(asdict(manifest), indent=2) + "\n", "utf-8")
     return manifest
@@ -145,13 +155,12 @@ def _check(manifest: dict[str, object], settings: Settings) -> None:
 def restore_snapshot(settings: Settings, src: Path) -> bool:
     """Restore into a database with no users; returns False (and changes nothing) otherwise."""
     manifest = json.loads((src / "manifest.json").read_text("utf-8"))
+    if has_users(settings):
+        return False
+    _check(manifest, settings)
     with psycopg.connect(_conninfo(settings.database_url)) as conn:
-        users = conn.execute('SELECT count(*) FROM "users"').fetchone()
-        if users is not None and users[0] > 0:
-            return False
-        _check(manifest, settings)
         collection = settings.qdrant_collection
-        snapshot = src / "qdrant" / next((src / "qdrant").iterdir()).name
+        snapshot = src / str(manifest["vectors"])
         with (
             httpx.Client(base_url=settings.qdrant_url, timeout=QDRANT_TIMEOUT_S) as qdrant,
             snapshot.open("rb") as file,

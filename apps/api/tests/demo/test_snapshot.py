@@ -189,3 +189,17 @@ async def test_bootstrap_without_a_snapshot_leaves_existing_data_alone(
         get_settings.cache_clear()
 
     assert seeded_with == []
+
+
+async def test_restore_uses_the_vector_snapshot_the_manifest_names(
+    seeded: Settings, tmp_path: Path
+) -> None:
+    (tmp_path / "qdrant").mkdir()
+    (tmp_path / "qdrant" / "old_build.snapshot").write_bytes(b"left over from another export")
+    manifest = export_snapshot(seeded, tmp_path)
+    (tmp_path / "qdrant" / "aaa_stray.snapshot").write_bytes(b"not a snapshot")
+    _wipe(seeded)
+
+    assert not (tmp_path / "qdrant" / "old_build.snapshot").exists()  # export starts clean
+    assert restore_snapshot(seeded, tmp_path) is True
+    assert _points(seeded) == manifest.points
