@@ -36,7 +36,7 @@ export function Bento({ cells, columns = 4 }: { cells: Cell[]; columns?: number 
     <MagicBento
       items={cells.map((cell) => ({ id: cell.id, content: cell.content, colSpan: cell.colSpan }))}
       columns={columns}
-      rowHeight={120}
+      rowHeight={156}
       gap={12}
       radius={10}
       theme="light"

@@ -16,9 +16,12 @@ export function RevealHeading({ children, className }: { children: string; class
       blurStrength={4}
       baseOpacity={0}
       baseOffset={12}
+      baseRotation={0}
       stagger={0.04}
       duration={0.5}
       containerClassName={`!my-0 ${className ?? ""}`}
+      // The kit's span sets its own size, leading and weight; inherit the h2's design tokens.
+      textClassName="[font-size:inherit]! [line-height:inherit]! [font-weight:inherit]!"
     >
       {children}
     </ScrollReveal>

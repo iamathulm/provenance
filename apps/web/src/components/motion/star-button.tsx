@@ -6,7 +6,6 @@ import type { ComponentProps } from "react";
 import StarBorder from "@/components/bits/StarBorder";
 import { cn } from "@/lib/utils";
 
-import { useReducedMotion } from "./reduced-motion";
 import { useTokenColour } from "./tokens";
 
 type Props = Omit<ComponentProps<"button">, "color"> & { tone: "primary" | "dark"; busy?: boolean };
@@ -16,7 +15,6 @@ type Props = Omit<ComponentProps<"button">, "color"> & { tone: "primary" | "dark
  * hovered or focused (never idle), with no glow or sparkle. Same sizes as the primary/dark Button.
  */
 export function StarButton({ tone, busy = false, disabled, className, children, ...props }: Props) {
-  const reduce = useReducedMotion();
   const star = useTokenColour(tone === "primary" ? "--color-on-primary" : "--color-on-action", "white");
   return (
     // The star canvas reaches 48px past the button (room for glow, unused here). A 6px frame with
@@ -28,7 +26,7 @@ export function StarButton({ tone, busy = false, disabled, className, children, 
       {...props}
       aria-busy={busy || undefined}
       disabled={disabled || busy}
-      hover={reduce ? "none" : "reveal"}
+      hover="reveal"
       stars={1}
       glow={0}
       sparkle={false}

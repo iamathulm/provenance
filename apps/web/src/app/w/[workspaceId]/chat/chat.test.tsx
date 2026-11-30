@@ -299,6 +299,7 @@ describe("Thought line", () => {
 
     const line = await screen.findByTestId("thought-line");
     expect(line.getAttribute("aria-hidden")).toBe("true"); // the polite live region announces instead
+    expect(line.hasAttribute("inert")).toBe(true); // and its fold toggle is not a hidden tab stop
     await waitFor(() => expect(screen.getByTestId("thought-line").textContent).toContain("Answered"));
     expect(screen.getByTestId("thought-line").textContent).toContain("2 steps");
   });

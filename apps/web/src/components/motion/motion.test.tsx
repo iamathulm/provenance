@@ -22,10 +22,12 @@ vi.mock("@/components/bits/StarBorder", () => ({ default: capture("StarBorder") 
 vi.mock("@/components/bits/Particles", () => ({ default: capture("Particles") }));
 vi.mock("@/components/bits/ScrollReveal", () => ({ default: capture("ScrollReveal") }));
 vi.mock("@/components/bits/AnimatedContent", () => ({ default: capture("AnimatedContent") }));
+vi.mock("@/components/bits/MagicBento", () => ({ default: capture("MagicBento") }));
 
 import { ParticlesField } from "./particles-field";
 import { useReducedMotion } from "./reduced-motion";
 import { Reveal, RevealHeading } from "./reveal";
+import { Bento } from "./bento";
 import { SparkLayer } from "./spark";
 import { StarButton } from "./star-button";
 
@@ -80,6 +82,21 @@ describe("motion wrappers", () => {
     expect(button.hasAttribute("disabled")).toBe(true);
   });
 
+  it("keeps the star hidden at rest under reduced motion", () => {
+    mockReducedMotion(true);
+    render(<StarButton tone="primary">Ask</StarButton>);
+
+    // "reveal" hides the star until hover or focus; the kit already stops its travel under reduce.
+    expect(props.StarBorder.hover).toBe("reveal");
+  });
+
+  it("gives bento tiles room for wrapped figures", () => {
+    mockReducedMotion(false);
+    render(<Bento cells={[{ id: "a", content: "x" }]} />);
+
+    expect(props.MagicBento.rowHeight as number).toBeGreaterThanOrEqual(150);
+  });
+
   it("keeps the particle field calm and hidden from assistive tech", () => {
     mockReducedMotion(false);
     const { container } = render(<ParticlesField />);
@@ -102,6 +119,8 @@ describe("motion wrappers", () => {
 
     expect(props.ScrollReveal).toMatchObject({ mode: "enter", effect: "rise", children: "How a question is answered" });
     expect(props.ScrollReveal.blurStrength as number).toBeLessThanOrEqual(4);
+    expect(props.ScrollReveal.baseRotation).toBe(0); // the kit tilts headings 3 degrees by default
+    expect(props.ScrollReveal.textClassName).toContain("[font-size:inherit]!"); // beat the kit clamp, keep the design type scale
     expect(props.AnimatedContent).toMatchObject({ once: true, tilt: 0, rotate: 0, scale: 1, blur: 0, distance: 24 });
     expect(screen.getByText("Body")).toBeDefined();
   });

@@ -36,6 +36,13 @@ describe("theme", () => {
     expect(readTheme()).toBe("system");
   });
 
+  it("marks scripting as on before paint, so reveal content is only hidden when JS can show it", () => {
+    new Function(THEME_SCRIPT)();
+
+    expect(document.documentElement.classList.contains("js")).toBe(true);
+    document.documentElement.classList.remove("js");
+  });
+
   it("applies the stored theme from the pre-paint script", () => {
     localStorage.setItem("provenance-theme", "light");
 

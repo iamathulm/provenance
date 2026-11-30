@@ -13,7 +13,7 @@ type Props = { label: string; steps: string[]; working: boolean };
 export function Thinking({ label, steps, working }: Props) {
   const reduce = useReducedMotion();
   return (
-    <div aria-hidden="true" data-testid="thought-line" className="font-mono text-[11px] text-charcoal">
+    <div aria-hidden="true" inert data-testid="thought-line" className="font-mono text-[11px] text-charcoal">
       <ThoughtLine
         label={label}
         doneLabel={`Answered · ${steps.length} ${steps.length === 1 ? "step" : "steps"}`}

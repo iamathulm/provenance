@@ -109,4 +109,16 @@ describe("Landing page", () => {
     }
     expect(document.querySelectorAll("[data-reveal]").length).toBeGreaterThanOrEqual(4);
   });
+
+  it("keeps reveal content visible without JavaScript", () => {
+    const css = readFileSync(join(__dirname, "globals.css"), "utf8");
+
+    expect(css).toContain("html:not(.js) [data-reveal]");
+  });
+
+  it("keeps toasts above dialogs: the toaster sits outside the spark layer", () => {
+    const layout = readFileSync(join(__dirname, "layout.tsx"), "utf8");
+
+    expect(layout.indexOf("<Toaster")).toBeGreaterThan(layout.indexOf("</Providers>"));
+  });
 });

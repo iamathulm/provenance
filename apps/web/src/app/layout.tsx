@@ -50,8 +50,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Providers>
           <OfflineBanner />
           {children}
-          <Toaster />
         </Providers>
+        {/* Outside Providers: SparkLayer isolates a stacking context, and toasts must stay above
+            portaled dialogs. */}
+        <Toaster />
       </body>
     </html>
   );
