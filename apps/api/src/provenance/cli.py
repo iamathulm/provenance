@@ -23,6 +23,7 @@ from provenance.demo.snapshot import (
     SNAPSHOT_DIR,
     SnapshotMismatchError,
     export_snapshot,
+    has_users,
     restore_snapshot,
 )
 from provenance.evaluation.answers import AnswerReport, evaluate_answers
@@ -125,6 +126,9 @@ def _bootstrap() -> None:
     """
     _migrate()
     settings = get_settings()
+    if has_users(settings):
+        _say("bootstrap: data present, nothing to restore or seed")
+        return
     manifest = SNAPSHOT_DIR / "manifest.json"
     if manifest.exists():
         try:

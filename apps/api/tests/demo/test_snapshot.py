@@ -169,3 +169,23 @@ async def test_bootstrap_falls_back_to_seeding_on_a_stale_snapshot(
         get_settings.cache_clear()
 
     assert seeded_with == [True]
+
+
+async def test_bootstrap_without_a_snapshot_leaves_existing_data_alone(
+    seeded: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A fresh clone has no snapshot: the second boot must not fetch and seed again.
+    _use_test_services(monkeypatch, seeded)
+    seeded_with: list[bool] = []
+
+    async def fake_seed(*, with_corpora: bool) -> None:
+        seeded_with.append(with_corpora)
+
+    monkeypatch.setattr(cli, "SNAPSHOT_DIR", tmp_path)  # empty: no manifest.json
+    monkeypatch.setattr(cli, "_seed_demo", fake_seed)
+    try:
+        assert await asyncio.to_thread(cli.main, ["bootstrap"]) == 0
+    finally:
+        get_settings.cache_clear()
+
+    assert seeded_with == []

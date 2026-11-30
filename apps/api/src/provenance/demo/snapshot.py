@@ -76,6 +76,13 @@ def _conninfo(database_url: str) -> str:
     return make_url(database_url).set(drivername="postgresql").render_as_string(hide_password=False)
 
 
+def has_users(settings: Settings) -> bool:
+    """True once anyone (demo or real) exists: bootstrap then leaves the database alone."""
+    with psycopg.connect(_conninfo(settings.database_url)) as conn:
+        row = conn.execute('SELECT EXISTS (SELECT 1 FROM "users")').fetchone()
+    return bool(row and row[0])
+
+
 def export_snapshot(settings: Settings, out: Path) -> Manifest:
     """Write every demo table and the vector collection under `out`; returns the manifest."""
     (out / "postgres").mkdir(parents=True, exist_ok=True)
