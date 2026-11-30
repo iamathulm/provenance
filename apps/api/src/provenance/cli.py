@@ -66,6 +66,7 @@ from provenance.retrieval.embeddings import FastEmbedder
 from provenance.retrieval.index import ChunkIndex
 from provenance.retrieval.rerank import FlashRanker
 from provenance.retrieval.search import SEARCH_MODES, Searcher, SearchMode
+from provenance.retrieval.warmup import warm_models
 from provenance.seed import seed_demo, upload_corpus
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
@@ -363,6 +364,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--until-idle", action="store_true", help="exit once no job is ready (seeding, CI)"
     )
     commands.add_parser(
+        "warm-models", help="download and load the embedding and reranker models (image build)"
+    )
+    commands.add_parser(
         "bootstrap", help="migrate, then restore the demo snapshot into an empty database"
     )
     snapshot = commands.add_parser(
@@ -437,6 +441,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     match args.command:
         case "migrate":
             _migrate()
+        case "warm-models":
+            settings = get_settings()
+            warm_models(FastEmbedder(settings), FlashRanker(settings))
         case "bootstrap":
             _bootstrap()
         case "snapshot-export":

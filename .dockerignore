@@ -1,0 +1,17 @@
+# API image build context (repo root): only what apps/api/Dockerfile copies.
+*
+!pyproject.toml
+!uv.lock
+!apps/api/pyproject.toml
+!apps/api/alembic.ini
+!apps/api/src
+!apps/api/migrations
+!profiles
+!prompts
+!eval/reports
+!eval/cassettes
+!data/company/files
+!data/research/manifest.yaml
+!snapshot
+**/__pycache__
+**/*.pyc

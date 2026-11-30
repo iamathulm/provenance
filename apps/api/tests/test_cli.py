@@ -5,12 +5,14 @@ from qdrant_client import QdrantClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from provenance import cli
 from provenance.auth.models import User
 from provenance.cli import main
 from provenance.core.config import get_settings
 from provenance.seed import seed_demo
 from provenance.workspaces.models import Workspace
 from tests.conftest import TEST_DATABASE_URL, TEST_QDRANT_URL
+from tests.retrieval.fakes import FakeEmbedder, FakeReranker
 
 
 async def test_seed_demo_is_idempotent(app: FastAPI, db: AsyncSession) -> None:
@@ -113,3 +115,12 @@ def test_serve_runs_uvicorn_on_a_selector_loop(monkeypatch: pytest.MonkeyPatch) 
     assert main(["serve", "--port", "8123"]) == 0
     assert issubclass(seen["loop"], asyncio.SelectorEventLoop)  # type: ignore[arg-type]
     assert (seen["host"], seen["port"]) == ("127.0.0.1", 8123)
+
+
+def test_warm_models_command_loads_both_models(monkeypatch: pytest.MonkeyPatch) -> None:
+    embedder, reranker = FakeEmbedder(), FakeReranker()
+    monkeypatch.setattr(cli, "FastEmbedder", lambda _settings: embedder)
+    monkeypatch.setattr(cli, "FlashRanker", lambda _settings: reranker)
+
+    assert main(["warm-models"]) == 0
+    assert (embedder.dense_calls, reranker.calls) == (1, 1)

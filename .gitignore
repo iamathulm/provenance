@@ -44,4 +44,5 @@ data/research/files/
 .superpowers/
 
 # Demo snapshot, built by `make snapshot` and baked into the API image
-/snapshot/
+/snapshot/*
+!/snapshot/README.md
