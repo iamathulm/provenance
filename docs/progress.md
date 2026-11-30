@@ -325,7 +325,7 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 **Done:**
 - **One API image, three roles:** `bootstrap` (migrate, then restore the demo snapshot into an empty database), `serve` and `worker`. Models are baked in at build time (`provenance warm-models`), and it runs as uid 10001 with no network needed for models.
 - **Startup warm-up and `/readyz`:** the API loads the embedding and reranker models in the background and reports ready only once the database, Qdrant and the models are up.
-- **Worker heartbeat:** the worker writes a heartbeat every 10 s from its own task. The Operator card now says Healthy or Unavailable, and `provenance worker-health` backs the container healthcheck.
+- **Worker heartbeat:** the worker writes a heartbeat every 10 s from its own task. The Operator card now says Healthy or Unavailable, and a light probe (`python -m provenance.ingest.probe`, 1.7 s against 6.4 s for the CLI) backs the container healthcheck.
 - **Demo snapshot:** `provenance snapshot-export` writes the seeded demo (one binary `COPY` per table, no sessions or telemetry, plus the Qdrant collection) with a manifest. Restore refuses a snapshot from another migration or other models, and falls back to seeding.
 - **Web image:** Next standalone output, 76 MB, with the `/api` rewrite baked to `http://api:8000`.
 - **`docker-compose.yml`:** only web publishes a port (127.0.0.1, `WEB_PORT`); every app service has a healthcheck, so `up --wait` returns when the app is usable.

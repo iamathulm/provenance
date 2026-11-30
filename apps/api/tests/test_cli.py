@@ -75,16 +75,6 @@ def test_worker_until_idle_exits_on_empty_queue(monkeypatch: pytest.MonkeyPatch)
         QdrantClient(url=TEST_QDRANT_URL).delete_collection("test_cli_worker")
 
 
-def test_worker_health_exits_1_without_a_live_worker(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
-    get_settings.cache_clear()
-
-    try:
-        assert main(["worker-health"]) == 1
-    finally:
-        get_settings.cache_clear()
-
-
 def test_reports_print_on_a_legacy_windows_console() -> None:
     import io
 

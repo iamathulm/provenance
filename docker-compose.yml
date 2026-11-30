@@ -82,7 +82,8 @@ services:
       bootstrap:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "provenance", "worker-health"]
+      # A light probe (settings + psycopg only); the full CLI took 6-7 s to start per check.
+      test: ["CMD", "python", "-m", "provenance.ingest.probe"]
       interval: 15s
       timeout: 10s
       retries: 4

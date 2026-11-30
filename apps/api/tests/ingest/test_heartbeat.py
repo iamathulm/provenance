@@ -1,12 +1,15 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from provenance.ingest import probe
 from provenance.ingest.heartbeat import beat, live_workers
 from provenance.ingest.models import WorkerHeartbeat
 from provenance.ingest.worker import Worker
+from tests.conftest import TEST_DATABASE_URL
 
 
 async def test_running_worker_beats_and_counts_as_live(app: FastAPI) -> None:
@@ -36,3 +39,20 @@ async def test_stale_heartbeat_is_not_live(db: AsyncSession) -> None:
     await db.commit()
 
     assert await live_workers(db) == 0
+
+
+def _probe(monkeypatch: pytest.MonkeyPatch) -> int:
+    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
+    return probe.main()
+
+
+def test_probe_exits_1_without_a_live_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _probe(monkeypatch) == 1
+
+
+async def test_probe_exits_0_after_a_recent_beat(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await beat(db, "w-1")
+
+    assert await asyncio.to_thread(_probe, monkeypatch) == 0
