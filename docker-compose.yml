@@ -1,0 +1,116 @@
+# The whole stack for reviewers: `docker compose up -d --wait` (or scripts/quickstart.*), then
+# http://localhost:3000. Only the web app publishes a port, on this machine only; Postgres, Qdrant
+# and the API stay on the internal network, so nothing clashes with services you already run.
+# Settings come from .env (optional: without GROQ_API_KEY, search and upload work and chat says
+# how to add a key). Development uses compose.dev.yaml instead.
+name: provenance
+
+x-api: &api
+  image: ghcr.io/iamathulm/provenance-api:${PROVENANCE_VERSION:-latest}
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: postgresql+psycopg://provenance:provenance@postgres:5432/provenance?connect_timeout=5
+    QDRANT_URL: http://qdrant:6333
+    QDRANT_COLLECTION: chunks
+    ALLOWED_ORIGINS: '["http://localhost:${WEB_PORT:-3000}", "http://127.0.0.1:${WEB_PORT:-3000}"]'
+
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: provenance
+      POSTGRES_PASSWORD: provenance
+      POSTGRES_DB: provenance
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U provenance -d provenance"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.2-unprivileged
+    volumes:
+      - qdrant-data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Runs once per start: migrate, then restore the demo snapshot into an empty database.
+  bootstrap:
+    <<: *api
+    command: ["bootstrap"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  worker:
+    <<: *api
+    command: ["worker"]
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "provenance", "worker-health"]
+      interval: 15s
+      timeout: 10s
+      retries: 4
+      start_period: 20s
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/iamathulm/provenance-web:${PROVENANCE_VERSION:-latest}
+    build:
+      context: apps/web
+      args:
+        API_ORIGIN: http://api:8000
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  qdrant-data:

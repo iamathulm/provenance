@@ -14,7 +14,8 @@ DEV_SESSION_SECRET = "dev-only-insecure-session-secret-change-me"  # noqa: S105 
 class Settings(BaseSettings):
     """Runtime configuration. Unknown variables are ignored; invalid values fail fast."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Blank values (GROQ_API_KEY= in a copied .env.example) mean unset, not an empty string.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     app_env: Literal["local", "test", "production"] = "local"
     database_url: str = (
