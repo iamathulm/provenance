@@ -28,7 +28,7 @@ Measured on a Windows 11 laptop (16 cores, Docker Desktop), starting from a fres
 |---|---|
 | First image build (downloads included) | 6 min 44 s |
 | Quickstart until ready, without the demo snapshot (fetches the papers and indexes them) | 3 min 37 s |
-| Start until ready with the demo snapshot built in | 41 s; a restart 32 s |
+| Start until ready with the demo snapshot built in | 56 s on new volumes; a restart 32 s |
 | First search / first answer streamed (first token) | 3.2 s / 4.0 s |
 
 A fresh clone indexes the demo papers on first start. With the demo snapshot built into the image (`make snapshot` before building; the published images will include it) the workspaces are restored in seconds instead. Rebuild the snapshot after any migration or embedding-model change.

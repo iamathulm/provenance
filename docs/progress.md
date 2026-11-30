@@ -337,7 +337,7 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 | What | Result |
 |---|---|
 | Snapshot | 29 documents, 514 vectors, 9.9 MB; built in 105 s, restored in 7.5 s |
-| Up to healthy | 41 s with the snapshot, 32 s on a restart (restore skipped) |
+| Up to healthy | 56 s with the snapshot on new volumes, 32 s on a restart (nothing restored) |
 | Fresh clone | cold image build 6 min 44 s; quickstart to ready 3 min 37 s without a snapshot |
 | First requests | search 3.2 s; answer first token 4.0 s (cold Groq call) |
 | Images | api 0.42 GB and web 0.08 GB (compressed), 0.68 GB with Postgres and Qdrant |
