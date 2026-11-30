@@ -14,7 +14,8 @@ ARG API_ORIGIN=http://api:8000
 ENV API_ORIGIN=$API_ORIGIN NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /web/node_modules node_modules
 COPY . .
-RUN npm run build
+# public/ holds no tracked files, so a fresh clone has none; the run stage copies it.
+RUN mkdir -p public && npm run build
 
 FROM node:26.12-alpine
 WORKDIR /web
