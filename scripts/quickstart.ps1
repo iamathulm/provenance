@@ -56,7 +56,8 @@ if (-not (Get-EnvValue "SESSION_SECRET")) {
     $bytes = New-Object byte[] 36
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     $secret = [Convert]::ToBase64String($bytes).Replace("+", "-").Replace("/", "_").TrimEnd("=")
-    $content = Get-Content .env | Where-Object { $_ -notmatch "^\s*SESSION_SECRET\s*=" }
+    # @(...): a one-line .env comes back as a string, and string + string would join the lines.
+    $content = @(Get-Content .env | Where-Object { $_ -notmatch "^\s*SESSION_SECRET\s*=" })
     Set-Content .env -Value ($content + "SESSION_SECRET=$secret") -Encoding ascii
     Write-Host "  [ok] Generated SESSION_SECRET in .env"
 }
