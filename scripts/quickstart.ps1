@@ -2,7 +2,9 @@
 # Run from the repository root:  powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 
-$ErrorActionPreference = "Stop"
+# Not "Stop": Windows PowerShell 5.1 turns any stderr line from docker (including compose's progress
+# output) into a terminating error. Every native call below is checked through $LASTEXITCODE.
+$ErrorActionPreference = "Continue"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
 function Stop-WithFix([string]$problem, [string]$fix) {

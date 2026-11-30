@@ -319,3 +319,35 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
   - They read resolved token colours through `useTokenColour`, because canvas cannot read CSS variables.
   - StarButton sits in a 6px paint-contained frame. Without it, the star canvas (48px past the button) widened pages near an edge.
 - **jsdom:** the test setup stubs `matchMedia`, `ResizeObserver` and `IntersectionObserver`. The effects themselves are verified in the browser, not in unit tests.
+
+## P7a: Packaging
+
+**Done:**
+- **One API image, three roles:** `bootstrap` (migrate, then restore the demo snapshot into an empty database), `serve` and `worker`. Models are baked in at build time (`provenance warm-models`), and it runs as uid 10001 with no network needed for models.
+- **Startup warm-up and `/readyz`:** the API loads the embedding and reranker models in the background and reports ready only once the database, Qdrant and the models are up.
+- **Worker heartbeat:** the worker writes a heartbeat every 10 s from its own task. The Operator card now says Healthy or Unavailable, and `provenance worker-health` backs the container healthcheck.
+- **Demo snapshot:** `provenance snapshot-export` writes the seeded demo (one binary `COPY` per table, no sessions or telemetry, plus the Qdrant collection) with a manifest. Restore refuses a snapshot from another migration or other models, and falls back to seeding.
+- **Web image:** Next standalone output, 76 MB, with the `/api` rewrite baked to `http://api:8000`.
+- **`docker-compose.yml`:** only web publishes a port (127.0.0.1, `WEB_PORT`); every app service has a healthcheck, so `up --wait` returns when the app is usable.
+- **Quickstart scripts** (`.ps1`, `.sh`) check Docker, the port, `.env` (they generate `SESSION_SECRET`) and the Groq key, and print the exact fix for each failure.
+- **`e2e.yml`:** builds the snapshot and both images, checks the 5 GB budget, and smoke-tests the running stack through the web proxy.
+
+**Measured** (Windows 11, 16 cores, Docker Desktop):
+
+| What | Result |
+|---|---|
+| Snapshot | 29 documents, 514 vectors, 9.9 MB; built in 105 s, restored in 7.5 s |
+| Up to healthy | 41 s with the snapshot, 32 s on a restart (restore skipped) |
+| Fresh clone | cold image build 6 min 44 s; quickstart to ready 3 min 37 s without a snapshot |
+| First requests | search 3.2 s; answer first token 4.0 s (cold Groq call) |
+| Images | api 0.42 GB and web 0.08 GB (compressed), 0.68 GB with Postgres and Qdrant |
+
+**Gotchas for later phases:**
+- **P8 must publish images built with the snapshot.** A bare clone has only `snapshot/README.md`, so its first start seeds and indexes (minutes). Switch the quickstart from `up --build` to pulling once GHCR images exist.
+- **`API_ORIGIN` is fixed at build time** (Next resolves rewrites during `next build`); Vercel sets it as a build env var.
+- **Rebuild the snapshot after any migration or embedding-model change.** Restore refuses a stale one and falls back to seeding.
+- **`documents.active_version_id` is now `DEFERRABLE`,** so bulk restores load documents and versions before the check. The restore needs no superuser, which matters on Neon.
+- **Blank `.env` values now mean unset** (`env_ignore_empty`). Before this, a copied `.env.example` claimed a Groq key and signed local sessions with an empty secret.
+- **P7b load test:** in Docker the reranker takes 2.0–2.6 s, with one 6 s outlier, against about 1.5 s on the host. The first query after start fell back to RRF at the 3 s timeout. Tune `rerank_candidates`, `rerank_max_tokens` or the ONNX threads with measurements.
+- **Windows PowerShell 5.1** turns native stderr into errors under `$ErrorActionPreference = "Stop"`, so the quickstart uses `Continue` and checks `$LASTEXITCODE`.
+- **There is no `make` on Windows.** The Makefile targets are for Linux and CI; `make snapshot`'s commands can be run by hand.
