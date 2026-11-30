@@ -282,3 +282,40 @@ instruction, research chunks 450 → 220 words, NFKC text cleaning; done on `dev
 - **Operator link:** the shell decides it by fetching `/v1/operator/overview` (60 s stale time). A role endpoint would be cheaper.
 - **Design-taste gate:** the landing page ends `GATE: OPEN`. Its remaining checks want marketing devices (photos or effects in every section, scroll moments) that DESIGN_BRIEF rules out. Copy-lint is clean.
 - **Worker card:** it never claims "Healthy", because there is no heartbeat. P7 should add one.
+
+## P6c: React Bits integration
+
+**Done:** the eight components the user picked, vendored from the `@react-bits` registry into `src/components/bits` (TS + Tailwind). Wrappers in `src/components/motion` pin each one to the design system:
+
+| Component | Where | Tailoring |
+|---|---|---|
+| Particles | Landing hero only | 60 faint dots, slow drift, no glow, lines, cursor play or bursts; loaded client-only on `/` |
+| ScrollReveal / AnimatedContent | Landing headings and section bodies | Rise once on entering; no tilt, scale or heavy blur |
+| ClickSpark | Every button | Short dashes in the button's own text colour, no glow |
+| StarBorder | Ask, Upload files, Create workspace | One star, visible only while hovered or focused; no glow or sparkle |
+| ThoughtLine | Chat | Stages and a timer while answering, folding to "Answered · N steps"; `aria-hidden`, since the live region announces |
+| MagicBento | Analytics tiles, Operator service cards | Flat token surfaces, hairline edge, faint cursor edge light; no stars, tilt, spotlight or intro |
+| CardNav | Landing header | Token colours, the dark call to action (the hero band stays the one orange); Escape closes it |
+
+- Hugeicons is swapped for lucide stand-ins, so there is one icon set.
+- Every effect rests under `prefers-reduced-motion`.
+- DESIGN.md gains a Motion section recording these as approved exceptions to "zero ambient animation".
+
+**Measured (gzipped JS per prerendered route, main to branch):**
+
+| Route | Change |
+|---|---|
+| `/` (landing effects) | +57.8 kB |
+| `/operator` (bento) | +16.5 kB |
+| `/workspaces` | +8.4 kB |
+| `/sign-in` | +3.6 kB |
+| `/account` | +3.5 kB |
+
+App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 320 × light and dark shows no horizontal scroll and one orange element at most.
+
+**Gotchas for later phases:**
+- **Vendored code:** `src/components/bits` is excluded from ESLint (upstream code trips the React compiler rules) but still typechecked; knip ignores only its exported types. Re-pulling a component overwrites local edits, which are ClickSpark's `targets` / `currentColor` and the `./icons` imports.
+- **Canvas effects:**
+  - They read resolved token colours through `useTokenColour`, because canvas cannot read CSS variables.
+  - StarButton sits in a 6px paint-contained frame. Without it, the star canvas (48px past the button) widened pages near an edge.
+- **jsdom:** the test setup stubs `matchMedia`, `ResizeObserver` and `IntersectionObserver`. The effects themselves are verified in the browser, not in unit tests.

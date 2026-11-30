@@ -403,6 +403,24 @@ only on full-bleed bands (landing hero, footer).
   passage in a bone inset with `{colors.highlight-citation}`. Traps focus, closes on Escape, and
   returns focus to the invoking chip.
 
+## Motion
+
+Work screens stay calm: 150–200ms ease-out for drawers and disclosures, nothing that moves on its
+own. These React Bits effects are approved exceptions (P6c). Each is tuned to the tokens and rests
+under `prefers-reduced-motion`:
+
+- **Landing only:** a sparse, slow particle field behind the hero (no glow or lines), section
+  headings and bodies that rise once as they scroll in, and a card navigation menu.
+- **Everywhere:** a short spark in a button's own text colour on click.
+- **Primary actions only** (Ask, Upload files, Create workspace): one star travels the outline
+  while the button is hovered or focused, never idle.
+- **Chat:** a one-line thought line with the answer's stages and a timer, folding to
+  "Answered · N steps".
+- **Analytics and Operator tiles:** a bento grid with a faint cursor-following edge light.
+
+Primary-weight controls use the action pair (`--color-action` / `--color-on-action`), which
+inverts in the dark theme so dark buttons stay visible on dark cards.
+
 ## Do's and Don'ts
 
 Do:
