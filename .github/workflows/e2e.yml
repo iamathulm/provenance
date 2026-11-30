@@ -102,6 +102,9 @@ jobs:
           echo "search returned $hits hits"
           test "$hits" -ge 1
           curl -fsS http://localhost:3000/ | grep -q "Provenance"
+          # "Continue as demo user" is the one sign-in a reviewer can use. It renders client-side when
+          # NEXT_PUBLIC_DEMO_MODE was inlined at build; a missing value leaves a process.env reference.
+          docker compose exec -T web sh -c 'grep -rq "Continue as demo user" .next/static && ! grep -rq NEXT_PUBLIC_DEMO_MODE .next/static'
       - name: Compose logs
         if: failure()
         run: docker compose logs --no-color
