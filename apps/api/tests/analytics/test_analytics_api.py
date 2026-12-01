@@ -68,6 +68,8 @@ async def test_operator_requires_operator_email(
     assert overview["services"]["vector_store"]["ok"] is True
     assert overview["services"]["llm"]["key_configured"] is False
     assert overview["queue"] == {"queued": 0, "running": 0, "failed": 0}
+    assert overview["services"]["worker"]["live_workers"] == 0  # no worker runs in tests
+    assert overview["services"]["worker"]["last_beat_at"] is None
     assert overview["answers_24h"]["answered"] == 1
     answer_model = next(m for m in overview["models"] if m["model"] == "m-1")
     assert (answer_model["purpose"], answer_model["calls_24h"]) == ("answer", 1)

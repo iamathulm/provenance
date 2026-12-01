@@ -4,9 +4,38 @@ Grounded, cited answers over private document workspaces — a production-style 
 
 > 🚧 Under active construction. Design: [`docs/superpowers/specs`](docs/superpowers/specs/2026-11-26-provenance-design.md) · Requirements: [`docs/requirements`](docs/requirements/) · Progress: [`docs/progress.md`](docs/progress.md)
 
+## Run it with Docker (one command)
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose v2) and, for chat answers, a free [Groq API key](https://console.groq.com/keys). From the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1   # Windows
+```
+
+```bash
+bash scripts/quickstart.sh                                        # macOS, Linux
+```
+
+The script checks that Docker is running, that port 3000 is free and that your Groq key works, creates `.env` (paste `GROQ_API_KEY` into it), then starts everything and opens http://localhost:3000. Choose **Continue as demo user**: two workspaces are already loaded (21 company files, 8 research papers).
+
+- **Without a Groq key**, search, upload, sources and the dashboards work; chat explains how to add a key.
+- **Only port 3000 is published**, on this machine only. Postgres, Qdrant and the API stay inside Docker, so nothing clashes with services you already run. Use `WEB_PORT=3001` in `.env` to move it.
+- **Stop** with `docker compose down`; add `-v` to also delete the data.
+
+Measured on a Windows 11 laptop (16 cores, Docker Desktop), starting from a fresh clone:
+
+| Step | Time |
+|---|---|
+| First image build (downloads included) | 6 min 44 s |
+| Quickstart until ready, without the demo snapshot (fetches the papers and indexes them) | 3 min 37 s |
+| Start until ready with the demo snapshot built in | 56 s on new volumes; a restart 32 s |
+| First search / first answer streamed (first token) | 3.2 s / 4.0 s |
+
+A fresh clone indexes the demo papers on first start. With the demo snapshot built into the image (`make snapshot` before building; the published images will include it) the workspaces are restored in seconds instead. Rebuild the snapshot after any migration or embedding-model change.
+
 ## Run it locally (development)
 
-The full one-command Docker setup arrives in P7. Until then, run the pieces yourself (Windows, macOS or Linux; Docker, uv and Node 22 required):
+To work on the code, run the pieces yourself (Windows, macOS or Linux; Docker, uv and Node 22 required):
 
 ```bash
 docker compose -f compose.dev.yaml up -d        # Postgres and Qdrant

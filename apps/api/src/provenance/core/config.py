@@ -14,7 +14,8 @@ DEV_SESSION_SECRET = "dev-only-insecure-session-secret-change-me"  # noqa: S105 
 class Settings(BaseSettings):
     """Runtime configuration. Unknown variables are ignored; invalid values fail fast."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Blank values (GROQ_API_KEY= in a copied .env.example) mean unset, not an empty string.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     app_env: Literal["local", "test", "production"] = "local"
     database_url: str = (
@@ -74,6 +75,8 @@ class Settings(BaseSettings):
     # latency grows faster than linearly (dev grid in docs/eval-report.md).
     rerank_max_tokens: int = 384
     rerank_timeout_s: float = 3.0
+    # Load the models in the background at startup so the first search is fast. Tests turn it off.
+    warm_models_on_start: bool = True
     sql_max_rows: int = 200
     sql_timeout_s: float = 5.0
     max_pages: int = 200

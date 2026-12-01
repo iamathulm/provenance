@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from provenance.core.config import Settings
+from provenance.core.config import DEV_SESSION_SECRET, Settings
 
 ENV_VARS = (
     "APP_ENV",
@@ -57,3 +57,14 @@ def test_production_accepts_strong_session_secret(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("SESSION_SECRET", "x" * 48)
 
     assert Settings(_env_file=None).app_env == "production"
+
+
+def test_blank_variables_from_env_example_count_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    # .env.example ships GROQ_API_KEY= and SESSION_SECRET= blank; a copied file must mean "unset".
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("SESSION_SECRET", "")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.groq_api_key is None
+    assert settings.session_secret.get_secret_value() == DEV_SESSION_SECRET

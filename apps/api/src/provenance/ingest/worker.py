@@ -15,6 +15,7 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from provenance.ingest import jobs
+from provenance.ingest.heartbeat import beat
 from provenance.ingest.models import Job
 
 log = structlog.get_logger()
@@ -36,20 +37,39 @@ class Worker:
         *,
         lease_s: int = jobs.DEFAULT_LEASE_S,
         poll_interval_s: float = 1.0,
+        heartbeat_interval_s: float = 10.0,
     ) -> None:
         self._session_factory = session_factory
         self._handlers = handlers
         self.worker_id = worker_id or f"worker-{uuid.uuid4().hex[:8]}"
         self._lease_s = lease_s
         self._poll_interval_s = poll_interval_s
+        self._heartbeat_interval_s = heartbeat_interval_s
 
     async def run(self, stop: asyncio.Event) -> None:
         log.info("worker_started", worker_id=self.worker_id)
-        while not stop.is_set():
-            if not await self.run_once():
-                with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(stop.wait(), timeout=self._poll_interval_s)
+        heartbeat = asyncio.create_task(self._beat_until(stop))
+        try:
+            while not stop.is_set():
+                if not await self.run_once():
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(stop.wait(), timeout=self._poll_interval_s)
+        finally:
+            heartbeat.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await heartbeat
         log.info("worker_stopped", worker_id=self.worker_id)
+
+    async def _beat_until(self, stop: asyncio.Event) -> None:
+        """Beat on its own schedule, so a long job does not make the worker look dead."""
+        while not stop.is_set():
+            try:
+                async with self._session_factory() as db:
+                    await beat(db, self.worker_id)
+            except Exception as error:  # a missed beat is reported by its absence
+                log.warning("worker_heartbeat_failed", error_class=type(error).__name__)
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), timeout=self._heartbeat_interval_s)
 
     async def run_until_idle(self) -> int:
         """Process jobs until none is ready now; returns how many ran (tests, seeding)."""

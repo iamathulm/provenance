@@ -19,6 +19,13 @@ from provenance.api.openapi_export import WEB_OPENAPI, export_openapi, render_op
 from provenance.core.config import REPO_ROOT, get_settings
 from provenance.db.engine import create_engine_from_settings, session_factory
 from provenance.demo import company_corpus, research_corpus
+from provenance.demo.snapshot import (
+    SNAPSHOT_DIR,
+    SnapshotMismatchError,
+    export_snapshot,
+    has_users,
+    restore_snapshot,
+)
 from provenance.evaluation.answers import AnswerReport, evaluate_answers
 from provenance.evaluation.golden import Domain, Split, load_golden
 from provenance.evaluation.guardrail_eval import (
@@ -59,6 +66,7 @@ from provenance.retrieval.embeddings import FastEmbedder
 from provenance.retrieval.index import ChunkIndex
 from provenance.retrieval.rerank import FlashRanker
 from provenance.retrieval.search import SEARCH_MODES, Searcher, SearchMode
+from provenance.retrieval.warmup import warm_models
 from provenance.seed import seed_demo, upload_corpus
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
@@ -107,6 +115,35 @@ async def _worker(*, until_idle: bool) -> None:
     finally:
         await qdrant.close()
         await engine.dispose()
+
+
+def _bootstrap() -> None:
+    """Container start: migrate, then restore the demo snapshot into an empty database.
+
+    Without a usable snapshot an empty database is seeded and indexed from the corpora instead
+    (minutes, not seconds); a database that already has users is left alone.
+    """
+    _migrate()
+    settings = get_settings()
+    if has_users(settings):
+        _say("bootstrap: data present, nothing to restore or seed")
+        return
+    manifest = SNAPSHOT_DIR / "manifest.json"
+    if manifest.exists():
+        try:
+            restored = restore_snapshot(settings, SNAPSHOT_DIR)
+        except SnapshotMismatchError as error:
+            _say(f"bootstrap: {error}; seeding from the corpora instead")
+        else:
+            _say(
+                "bootstrap: demo snapshot restored"
+                if restored
+                else "bootstrap: data present, snapshot skipped"
+            )
+            return
+    else:
+        _say("bootstrap: no demo snapshot in this image")
+    _run(_seed_demo(with_corpora=True))
 
 
 async def _seed_demo(*, with_corpora: bool) -> None:
@@ -319,6 +356,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--until-idle", action="store_true", help="exit once no job is ready (seeding, CI)"
     )
     commands.add_parser(
+        "warm-models", help="download and load the embedding and reranker models (image build)"
+    )
+    commands.add_parser(
+        "bootstrap", help="migrate, then restore the demo snapshot into an empty database"
+    )
+    snapshot = commands.add_parser(
+        "snapshot-export", help="write the seeded demo database and vectors as a snapshot"
+    )
+    snapshot.add_argument("--out", type=Path, default=None, help="default: <repo>/snapshot")
+    commands.add_parser(
         "build-company-corpus", help="render data/company/source/*.yaml into office files"
     )
     research = commands.add_parser(
@@ -383,6 +430,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     match args.command:
         case "migrate":
             _migrate()
+        case "warm-models":
+            settings = get_settings()
+            warm_models(FastEmbedder(settings), FlashRanker(settings))
+        case "bootstrap":
+            _bootstrap()
+        case "snapshot-export":
+            manifest = export_snapshot(get_settings(), args.out or SNAPSHOT_DIR)
+            _say(f"snapshot: {sum(manifest.tables.values())} rows, {manifest.points} vectors")
         case "worker":
             _run(_worker(until_idle=args.until_idle))
         case "build-company-corpus":

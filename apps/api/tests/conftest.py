@@ -67,6 +67,7 @@ def settings() -> Settings:
         database_url=TEST_DATABASE_URL,
         qdrant_url=TEST_QDRANT_URL,
         demo_mode=True,
+        warm_models_on_start=False,
     )
 
 

@@ -27,6 +27,7 @@ from provenance.workspaces.models import Workspace
 
 PUBLIC_OPERATIONS = {
     ("GET", "/healthz"),
+    ("GET", "/readyz"),  # healthcheck probes call it without a session; it names no data
     ("GET", "/metrics"),
     ("POST", "/v1/auth/register"),
     ("POST", "/v1/auth/login"),

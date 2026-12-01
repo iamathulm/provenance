@@ -42,3 +42,7 @@ data/research/files/
 
 # Plan execution scratch (superpowers ledgers, briefs, review packages)
 .superpowers/
+
+# Demo snapshot, built by `make snapshot` and baked into the API image
+/snapshot/*
+!/snapshot/README.md

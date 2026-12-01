@@ -24,7 +24,15 @@ class Document(TimestampMixin, Base):
     filename: Mapped[str] = mapped_column(String(255))
     media_type: Mapped[str] = mapped_column(String(127))
     active_version_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("document_versions.id", ondelete="SET NULL", use_alter=True)
+        # Deferrable: documents and versions point at each other, so a bulk restore (demo snapshot)
+        # loads both before the check runs at commit.
+        ForeignKey(
+            "document_versions.id",
+            ondelete="SET NULL",
+            use_alter=True,
+            deferrable=True,
+            initially="IMMEDIATE",
+        )
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
