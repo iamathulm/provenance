@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     rerank_timeout_s: float = 3.0
     # Load the models in the background at startup so the first search is fast. Tests turn it off.
     warm_models_on_start: bool = True
+    # Run the ingestion worker inside the API process (the cloud's single container).
+    run_worker: bool = False
     sql_max_rows: int = 200
     sql_timeout_s: float = 5.0
     max_pages: int = 200

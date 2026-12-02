@@ -325,14 +325,15 @@ async def _optimize(
     return 0
 
 
-async def _serve(host: str, port: int) -> None:
+async def _serve(host: str, port: int, *, run_worker: bool = False) -> None:
     import uvicorn
 
     from provenance.api.app import create_app
 
     # Serve inside our own selector loop: plain `uvicorn` picks Proactor on Windows, which
     # psycopg's async driver cannot use.
-    config = uvicorn.Config(create_app(), host=host, port=port, proxy_headers=True)
+    settings = get_settings().model_copy(update={"run_worker": run_worker})
+    config = uvicorn.Config(create_app(settings), host=host, port=port, proxy_headers=True)
     await uvicorn.Server(config).serve()
 
 
@@ -399,6 +400,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     evaluation.add_argument(
         "--check", type=Path, help="thresholds YAML; exit 1 if the default mode misses one"
     )
+    cloud = commands.add_parser(
+        "cloud", help="bootstrap, then serve the API with the ingestion worker in-process"
+    )
+    cloud.add_argument("--port", type=int, default=8000)
     server = commands.add_parser("serve", help="run the API (selector event loop on Windows)")
     server.add_argument("--host", default="127.0.0.1")
     server.add_argument("--port", type=int, default=8000)
@@ -448,6 +453,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     _say(line)
             else:
                 research_corpus.fetch(RESEARCH_MANIFEST, RESEARCH_FILES)
+        case "cloud":
+            _bootstrap()
+            _run(_serve("0.0.0.0", args.port, run_worker=True))  # noqa: S104 - container
         case "serve":
             _run(_serve(args.host, args.port))
         case "openapi":
