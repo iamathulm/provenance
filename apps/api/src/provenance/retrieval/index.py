@@ -11,11 +11,25 @@ from dataclasses import dataclass
 
 from qdrant_client import AsyncQdrantClient, models
 
+from provenance.core.config import Settings
 from provenance.retrieval.embeddings import SparseEmbedding
 
 DENSE = "dense"
 SPARSE = "bm25"
 _KEYWORD_FIELDS = ("workspace_id", "document_id", "version_id")
+
+
+def connect_qdrant(settings: Settings) -> AsyncQdrantClient:
+    """The one way to reach Qdrant: with the Qdrant Cloud key when set, no version probe."""
+    key = settings.qdrant_api_key.get_secret_value() if settings.qdrant_api_key else None
+    return AsyncQdrantClient(url=settings.qdrant_url, api_key=key, check_compatibility=False)
+
+
+def qdrant_headers(settings: Settings) -> dict[str, str]:
+    """Headers for direct REST calls (the demo snapshot endpoints)."""
+    return (
+        {"api-key": settings.qdrant_api_key.get_secret_value()} if settings.qdrant_api_key else {}
+    )
 
 
 @dataclass(frozen=True)

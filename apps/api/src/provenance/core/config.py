@@ -22,6 +22,7 @@ class Settings(BaseSettings):
         "postgresql+psycopg://provenance:provenance@127.0.0.1:5432/provenance?connect_timeout=5"
     )
     qdrant_url: str = "http://127.0.0.1:6333"
+    qdrant_api_key: SecretStr | None = None  # Qdrant Cloud; a local Qdrant needs none
     groq_api_key: SecretStr | None = None
     groq_base_url: str = "https://api.groq.com/openai/v1"
     # Evaluation only (never used at runtime): judge model for RAGAS, see evaluation/judging.py.

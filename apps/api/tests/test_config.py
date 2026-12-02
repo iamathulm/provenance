@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from provenance.core.config import DEV_SESSION_SECRET, Settings
+from provenance.retrieval.index import connect_qdrant, qdrant_headers
 
 ENV_VARS = (
     "APP_ENV",
@@ -68,3 +69,17 @@ def test_blank_variables_from_env_example_count_as_unset(monkeypatch: pytest.Mon
 
     assert settings.groq_api_key is None
     assert settings.session_secret.get_secret_value() == DEV_SESSION_SECRET
+
+
+def test_qdrant_client_sends_the_api_key() -> None:
+    settings = Settings(_env_file=None, qdrant_url="https://x.cloud.qdrant.io", qdrant_api_key="k")
+
+    client = connect_qdrant(settings)
+
+    assert client._client._rest_headers["api-key"] == "k"
+
+
+def test_qdrant_headers_are_empty_without_a_key() -> None:
+    assert qdrant_headers(Settings(_env_file=None)) == {}
+    keyed = Settings(_env_file=None, qdrant_api_key="k")
+    assert qdrant_headers(keyed) == {"api-key": "k"}

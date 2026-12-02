@@ -13,7 +13,6 @@ from typing import Any, TextIO, get_args
 import httpx
 from alembic import command
 from alembic.config import Config
-from qdrant_client import AsyncQdrantClient
 
 from provenance.api.openapi_export import WEB_OPENAPI, export_openapi, render_openapi
 from provenance.core.config import REPO_ROOT, get_settings
@@ -63,7 +62,7 @@ from provenance.generation.prompts import Prompt
 from provenance.ingest.runtime import build_worker
 from provenance.observability.logging import configure_logging
 from provenance.retrieval.embeddings import FastEmbedder
-from provenance.retrieval.index import ChunkIndex
+from provenance.retrieval.index import ChunkIndex, connect_qdrant
 from provenance.retrieval.rerank import FlashRanker
 from provenance.retrieval.search import SEARCH_MODES, Searcher, SearchMode
 from provenance.retrieval.warmup import warm_models
@@ -102,7 +101,7 @@ def _migrate() -> None:
 async def _worker(*, until_idle: bool) -> None:
     settings = get_settings()
     engine = create_engine_from_settings(settings)
-    qdrant = AsyncQdrantClient(url=settings.qdrant_url)
+    qdrant = connect_qdrant(settings)
     try:
         worker = await build_worker(settings, session_factory(engine), qdrant)
         if until_idle:
@@ -160,7 +159,7 @@ async def _seed_demo(*, with_corpora: bool) -> None:
         queued += await upload_corpus(factory, settings, "Research Papers", research)
         _say(f"queued {queued} documents; indexing...")
         started = time.perf_counter()
-        qdrant = AsyncQdrantClient(url=settings.qdrant_url)
+        qdrant = connect_qdrant(settings)
         try:
             worker = await build_worker(settings, factory, qdrant)
             processed = await worker.run_until_idle()
@@ -181,7 +180,7 @@ async def _eval(
     settings = get_settings()
     engine = create_engine_from_settings(settings)
     factory = session_factory(engine)
-    qdrant = AsyncQdrantClient(url=settings.qdrant_url)
+    qdrant = connect_qdrant(settings)
     index = ChunkIndex(qdrant, settings.qdrant_collection, settings.embedding_dimension)
     searcher = Searcher(
         FastEmbedder(settings), index, FlashRanker(settings), NullRecorder(), settings

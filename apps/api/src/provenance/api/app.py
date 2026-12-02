@@ -10,7 +10,6 @@ import structlog
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from qdrant_client import AsyncQdrantClient
 from sqlalchemy import text
 
 from provenance.api.v1 import router as v1_router
@@ -29,7 +28,7 @@ from provenance.observability.telemetry import TelemetryRecorder
 from provenance.observability.tracing import configure_tracing
 from provenance.profiles.loader import load_profiles
 from provenance.retrieval.embeddings import FastEmbedder
-from provenance.retrieval.index import ChunkIndex
+from provenance.retrieval.index import ChunkIndex, connect_qdrant
 from provenance.retrieval.rerank import FlashRanker
 from provenance.retrieval.warmup import warm_models
 
@@ -60,8 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_engine_from_settings(resolved)
         app.state.session_factory = session_factory(engine)
         app.state.telemetry = TelemetryRecorder(app.state.session_factory)
-        # No version probe: it runs in a thread and only warns when Qdrant starts after the API.
-        qdrant = AsyncQdrantClient(url=resolved.qdrant_url, check_compatibility=False)
+        qdrant = connect_qdrant(resolved)
         app.state.chunk_index = ChunkIndex(
             qdrant, resolved.qdrant_collection, resolved.embedding_dimension
         )

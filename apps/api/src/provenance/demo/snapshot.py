@@ -24,6 +24,7 @@ from sqlalchemy.engine import make_url
 from provenance.core.config import REPO_ROOT, Settings
 from provenance.db.base import Base
 from provenance.db.models import import_all_models
+from provenance.retrieval.index import qdrant_headers
 
 SNAPSHOT_DIR = REPO_ROOT / "snapshot"
 FORMAT = 2  # 2: the manifest names its vector snapshot file
@@ -108,7 +109,11 @@ def export_snapshot(settings: Settings, out: Path) -> Manifest:
             tables[table] = int(count[0]) if count else 0
     collection = settings.qdrant_collection
     vectors = Path("qdrant") / f"{collection}.snapshot"
-    with httpx.Client(base_url=settings.qdrant_url, timeout=QDRANT_TIMEOUT_S) as qdrant:
+    with httpx.Client(
+        base_url=settings.qdrant_url,
+        headers=qdrant_headers(settings),
+        timeout=QDRANT_TIMEOUT_S,
+    ) as qdrant:
         created = qdrant.post(f"/collections/{collection}/snapshots", params={"wait": "true"})
         created.raise_for_status()
         name = created.json()["result"]["name"]
@@ -167,7 +172,11 @@ def restore_snapshot(settings: Settings, src: Path) -> bool:
         collection = settings.qdrant_collection
         snapshot = src / str(manifest["vectors"])
         with (
-            httpx.Client(base_url=settings.qdrant_url, timeout=QDRANT_TIMEOUT_S) as qdrant,
+            httpx.Client(
+                base_url=settings.qdrant_url,
+                headers=qdrant_headers(settings),
+                timeout=QDRANT_TIMEOUT_S,
+            ) as qdrant,
             snapshot.open("rb") as file,
         ):
             qdrant.post(

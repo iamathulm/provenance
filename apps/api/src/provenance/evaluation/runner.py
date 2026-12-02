@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from qdrant_client import AsyncQdrantClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from provenance.answers.pipeline import AnswerDeps, Answerer
@@ -27,7 +26,7 @@ from provenance.generation.limiter import ModelLimits, TokenLimiter
 from provenance.generation.prompts import Prompt, load_prompt
 from provenance.generation.providers import GroqProvider
 from provenance.retrieval.embeddings import FastEmbedder
-from provenance.retrieval.index import ChunkIndex
+from provenance.retrieval.index import ChunkIndex, connect_qdrant
 from provenance.retrieval.rerank import FlashRanker
 from provenance.retrieval.search import Searcher
 
@@ -70,7 +69,7 @@ def eval_settings(settings: Settings) -> Settings:
 async def eval_runtime(settings: Settings, *, use_judge: bool) -> AsyncIterator[EvalRuntime]:
     settings = eval_settings(settings)
     engine = create_engine_from_settings(settings)
-    qdrant = AsyncQdrantClient(url=settings.qdrant_url)
+    qdrant = connect_qdrant(settings)
     http = httpx.AsyncClient(base_url=settings.groq_base_url)
     key = settings.groq_api_key.get_secret_value() if settings.groq_api_key else None
     provider = (
