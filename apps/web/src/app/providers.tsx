@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
 import { SparkLayer } from "@/components/motion/spark";
+import { ServerWake } from "@/components/server-wake";
 import { ApiError } from "@/lib/api/errors";
 
 function shouldRetry(failures: number, error: unknown): boolean {
@@ -26,6 +27,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <SparkLayer>{children}</SparkLayer>
+      <ServerWake />
     </QueryClientProvider>
   );
 }

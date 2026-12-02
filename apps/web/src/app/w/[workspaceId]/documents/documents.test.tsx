@@ -60,6 +60,11 @@ const DOCS = [
   doc("d3", "broken.docx", "failed", { error_message: "The file could not be read." }),
 ];
 
+/** Requests the page made, minus the signed-in-user lookup the upload dialog reads for its notice. */
+function sent(calls: Request[]) {
+  return calls.filter((call) => !new URL(call.url).pathname.endsWith("/v1/auth/me"));
+}
+
 describe("DocumentList", () => {
   it("shows each file with its type and real status", () => {
     renderWithQuery(<DocumentList workspaceId={WS} documents={DOCS} />);
@@ -90,7 +95,7 @@ describe("DocumentList", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Retry indexing broken.docx" }));
 
-    await waitFor(() => expect(calls.map((c) => c.method)).toEqual(["POST"]));
+    await waitFor(() => expect(sent(calls).map((c) => c.method)).toEqual(["POST"]));
     expect(screen.getByText("The file could not be read.")).toBeDefined();
   });
 
@@ -115,11 +120,11 @@ describe("DocumentList", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete report.pdf" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Delete report.pdf? It is removed from search immediately.")).toBeDefined();
-    expect(calls).toHaveLength(0);
+    expect(sent(calls)).toHaveLength(0);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-    await waitFor(() => expect(calls.map((c) => c.method)).toEqual(["DELETE"]));
+    await waitFor(() => expect(sent(calls).map((c) => c.method)).toEqual(["DELETE"]));
   });
 
   it("pauses upload and delete while offline", () => {
@@ -141,7 +146,7 @@ describe("DocumentList", () => {
 
 describe("UploadDialog", () => {
   it("lists validation problems before sending anything", () => {
-    const { fetchMock } = mockApi({});
+    const { calls } = mockApi({});
     renderWithQuery(<UploadDialog workspaceId={WS} existing={[]} open onOpenChange={() => {}} />);
 
     fireEvent.change(screen.getByLabelText("Choose files"), {
@@ -150,7 +155,7 @@ describe("UploadDialog", () => {
 
     expect(screen.getByText("PDF, DOCX, PPTX, TXT, CSV or XLSX only")).toBeDefined();
     expect(screen.getByRole("button", { name: "Upload files" }).hasAttribute("disabled")).toBe(true);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sent(calls)).toHaveLength(0);
   });
 
   it("shows a server rejection on the file's row", async () => {
@@ -166,6 +171,23 @@ describe("UploadDialog", () => {
 
     expect(await screen.findByText("This file type is not supported.")).toBeDefined();
     expect(dialog.container).toBeDefined();
+  });
+});
+
+describe("UploadDialog on the shared demo account", () => {
+  it("warns the demo user that the demo account is shared", async () => {
+    mockApi({ "GET /v1/auth/me": () => json(200, { id: "u1", email: "demo@provenance.local", display_name: "Demo User" }) });
+    renderWithQuery(<UploadDialog workspaceId={WS} existing={[]} open onOpenChange={() => {}} />);
+
+    expect(await screen.findByText(/shared demo account/)).toBeDefined();
+  });
+
+  it("does not warn a regular user", async () => {
+    mockApi({ "GET /v1/auth/me": () => json(200, { id: "u2", email: "ana@example.com", display_name: "Ana" }) });
+    renderWithQuery(<UploadDialog workspaceId={WS} existing={[]} open onOpenChange={() => {}} />);
+    await screen.findByText("Upload documents");
+
+    expect(screen.queryByText(/shared demo account/)).toBeNull();
   });
 });
 
