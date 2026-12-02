@@ -56,3 +56,24 @@ async def test_probe_exits_0_after_a_recent_beat(
     await beat(db, "w-1")
 
     assert await asyncio.to_thread(_probe, monkeypatch) == 0
+
+
+async def test_worker_survives_a_failing_database_round(app: FastAPI) -> None:
+    # One transient DB error (a pooler hiccup) must not end the worker for good.
+    real_factory = app.state.session_factory
+    failures = {"left": 1}
+
+    def flaky_factory() -> AsyncSession:
+        if failures["left"]:
+            failures["left"] -= 1
+            raise ConnectionError("pooler restarting")
+        return real_factory()
+
+    worker = Worker(flaky_factory, {}, "w-flaky", poll_interval_s=0.01, heartbeat_interval_s=0.01)
+    stop = asyncio.Event()
+    task = asyncio.create_task(worker.run(stop))
+    await asyncio.sleep(0.3)
+
+    assert not task.done()  # still running after the failed round
+    stop.set()
+    await task

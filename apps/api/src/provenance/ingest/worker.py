@@ -19,6 +19,7 @@ from provenance.ingest.heartbeat import beat
 from provenance.ingest.models import Job
 
 log = structlog.get_logger()
+MAX_BACKOFF_S = 30.0
 
 
 @dataclass(frozen=True)
@@ -50,10 +51,28 @@ class Worker:
         log.info("worker_started", worker_id=self.worker_id)
         heartbeat = asyncio.create_task(self._beat_until(stop))
         try:
+            failures = 0
             while not stop.is_set():
-                if not await self.run_once():
+                try:
+                    worked = await self.run_once()
+                    failures = 0
+                except Exception as error:  # a DB or pooler hiccup must not end the worker
+                    failures += 1
+                    log.warning(
+                        "worker_round_failed",
+                        worker_id=self.worker_id,
+                        error_class=type(error).__name__,
+                    )
+                    worked = False
+                if not worked:
+                    # Back off while failing (up to 30 s), so a down database is not hammered.
+                    wait = (
+                        min(self._poll_interval_s * 2**failures, MAX_BACKOFF_S)
+                        if failures
+                        else self._poll_interval_s
+                    )
                     with contextlib.suppress(TimeoutError):
-                        await asyncio.wait_for(stop.wait(), timeout=self._poll_interval_s)
+                        await asyncio.wait_for(stop.wait(), timeout=wait)
         finally:
             heartbeat.cancel()
             with contextlib.suppress(asyncio.CancelledError):
