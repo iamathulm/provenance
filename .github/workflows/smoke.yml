@@ -1,0 +1,23 @@
+name: live demo
+
+# Every 6 hours, use the live demo the way a reviewer would (wake, sign in, search, one streamed
+# answer). The README badge shows the latest result. The search also counts as Qdrant Cloud
+# activity, so the free cluster is never idle long enough to be suspended (1 week).
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Smoke-test the live demo
+        run: bash scripts/smoke.sh "${{ vars.LIVE_URL }}"

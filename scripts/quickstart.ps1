@@ -85,9 +85,17 @@ if (-not $key) {
     }
 }
 
-# 6. Build (first run only takes minutes) and start; --wait returns once every service is healthy.
-Write-Host "Starting the stack (the first run builds the images; later runs take seconds)..."
-docker compose up -d --wait --build
+# 6. Pull the published images (demo snapshot included); build from source only if that fails.
+#    Then start; --wait returns once every service is healthy.
+Write-Host "Downloading the images (about 500 MB the first time)..."
+docker compose pull --quiet
+if ($LASTEXITCODE -eq 0) {
+    Write-Host "Starting the stack..."
+    docker compose up -d --wait
+} else {
+    Write-Host "  [!!] Could not download the images; building them from source (several minutes)." -ForegroundColor Yellow
+    docker compose up -d --wait --build
+}
 if ($LASTEXITCODE -ne 0) {
     Stop-WithFix "The stack did not become healthy." "Run 'docker compose logs' to see which service failed."
 }
