@@ -21,6 +21,7 @@ COPY . .
 RUN mkdir -p public && npm run build
 
 FROM node:26.12-alpine
+LABEL org.opencontainers.image.source=https://github.com/iamathulm/provenance
 WORKDIR /web
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /web/.next/standalone ./

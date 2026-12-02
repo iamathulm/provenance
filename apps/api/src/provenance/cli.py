@@ -13,7 +13,6 @@ from typing import Any, TextIO, get_args
 import httpx
 from alembic import command
 from alembic.config import Config
-from qdrant_client import AsyncQdrantClient
 
 from provenance.api.openapi_export import WEB_OPENAPI, export_openapi, render_openapi
 from provenance.core.config import REPO_ROOT, get_settings
@@ -63,7 +62,7 @@ from provenance.generation.prompts import Prompt
 from provenance.ingest.runtime import build_worker
 from provenance.observability.logging import configure_logging
 from provenance.retrieval.embeddings import FastEmbedder
-from provenance.retrieval.index import ChunkIndex
+from provenance.retrieval.index import ChunkIndex, connect_qdrant
 from provenance.retrieval.rerank import FlashRanker
 from provenance.retrieval.search import SEARCH_MODES, Searcher, SearchMode
 from provenance.retrieval.warmup import warm_models
@@ -102,7 +101,7 @@ def _migrate() -> None:
 async def _worker(*, until_idle: bool) -> None:
     settings = get_settings()
     engine = create_engine_from_settings(settings)
-    qdrant = AsyncQdrantClient(url=settings.qdrant_url)
+    qdrant = connect_qdrant(settings)
     try:
         worker = await build_worker(settings, session_factory(engine), qdrant)
         if until_idle:
@@ -160,7 +159,7 @@ async def _seed_demo(*, with_corpora: bool) -> None:
         queued += await upload_corpus(factory, settings, "Research Papers", research)
         _say(f"queued {queued} documents; indexing...")
         started = time.perf_counter()
-        qdrant = AsyncQdrantClient(url=settings.qdrant_url)
+        qdrant = connect_qdrant(settings)
         try:
             worker = await build_worker(settings, factory, qdrant)
             processed = await worker.run_until_idle()
@@ -181,7 +180,7 @@ async def _eval(
     settings = get_settings()
     engine = create_engine_from_settings(settings)
     factory = session_factory(engine)
-    qdrant = AsyncQdrantClient(url=settings.qdrant_url)
+    qdrant = connect_qdrant(settings)
     index = ChunkIndex(qdrant, settings.qdrant_collection, settings.embedding_dimension)
     searcher = Searcher(
         FastEmbedder(settings), index, FlashRanker(settings), NullRecorder(), settings
@@ -326,14 +325,15 @@ async def _optimize(
     return 0
 
 
-async def _serve(host: str, port: int) -> None:
+async def _serve(host: str, port: int, *, run_worker: bool = False) -> None:
     import uvicorn
 
     from provenance.api.app import create_app
 
     # Serve inside our own selector loop: plain `uvicorn` picks Proactor on Windows, which
     # psycopg's async driver cannot use.
-    config = uvicorn.Config(create_app(), host=host, port=port, proxy_headers=True)
+    settings = get_settings().model_copy(update={"run_worker": run_worker})
+    config = uvicorn.Config(create_app(settings), host=host, port=port, proxy_headers=True)
     await uvicorn.Server(config).serve()
 
 
@@ -400,6 +400,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     evaluation.add_argument(
         "--check", type=Path, help="thresholds YAML; exit 1 if the default mode misses one"
     )
+    cloud = commands.add_parser(
+        "cloud", help="bootstrap, then serve the API with the ingestion worker in-process"
+    )
+    cloud.add_argument("--port", type=int, default=8000)
     server = commands.add_parser("serve", help="run the API (selector event loop on Windows)")
     server.add_argument("--host", default="127.0.0.1")
     server.add_argument("--port", type=int, default=8000)
@@ -449,6 +453,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     _say(line)
             else:
                 research_corpus.fetch(RESEARCH_MANIFEST, RESEARCH_FILES)
+        case "cloud":
+            _bootstrap()
+            _run(_serve("0.0.0.0", args.port, run_worker=True))  # noqa: S104 - container
         case "serve":
             _run(_serve(args.host, args.port))
         case "openapi":

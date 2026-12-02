@@ -22,6 +22,7 @@ class Settings(BaseSettings):
         "postgresql+psycopg://provenance:provenance@127.0.0.1:5432/provenance?connect_timeout=5"
     )
     qdrant_url: str = "http://127.0.0.1:6333"
+    qdrant_api_key: SecretStr | None = None  # Qdrant Cloud; a local Qdrant needs none
     groq_api_key: SecretStr | None = None
     groq_base_url: str = "https://api.groq.com/openai/v1"
     # Evaluation only (never used at runtime): judge model for RAGAS, see evaluation/judging.py.
@@ -77,6 +78,8 @@ class Settings(BaseSettings):
     rerank_timeout_s: float = 3.0
     # Load the models in the background at startup so the first search is fast. Tests turn it off.
     warm_models_on_start: bool = True
+    # Run the ingestion worker inside the API process (the cloud's single container).
+    run_worker: bool = False
     sql_max_rows: int = 200
     sql_timeout_s: float = 5.0
     max_pages: int = 200
@@ -84,6 +87,10 @@ class Settings(BaseSettings):
     file_link_ttl_s: int = 300
     # Peers whose X-Forwarded-For is trusted for client IPs (e.g. the web app proxy).
     trusted_proxies: list[str] = []
+    # Proxies in front of the API whose addresses vary: 0 locally, 2 in the cloud (Vercel, Azure).
+    forwarded_hops: int = 0
+    # /metrics is public when served; the cloud turns it off (it would be reachable via /api).
+    expose_metrics: bool = True
     profiles_dir: Path = REPO_ROOT / "profiles"
     # Send OpenTelemetry spans to this OTLP/HTTP collector (e.g. http://collector:4318).
     otel_exporter_otlp_endpoint: str | None = None

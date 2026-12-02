@@ -5,11 +5,13 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
+from pydantic import SecretStr
 from qdrant_client import QdrantClient
 from sqlalchemy import create_engine, text
 
 from provenance import cli
 from provenance.core.config import Settings, get_settings
+from provenance.demo import snapshot as snapshot_module
 from provenance.demo.snapshot import (
     SnapshotMismatchError,
     export_snapshot,
@@ -213,3 +215,21 @@ async def test_restore_names_an_older_snapshot_format(seeded: Settings, tmp_path
 
     with pytest.raises(SnapshotMismatchError, match="format 1, this app reads format 2"):
         restore_snapshot(seeded, tmp_path)
+
+
+async def test_snapshot_requests_carry_the_qdrant_api_key(
+    seeded: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[dict[str, str]] = []
+    real_client = snapshot_module.httpx.Client
+
+    def recording_client(*args: object, **kwargs: object) -> object:
+        seen.append(dict(kwargs.get("headers") or {}))  # type: ignore[call-overload]
+        return real_client(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(snapshot_module.httpx, "Client", recording_client)
+    # A local Qdrant ignores the key; the point is that every request carries it.
+    export_snapshot(seeded.model_copy(update={"qdrant_api_key": SecretStr("k")}), tmp_path)
+
+    assert seen
+    assert all(headers.get("api-key") == "k" for headers in seen)

@@ -1,0 +1,118 @@
+name: cd
+
+# On every push to main: build the demo snapshot, publish both images to GHCR (the Docker
+# quickstart pulls them). Once the user approves the "production" environment, deploy the API to
+# Azure Container Apps, then the website through a Vercel deploy hook, and smoke-test the demo.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: provenance
+          POSTGRES_PASSWORD: provenance
+          POSTGRES_DB: provenance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U provenance"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      qdrant:
+        image: qdrant/qdrant:v1.20.2-unprivileged
+        ports:
+          - 6333:6333
+        options: >-
+          --health-cmd "bash -c ':> /dev/tcp/127.0.0.1/6333'"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - name: Cache embedding and reranker models
+        uses: actions/cache@v6
+        with:
+          path: |
+            .cache/fastembed
+            .cache/flashrank
+          key: models-${{ hashFiles('apps/api/src/provenance/core/config.py') }}
+      - name: Cache research papers
+        uses: actions/cache@v6
+        with:
+          path: data/research/files
+          key: research-${{ hashFiles('data/research/manifest.yaml') }}
+      - name: Install
+        run: uv sync --frozen
+      - name: Build the demo snapshot
+        env:
+          DATABASE_URL: postgresql+psycopg://provenance:provenance@127.0.0.1:5432/provenance?connect_timeout=5
+          QDRANT_URL: http://127.0.0.1:6333
+        run: |
+          uv run provenance migrate
+          uv run provenance seed-demo --with-corpora
+          uv run provenance snapshot-export
+      - name: Build the images (linux/amd64)
+        run: docker compose build
+      - name: Push to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+          for image in provenance-api provenance-web; do
+            docker tag "ghcr.io/iamathulm/$image:latest" "ghcr.io/iamathulm/$image:${{ github.sha }}"
+            docker push "ghcr.io/iamathulm/$image:${{ github.sha }}"
+            docker push "ghcr.io/iamathulm/$image:latest"
+          done
+
+  deploy:
+    name: deploy
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Roll out the new API image
+        run: >-
+          az containerapp update --name provenance-api --resource-group provenance-rg
+          --image ghcr.io/iamathulm/provenance-api:${{ github.sha }} --only-show-errors --output none
+      - name: Deploy the website (Vercel deploy hook)
+        # Vercel's automatic Git deploys are off (apps/web/vercel.json), so the site only changes
+        # with the approved API, never ahead of it.
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          curl -fsS -X POST "$HOOK" > /dev/null
+          sleep 180  # a Vercel build takes about 2 minutes
+      - name: Smoke-test the live demo
+        run: bash scripts/smoke.sh "${{ vars.LIVE_URL }}"

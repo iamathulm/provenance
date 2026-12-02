@@ -46,3 +46,6 @@ data/research/files/
 # Demo snapshot, built by `make snapshot` and baked into the API image
 /snapshot/*
 !/snapshot/README.md
+
+# Cloud secrets for scripts/azure/provision.sh (see docs/deploy.md)
+.env.cloud

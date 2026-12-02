@@ -64,9 +64,17 @@ else
   esac
 fi
 
-# 6. Build (first run only takes minutes) and start; --wait returns once every service is healthy.
-echo "Starting the stack (the first run builds the images; later runs take seconds)..."
-docker compose up -d --wait --build ||
+# 6. Pull the published images (demo snapshot included); build from source only if that fails.
+#    Then start; --wait returns once every service is healthy.
+echo "Downloading the images (about 500 MB the first time)..."
+if docker compose pull --quiet; then
+  echo "Starting the stack..."
+  up=(docker compose up -d --wait)
+else
+  echo "  [!!] Could not download the images; building them from source (several minutes)."
+  up=(docker compose up -d --wait --build)
+fi
+"${up[@]}" ||
   fail "The stack did not become healthy." "Run 'docker compose logs' to see which service failed."
 url="http://localhost:$port"
 printf '\nReady at %s after %s s. Sign in with "Continue as demo user".\n' "$url" "$(($(date +%s) - started))"

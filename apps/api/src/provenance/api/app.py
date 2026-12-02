@@ -10,7 +10,6 @@ import structlog
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from qdrant_client import AsyncQdrantClient
 from sqlalchemy import text
 
 from provenance.api.v1 import router as v1_router
@@ -21,6 +20,9 @@ from provenance.core.errors import register_error_handlers
 from provenance.db.engine import create_engine_from_settings, session_factory
 from provenance.generation.prompts import load_prompt
 from provenance.generation.runtime import build_llm_client
+from provenance.ingest.handlers import build_handlers
+from provenance.ingest.indexing import IndexingDeps
+from provenance.ingest.worker import Worker
 from provenance.observability.logging import configure_logging
 from provenance.observability.metrics import REGISTRY
 from provenance.observability.middleware import CorrelationIdMiddleware
@@ -29,7 +31,7 @@ from provenance.observability.telemetry import TelemetryRecorder
 from provenance.observability.tracing import configure_tracing
 from provenance.profiles.loader import load_profiles
 from provenance.retrieval.embeddings import FastEmbedder
-from provenance.retrieval.index import ChunkIndex
+from provenance.retrieval.index import ChunkIndex, connect_qdrant
 from provenance.retrieval.rerank import FlashRanker
 from provenance.retrieval.warmup import warm_models
 
@@ -49,6 +51,16 @@ async def _warm(app: FastAPI) -> None:
     app.state.models_ready.set()
 
 
+async def _run_worker(app: FastAPI, stop: asyncio.Event) -> None:
+    """The ingestion worker, sharing the app's models, index and telemetry (one container)."""
+    state = app.state
+    deps = IndexingDeps(
+        state.settings, state.profiles, state.embedder, state.chunk_index, state.telemetry
+    )
+    worker = Worker(state.session_factory, build_handlers(state.session_factory, deps))
+    await worker.run(stop)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the API application. Pass `settings` to override environment config (tests)."""
     resolved = settings or get_settings()
@@ -60,8 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_engine_from_settings(resolved)
         app.state.session_factory = session_factory(engine)
         app.state.telemetry = TelemetryRecorder(app.state.session_factory)
-        # No version probe: it runs in a thread and only warns when Qdrant starts after the API.
-        qdrant = AsyncQdrantClient(url=resolved.qdrant_url, check_compatibility=False)
+        qdrant = connect_qdrant(resolved)
         app.state.chunk_index = ChunkIndex(
             qdrant, resolved.qdrant_collection, resolved.embedding_dimension
         )
@@ -78,7 +89,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             warmup = asyncio.create_task(_warm(app))
         else:
             app.state.models_ready.set()  # models still load lazily on first use
+        stop_worker = asyncio.Event()
+        worker = asyncio.create_task(_run_worker(app, stop_worker)) if resolved.run_worker else None
         yield
+        if worker is not None:
+            stop_worker.set()
+            await worker
         if warmup is not None:
             warmup.cancel()
         await llm_http.aclose()
@@ -101,9 +117,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(CorrelationIdMiddleware)
     app.include_router(v1_router)
 
-    @app.get("/metrics", tags=["ops"], response_class=PlainTextResponse)
-    def prometheus_metrics() -> PlainTextResponse:
-        return PlainTextResponse(generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
+    if resolved.expose_metrics:
+
+        @app.get("/metrics", tags=["ops"], response_class=PlainTextResponse)
+        def prometheus_metrics() -> PlainTextResponse:
+            return PlainTextResponse(generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
 
     @app.get("/healthz", tags=["ops"])
     def healthz() -> dict[str, str]:

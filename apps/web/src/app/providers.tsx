@@ -1,9 +1,10 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
 import { SparkLayer } from "@/components/motion/spark";
+import { ServerWake, wakeOnGatewayError } from "@/components/server-wake";
 import { ApiError } from "@/lib/api/errors";
 
 function shouldRetry(failures: number, error: unknown): boolean {
@@ -14,6 +15,9 @@ function shouldRetry(failures: number, error: unknown): boolean {
 
 function makeQueryClient(): QueryClient {
   return new QueryClient({
+    // A request that hits a sleeping cloud API brings the "Starting the demo server" banner back.
+    queryCache: new QueryCache({ onError: wakeOnGatewayError }),
+    mutationCache: new MutationCache({ onError: wakeOnGatewayError }),
     defaultOptions: {
       queries: { retry: shouldRetry, refetchOnWindowFocus: false, staleTime: 5_000 },
       mutations: { retry: false },
@@ -26,6 +30,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <SparkLayer>{children}</SparkLayer>
+      <ServerWake />
     </QueryClientProvider>
   );
 }

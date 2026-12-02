@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { toApiError } from "@/lib/api/errors";
 import { useInvalidateDocuments } from "@/lib/documents";
 import { useOnline } from "@/lib/online";
+import { useMe } from "@/lib/session";
 import { ACCEPT, uploadFile, validateFiles, type Checked, type Uploader } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,11 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
+const DEMO_EMAIL_DOMAIN = "@provenance.local";
+
 export function UploadDialog({ workspaceId, existing, open, onOpenChange, upload = uploadFile }: Props) {
+  // Demo accounts are shared by every reviewer of the live demo (see DEMO_EMAIL_DOMAIN).
+  const shared = useMe().data?.email.endsWith(DEMO_EMAIL_DOMAIN) ?? false;
   const online = useOnline();
   const refresh = useInvalidateDocuments(workspaceId);
   const [items, setItems] = useState<Item[]>([]);
@@ -98,6 +103,12 @@ export function UploadDialog({ workspaceId, existing, open, onOpenChange, upload
           PDF, DOCX, PPTX, TXT, CSV and XLSX up to 10 MB each. Files are searchable once they show
           Indexed.
         </DialogDescription>
+        {shared ? (
+          <p className="rounded-md bg-surface-bone p-md text-sm text-ink">
+            This is a shared demo account: anyone using the demo can see these files. Don&apos;t upload
+            private documents.
+          </p>
+        ) : null}
         <div
           onDragOver={(event) => {
             event.preventDefault();
