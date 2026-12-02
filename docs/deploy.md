@@ -36,14 +36,14 @@ Do this before the first merge: a deploy run that finds no `production` environm
 1. Sign up at https://neon.com with GitHub or Google. No card is needed.
 2. Create a project named `provenance`, on Postgres 17, in the region closest to you. Keep Neon, Azure and Qdrant in nearby regions.
 3. Open **Connect**, choose **Pooled connection**, and copy the connection string.
-4. Change its start from `postgresql://` to `postgresql+psycopg://`, and make sure it ends with `?sslmode=require`.
+4. Change its start from `postgresql://` to `postgresql+psycopg://`, and make it end with just `?sslmode=require`. If Neon added `&channel_binding=require`, delete that part: on Windows, `az` splits values at `&`, and `provision.sh` stops if it finds one.
 
 ### 3. Qdrant Cloud (vectors)
 
 1. Sign up at https://cloud.qdrant.io. No card is needed.
-2. Create a **Free** cluster in a region near the others.
+2. Create a **Free** cluster in a region near the others, on Qdrant **v1.20 or newer**. The demo snapshot comes from v1.20, and an older cluster can't restore it.
 3. Copy the cluster URL (`https://…cloud.qdrant.io:6333`).
-4. Create a **Database API key** for it and copy that too.
+4. Create a **Database API key** for it with **read and write (manage)** access, and copy that too. The API uploads the demo snapshot with it.
 
 ### 4. `.env.cloud` on your machine
 
@@ -76,7 +76,7 @@ From the repository root, in Git Bash:
 bash scripts/azure/provision.sh
 ```
 
-It creates the resource group, the Container Apps environment and the `provenance-api` app (1 vCPU, 2 GiB, scale to zero), and stores the five secrets in Azure. It also sets up OIDC, so GitHub can deploy without a stored password. At the end it prints the API address and three IDs.
+It creates the resource group, the Container Apps environment and the `provenance-api` app (1 vCPU, 2 GiB, scale to zero), and stores the five secrets in Azure. It also creates a managed identity GitHub can deploy as (OIDC, no stored password; it needs no directory permissions, which student accounts often lack). At the end it prints the API address and three IDs.
 
 Open the printed `https://…azurecontainerapps.io/readyz`. The first request wakes the app and restores the demo data, which takes about a minute. Then it shows `{"status":"ready"}`.
 
@@ -87,20 +87,24 @@ Open the printed `https://…azurecontainerapps.io/readyz`. The first request wa
 3. Under **Environment Variables**, add:
    - `API_ORIGIN` = the API address from step 6 (`https://…azurecontainerapps.io`, no trailing slash)
    - `NEXT_PUBLIC_DEMO_MODE` = `true`
-4. Choose **Deploy**, and copy the site address (`https://….vercel.app`) when it finishes.
-5. Put that address in `.env.cloud` as `LIVE_URL`, and run `bash scripts/azure/provision.sh` again, so the API accepts requests from the site.
+4. Choose **Deploy**.
+5. `apps/web/vercel.json` turns off Vercel's automatic deploys from Git, so the website only changes when you approve a deploy, together with the API. Create the deploy hook those approvals use:
+   1. Open **Settings → Git → Deploy Hooks**, name it `production` with branch `main`, and copy its URL.
+   2. If the first build was skipped, open that URL once with `curl -X POST <url>`.
+6. When a build finishes, copy the site address (`https://….vercel.app`).
+7. Put that address in `.env.cloud` as `LIVE_URL`, and run `bash scripts/azure/provision.sh` again, so the API accepts requests from the site.
 
 ### 8. GitHub settings
 
 1. Open **Settings → Environments → production** (created in step 0).
-2. In that environment, add three secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (printed by step 6).
+2. In that environment, add four secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (printed by step 6), and `VERCEL_DEPLOY_HOOK` (the hook URL from step 7).
 3. Go to **Settings → Secrets and variables → Actions → Variables**, and add a repository variable `LIVE_URL` = the Vercel address.
-4. Approve the waiting **deploy** run from step 5. It rolls out the image and runs `scripts/smoke.sh` against the live site.
+4. Approve the waiting **deploy** run from step 5. It rolls out the API image, triggers the website build, and runs `scripts/smoke.sh` against the live site.
 5. Run **Actions → live demo → Run workflow** once to start the 6-hourly checks.
 
 ## Every later change
 
-Merge to main. The `cd` workflow publishes the images, and then **deploy** waits for you: approve it in the Actions tab. Vercel redeploys the website by itself.
+Merge to main. The `cd` workflow publishes the images, and then **deploy** waits for you: approve it in the Actions tab. The approved run deploys the API first and then the website, so the two never get out of step.
 
 ## When something goes wrong
 
@@ -112,5 +116,6 @@ Merge to main. The `cd` workflow publishes the images, and then **deploy** waits
   2. Rerun `provision.sh`.
   3. Empty the Neon database (Neon console → SQL Editor: drop and recreate the `public` schema).
   4. Visit the site: the API restores the demo snapshot into both stores.
+- **The 6-hourly checks stopped:** GitHub pauses scheduled workflows after 60 days without any repository activity, and emails you first. Open **Actions → live demo** and choose **Enable workflow**. If the checks stopped for over a week, check Qdrant as above.
 - **Azure credit used up, or the year ended:** Azure emails first. If the subscription is disabled, the demo goes offline, but the Docker quickstart still works. Renew Azure for Students while you are a student.
-- **Rotate a secret:** change it in `.env.cloud` and rerun `provision.sh`. Azure starts a new revision with the new value.
+- **Rotate a secret:** change it in `.env.cloud` and rerun `provision.sh`. It stores the new value and starts a new revision, so the running app picks it up.

@@ -31,6 +31,7 @@ COPY data/research/manifest.yaml data/research/manifest.yaml
 COPY snapshot snapshot
 
 FROM python:3.12-slim-bookworm
+LABEL org.opencontainers.image.source=https://github.com/iamathulm/provenance
 RUN useradd --uid 10001 --create-home app
 WORKDIR /app
 COPY --from=build --chown=app:app /app /app

@@ -1,8 +1,10 @@
 name: live demo
 
-# Every 6 hours, use the live demo the way a reviewer would (wake, sign in, search, one streamed
-# answer). The README badge shows the latest result. The search also counts as Qdrant Cloud
-# activity, so the free cluster is never idle long enough to be suspended (1 week).
+# Every 6 hours, use the live demo the way a reviewer would: wake it, sign in, search. The README
+# badge shows the latest result. The search counts as Qdrant Cloud activity, so the free cluster is
+# never idle long enough to be suspended (1 week). Streamed answers are checked on each deploy
+# instead, so the shared demo account does not fill with check conversations.
+# GitHub pauses scheduled workflows after 60 days without repository activity (docs/deploy.md).
 
 on:
   schedule:
@@ -20,4 +22,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Smoke-test the live demo
-        run: bash scripts/smoke.sh "${{ vars.LIVE_URL }}"
+        run: bash scripts/smoke.sh "${{ vars.LIVE_URL }}" --search-only

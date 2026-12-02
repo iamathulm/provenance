@@ -1,8 +1,8 @@
 name: cd
 
 # On every push to main: build the demo snapshot, publish both images to GHCR (the Docker
-# quickstart pulls them), then deploy the API to Azure Container Apps once the user approves the
-# "production" environment, and smoke-test the live demo. Vercel deploys the web app on its own.
+# quickstart pulls them). Once the user approves the "production" environment, deploy the API to
+# Azure Container Apps, then the website through a Vercel deploy hook, and smoke-test the demo.
 
 on:
   push:
@@ -106,5 +106,13 @@ jobs:
         run: >-
           az containerapp update --name provenance-api --resource-group provenance-rg
           --image ghcr.io/iamathulm/provenance-api:${{ github.sha }} --only-show-errors --output none
+      - name: Deploy the website (Vercel deploy hook)
+        # Vercel's automatic Git deploys are off (apps/web/vercel.json), so the site only changes
+        # with the approved API, never ahead of it.
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          curl -fsS -X POST "$HOOK" > /dev/null
+          sleep 180  # a Vercel build takes about 2 minutes
       - name: Smoke-test the live demo
         run: bash scripts/smoke.sh "${{ vars.LIVE_URL }}"

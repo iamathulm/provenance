@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # End-to-end smoke test of a running Provenance site, as a reviewer would use it:
-#   bash scripts/smoke.sh https://provenance.example.vercel.app      (or http://localhost:3000)
+#   bash scripts/smoke.sh https://provenance.example.vercel.app [--search-only]
 # Waits for the API to wake (up to 240 s), signs in as the demo user, searches Company KB and
 # streams one answer. Prints timings; exits non-zero on the first failure. Needs curl and node.
+# --search-only skips the answer: the scheduled check uses it, so it does not add a conversation
+# to the shared demo account every 6 hours (the search alone keeps Qdrant Cloud active).
 set -euo pipefail
 
-base="${1:?usage: smoke.sh BASE_URL}"
+base="${1:?usage: smoke.sh BASE_URL [--search-only]}"
+mode="${2:-}"
 base="${base%/}"
 api="$base/api"
 origin="Origin: $base"
@@ -36,12 +39,15 @@ hits=$(curl -fsS -b "$jar" -H "$origin" -H 'content-type: application/json' \
 [ "${hits:-0}" -ge 1 ] || fail "search returned no hits"
 echo "smoke: search $hits hits in $(ms "$start") ms"
 
+if [ "$mode" = "--search-only" ]; then echo "smoke: OK (search only)"; exit 0; fi
+
+# A unique question, so the answer cache cannot hide a broken stream.
 conversation=$(curl -fsS -b "$jar" -H "$origin" -H 'content-type: application/json' \
   -X POST "$api/v1/workspaces/$workspace/conversations" -d '{}' | json 'x.id')
 start=$(now)
 stream=$(curl -fsSN --max-time 120 -b "$jar" -H "$origin" -H 'content-type: application/json' \
   -X POST "$api/v1/workspaces/$workspace/conversations/$conversation/messages" \
-  -d '{"question":"What must a pilot do after an in-flight battery fault?"}' \
+  -d "{\"question\":\"What must a pilot do after an in-flight battery fault? (check $(date -u +%Y%m%dT%H%M%SZ))\"}" \
   -w '\nfirst-byte %{time_starttransfer}\n') || fail "answer stream"
 grep -q '^event: final' <<< "$stream" || fail "answer stream ended without a final event"
 status=$(grep -A1 '^event: final' <<< "$stream" | sed -n 's/^data: //p' | json 'x.status ?? x.message?.status')

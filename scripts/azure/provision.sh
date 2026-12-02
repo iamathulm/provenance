@@ -1,29 +1,41 @@
 #!/usr/bin/env bash
 # Create or update the Provenance API on Azure Container Apps (Azure for Students, $0).
 # Run from the repository root after `az login`:   bash scripts/azure/provision.sh
-# Safe to run again: it updates what exists. Reads secrets from .env.cloud (never committed) and
-# never prints them. See docs/deploy.md for where each value comes from.
+# Safe to run again: it updates what exists. Reads secrets from .env.cloud (never committed; set
+# ENV_FILE to use another file) and never prints them. See docs/deploy.md for each value.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# Git Bash would rewrite "/subscriptions/..." into a Windows path before az sees it.
+export MSYS_NO_PATHCONV=1
 
 GROUP=provenance-rg
 ENVIRONMENT=provenance-env
 APP=provenance-api
+IDENTITY=provenance-github
 IMAGE=ghcr.io/iamathulm/provenance-api:latest
 REPO=iamathulm/provenance
+ENV_FILE=${ENV_FILE:-.env.cloud}
 
-[ -f .env.cloud ] || { echo "Create .env.cloud first (see docs/deploy.md)." >&2; exit 1; }
-value() { sed -n "s/^$1=//p" .env.cloud | head -n 1 | tr -d '\r'; }
+fail() { echo "provision: $1" >&2; exit 1; }
+[ -f "$ENV_FILE" ] || fail "create $ENV_FILE first (see docs/deploy.md)"
+value() { sed -n "s/^$1=//p" "$ENV_FILE" | head -n 1 | tr -d '\r'; }
 for name in GROQ_API_KEY SESSION_SECRET DATABASE_URL QDRANT_URL QDRANT_API_KEY; do
-  [ -n "$(value "$name")" ] || { echo "Missing $name in .env.cloud" >&2; exit 1; }
+  [ -n "$(value "$name")" ] || fail "missing $name in $ENV_FILE"
+  # On Windows az runs through cmd.exe, which splits arguments at "&".
+  case "$(value "$name")" in
+    *"&"*) fail "$name contains '&'. For the Neon string, keep only ?sslmode=require (drop &channel_binding=require)." ;;
+  esac
 done
 LOCATION=$(value AZURE_LOCATION); LOCATION=${LOCATION:-centralindia}
-LIVE_URL=$(value LIVE_URL)
+LIVE_URL=$(value LIVE_URL); LIVE_URL=${LIVE_URL%/}   # an Origin never ends with "/"
 ORIGINS="[\"${LIVE_URL:-http://localhost:3000}\"]"
+command -v az > /dev/null || fail "install the Azure CLI and run az login first (docs/deploy.md step 1)"
 
 echo "Preparing the subscription (first run takes a few minutes)..."
 az extension add --name containerapp --upgrade --only-show-errors --yes > /dev/null
-az provider register --namespace Microsoft.App --wait > /dev/null
+for provider in Microsoft.App Microsoft.ManagedIdentity; do
+  az provider register --namespace "$provider" --wait > /dev/null
+done
 az group create --name "$GROUP" --location "$LOCATION" --only-show-errors > /dev/null
 
 if ! az containerapp env show --name "$ENVIRONMENT" --resource-group "$GROUP" > /dev/null 2>&1; then
@@ -57,8 +69,9 @@ if az containerapp show --name "$APP" --resource-group "$GROUP" > /dev/null 2>&1
   echo "Updating $APP..."
   az containerapp secret set --name "$APP" --resource-group "$GROUP" \
     --secrets "${secrets[@]}" --only-show-errors > /dev/null
+  # A new revision suffix restarts the app, so changed secrets take effect now.
   az containerapp update --name "$APP" --resource-group "$GROUP" \
-    --set-env-vars "${env_vars[@]}" --only-show-errors > /dev/null
+    --set-env-vars "${env_vars[@]}" --revision-suffix "p$(date +%s)" --only-show-errors > /dev/null
 else
   echo "Creating $APP (1 vCPU, 2 GiB, scales to zero)..."
   az containerapp create --name "$APP" --resource-group "$GROUP" --environment "$ENVIRONMENT" \
@@ -70,32 +83,33 @@ fi
 FQDN=$(az containerapp show --name "$APP" --resource-group "$GROUP" \
   --query properties.configuration.ingress.fqdn --output tsv)
 
+# GitHub deploys through a user-assigned managed identity with a federated credential (OIDC, no
+# stored password). Unlike an app registration it needs no directory permissions, which student
+# tenants often withhold, only rights on this resource group.
 echo "Letting GitHub Actions deploy (OIDC, no stored password)..."
 SUBSCRIPTION=$(az account show --query id --output tsv)
 TENANT=$(az account show --query tenantId --output tsv)
-CLIENT=$(az ad app list --display-name provenance-github --query "[0].appId" --output tsv)
-if [ -z "$CLIENT" ]; then
-  CLIENT=$(az ad app create --display-name provenance-github --query appId --output tsv)
-  az ad sp create --id "$CLIENT" --only-show-errors > /dev/null
-fi
-az role assignment create --assignee "$CLIENT" --role Contributor \
-  --scope "/subscriptions/$SUBSCRIPTION/resourceGroups/$GROUP" --only-show-errors > /dev/null
-if [ -z "$(az ad app federated-credential list --id "$CLIENT" --query "[?name=='github-production'].name" --output tsv)" ]; then
-  az ad app federated-credential create --id "$CLIENT" --parameters "{
-    \"name\": \"github-production\",
-    \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"repo:$REPO:environment:production\",
-    \"audiences\": [\"api://AzureADTokenExchange\"]
-  }" --only-show-errors > /dev/null
+az identity create --name "$IDENTITY" --resource-group "$GROUP" --only-show-errors > /dev/null
+CLIENT=$(az identity show --name "$IDENTITY" --resource-group "$GROUP" --query clientId --output tsv)
+PRINCIPAL=$(az identity show --name "$IDENTITY" --resource-group "$GROUP" --query principalId --output tsv)
+az role assignment create --assignee-object-id "$PRINCIPAL" --assignee-principal-type ServicePrincipal \
+  --role Contributor --scope "/subscriptions/$SUBSCRIPTION/resourceGroups/$GROUP" \
+  --only-show-errors > /dev/null
+if [ -z "$(az identity federated-credential list --identity-name "$IDENTITY" --resource-group "$GROUP" \
+  --query "[?name=='github-production'].name" --output tsv)" ]; then
+  az identity federated-credential create --name github-production --identity-name "$IDENTITY" \
+    --resource-group "$GROUP" --issuer https://token.actions.githubusercontent.com \
+    --subject "repo:$REPO:environment:production" --audiences api://AzureADTokenExchange \
+    --only-show-errors > /dev/null
 fi
 
 cat << EOF
 
 Done. API: https://$FQDN   (first request wakes it: up to a minute)
-Add these to the GitHub "production" environment as secrets (not secret values, but keep them there):
+Add these to the GitHub "production" environment as secrets:
   AZURE_CLIENT_ID=$CLIENT
   AZURE_TENANT_ID=$TENANT
   AZURE_SUBSCRIPTION_ID=$SUBSCRIPTION
 In Vercel, set API_ORIGIN=https://$FQDN (then redeploy). Once the Vercel URL is known, put it in
-.env.cloud as LIVE_URL and run this script again so the API accepts requests from it.
+$ENV_FILE as LIVE_URL and run this script again so the API accepts requests from it.
 EOF
