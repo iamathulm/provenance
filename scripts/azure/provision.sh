@@ -36,7 +36,11 @@ az extension add --name containerapp --upgrade --only-show-errors --yes > /dev/n
 for provider in Microsoft.App Microsoft.ManagedIdentity; do
   az provider register --namespace "$provider" --wait > /dev/null
 done
-az group create --name "$GROUP" --location "$LOCATION" --only-show-errors > /dev/null
+# Reuse the group if it exists: Azure refuses to re-create it in another region, and its own
+# region does not matter (every resource below names AZURE_LOCATION explicitly).
+if ! az group show --name "$GROUP" > /dev/null 2>&1; then
+  az group create --name "$GROUP" --location "$LOCATION" --only-show-errors > /dev/null
+fi
 
 if ! az containerapp env show --name "$ENVIRONMENT" --resource-group "$GROUP" > /dev/null 2>&1; then
   echo "Creating the Container Apps environment (no log workspace: nothing billed for logs)..."
@@ -89,7 +93,8 @@ FQDN=$(az containerapp show --name "$APP" --resource-group "$GROUP" \
 echo "Letting GitHub Actions deploy (OIDC, no stored password)..."
 SUBSCRIPTION=$(az account show --query id --output tsv)
 TENANT=$(az account show --query tenantId --output tsv)
-az identity create --name "$IDENTITY" --resource-group "$GROUP" --only-show-errors > /dev/null
+az identity create --name "$IDENTITY" --resource-group "$GROUP" --location "$LOCATION" \
+  --only-show-errors > /dev/null
 CLIENT=$(az identity show --name "$IDENTITY" --resource-group "$GROUP" --query clientId --output tsv)
 PRINCIPAL=$(az identity show --name "$IDENTITY" --resource-group "$GROUP" --query principalId --output tsv)
 az role assignment create --assignee-object-id "$PRINCIPAL" --assignee-principal-type ServicePrincipal \
