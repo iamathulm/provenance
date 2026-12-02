@@ -5,12 +5,25 @@ import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/api/errors";
 
 const POLL_MS = 3_000;
 const PROBE_TIMEOUT_MS = 3_000;
 const GIVE_UP_MS = 180_000;
 
 type Phase = "checking" | "ready" | "waking" | "failed";
+
+const WAKE_EVENT = "provenance:server-wake";
+
+/**
+ * Query and mutation error hook: a gateway error (the proxy gave up while the API was asleep) means
+ * the server went to sleep after the page loaded, so check again and show the banner.
+ */
+export function wakeOnGatewayError(error: unknown): void {
+  if (error instanceof ApiError && error.code === "bad_gateway") {
+    window.dispatchEvent(new Event(WAKE_EVENT));
+  }
+}
 
 /** True when the API answers /readyz with 200 within the probe timeout. */
 async function isReady(): Promise<boolean> {
@@ -37,6 +50,24 @@ export function ServerWake() {
   const [seconds, setSeconds] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const started = useRef(0);
+  const recovering = useRef(false); // something failed while asleep: refetch once ready
+  const phaseRef = useRef<Phase>("checking");
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+
+  useEffect(() => {
+    function wake() {
+      if (phaseRef.current !== "ready") return; // already checking or showing the banner
+      recovering.current = true;
+      setSeconds(0);
+      setPhase("waking");
+      setAttempt((n) => n + 1);
+    }
+    window.addEventListener(WAKE_EVENT, wake);
+    return () => window.removeEventListener(WAKE_EVENT, wake);
+  }, []);
 
   const watch = useCallback(() => {
     let stopped = false;
@@ -47,12 +78,14 @@ export function ServerWake() {
       const ready = await isReady();
       if (stopped) return;
       if (ready) {
-        setPhase((previous) => {
-          if (previous !== "checking") void client.invalidateQueries();
-          return "ready";
-        });
+        setPhase("ready");
+        if (recovering.current) {
+          recovering.current = false;
+          void client.invalidateQueries();
+        }
         return;
       }
+      recovering.current = true;
       const elapsed = Date.now() - started.current;
       setSeconds(Math.round(elapsed / 1000));
       if (elapsed >= GIVE_UP_MS) {
@@ -82,8 +115,8 @@ export function ServerWake() {
         <>
           <Loader2 aria-hidden="true" className="size-4 shrink-0 animate-spin" />
           <span>
-            Starting the demo server… {seconds} s. The free server sleeps when unused and takes about a
-            minute to wake.
+            Starting the demo server… <span aria-hidden="true">{seconds} s. </span>The free server
+            sleeps when unused and takes about a minute to wake.
           </span>
         </>
       ) : (

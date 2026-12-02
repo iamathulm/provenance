@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { json, mockApi } from "@/test/api";
 
-import { ServerWake } from "./server-wake";
+import { ApiError } from "@/lib/api/errors";
+
+import { ServerWake, wakeOnGatewayError } from "./server-wake";
 
 function renderWake() {
   const client = new QueryClient();
@@ -83,5 +85,47 @@ describe("ServerWake", () => {
     await advance(10);
 
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("shows the banner again when a later request hits a gateway error", async () => {
+    let ready = true;
+    mockApi({
+      "GET /readyz": () =>
+        ready ? json(200, { status: "ready" }) : json(503, { status: "starting", waiting_for: ["models"] }),
+    });
+    const { invalidate } = renderWake();
+    await advance(10);
+    expect(screen.queryByRole("status")).toBeNull();
+
+    ready = false; // the API scaled to zero while the tab sat idle
+    act(() => wakeOnGatewayError(new ApiError(504, "bad_gateway", "The server could not be reached. Try again.")));
+    await advance(10);
+    expect(screen.getByRole("status").textContent).toContain("Starting the demo server");
+
+    ready = true;
+    await advance(3_000);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("ignores errors that are not about reaching the server", async () => {
+    const { fetchMock } = mockApi({ "GET /readyz": () => json(200, { status: "ready" }) });
+    renderWake();
+    await advance(10);
+    const probes = fetchMock.mock.calls.length;
+
+    act(() => wakeOnGatewayError(new ApiError(404, "not_found", "Not found")));
+    await advance(10);
+
+    expect(fetchMock.mock.calls.length).toBe(probes);
+  });
+
+  it("keeps the announced text steady while the seconds count", async () => {
+    mockApi({ "GET /readyz": () => json(503, { status: "starting", waiting_for: ["models"] }) });
+    renderWake();
+    await advance(10);
+
+    const counter = screen.getByRole("status").querySelector("span[aria-hidden=true]");
+    expect(counter?.textContent).toMatch(/\d+ s/);
   });
 });
