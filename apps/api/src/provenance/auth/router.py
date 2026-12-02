@@ -83,7 +83,7 @@ async def register(
 async def login(body: LoginIn, request: Request, response: Response, db: DbSession) -> UserOut:
     email = normalize_email(body.email)
     settings: Settings = request.app.state.settings
-    ip = client_ip(request, frozenset(settings.trusted_proxies))
+    ip = client_ip(request, frozenset(settings.trusted_proxies), settings.forwarded_hops)
     limiter = request.app.state.login_limiter
     limiter.check(email, ip)
     limiter.record_attempt(ip)

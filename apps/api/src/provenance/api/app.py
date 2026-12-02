@@ -99,9 +99,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(CorrelationIdMiddleware)
     app.include_router(v1_router)
 
-    @app.get("/metrics", tags=["ops"], response_class=PlainTextResponse)
-    def prometheus_metrics() -> PlainTextResponse:
-        return PlainTextResponse(generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
+    if resolved.expose_metrics:
+
+        @app.get("/metrics", tags=["ops"], response_class=PlainTextResponse)
+        def prometheus_metrics() -> PlainTextResponse:
+            return PlainTextResponse(generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
 
     @app.get("/healthz", tags=["ops"])
     def healthz() -> dict[str, str]:

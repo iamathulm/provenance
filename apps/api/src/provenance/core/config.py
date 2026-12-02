@@ -85,6 +85,10 @@ class Settings(BaseSettings):
     file_link_ttl_s: int = 300
     # Peers whose X-Forwarded-For is trusted for client IPs (e.g. the web app proxy).
     trusted_proxies: list[str] = []
+    # Proxies in front of the API whose addresses vary: 0 locally, 2 in the cloud (Vercel, Azure).
+    forwarded_hops: int = 0
+    # /metrics is public when served; the cloud turns it off (it would be reachable via /api).
+    expose_metrics: bool = True
     profiles_dir: Path = REPO_ROOT / "profiles"
     # Send OpenTelemetry spans to this OTLP/HTTP collector (e.g. http://collector:4318).
     otel_exporter_otlp_endpoint: str | None = None
