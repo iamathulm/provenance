@@ -66,7 +66,7 @@ Set `AZURE_LOCATION` to an Azure region near your Neon and Qdrant ones. `LIVE_UR
 1. Merge the P8 pull request. The `cd` workflow's **publish** job pushes both images to GHCR.
 2. When it is green, open github.com → your profile → **Packages**.
 3. For both `provenance-api` and `provenance-web`, open **Package settings** → **Change visibility** → **Public**. Azure pulls the image without a password, and reviewers' quickstart downloads it.
-4. The workflow's **deploy** job then waits for approval. Leave it until step 8.
+4. The workflow's **deploy** job then waits for approval. Leave it until step 8. If it was approved already, it fails at the Azure login, because Azure isn't set up yet. That is harmless: nothing changed, and step 8 runs it again.
 
 ### 6. Create the Azure app
 
@@ -99,7 +99,11 @@ Open the printed `https://…azurecontainerapps.io/readyz`. The first request wa
 1. Open **Settings → Environments → production** (created in step 0).
 2. In that environment, add four secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (printed by step 6), and `VERCEL_DEPLOY_HOOK` (the hook URL from step 7).
 3. Go to **Settings → Secrets and variables → Actions → Variables**, and add a repository variable `LIVE_URL` = the Vercel address.
-4. Approve the waiting **deploy** run from step 5. It rolls out the API image, triggers the website build, and runs `scripts/smoke.sh` against the live site.
+4. Run the deploy from step 5:
+   - **Still waiting for approval:** approve it.
+   - **Already failed** (approved before Azure existed): open that `cd` run in the **Actions** tab and choose **Re-run failed jobs**. It reuses the images already published.
+
+   Either way it rolls out the API image, triggers the website build, and runs `scripts/smoke.sh` against the live site.
 5. Run **Actions → live demo → Run workflow** once to start the 6-hourly checks.
 
 ## Every later change
