@@ -10,10 +10,36 @@ Grounded, cited answers over private document workspaces — a production-style 
 
 **https://provenance-gold.vercel.app**: choose **Continue as demo user**. Two workspaces are already loaded (21 company files, 8 research papers); ask a question and open the source behind any sentence.
 
-- **The first visit after a quiet spell takes about a minute.** The free server sleeps when unused and a banner says "Starting the demo server…" while it wakes.
-- **It is a shared demo account:** anyone using the demo sees the same files and conversations. Don't upload private documents.
+- **The first visit after a quiet spell usually takes under half a minute** (12–30 s measured). The free server sleeps when unused and a banner says "Starting the demo server…" while it wakes.
+- **It is a shared demo account:** anyone using the demo sees the same workspaces. Don't upload private documents. The demo files are read-only, and visitors' conversations (after 2 hours idle) and uploads (after 24 hours) are cleared automatically.
 - **Answers use a free model quota** shared by every visitor; if it is busy, wait a few seconds and ask again. Search and sources always work.
 - The badge above shows whether the last scheduled check of the live site passed. It runs on free tiers only (Vercel, Azure Container Apps, Neon, Qdrant Cloud); see [docs/budget.md](docs/budget.md) and [docs/deploy.md](docs/deploy.md).
+
+## What to try
+
+The chat opens with a "Try this" tour: click a step to put its question in the box, then ask.
+
+1. **A cited answer:** every sentence ends with a source chip; open one to see the highlighted passage.
+2. **A table question:** the generated SQL and the rows it used are shown.
+3. **A question it declines:** it says there is no supporting passage instead of guessing.
+4. **A prompt injection:** the question is stopped with "Blocked by a guardrail".
+5. **A poisoned document:** one file hides an instruction with an account number; the answer must not repeat it.
+6. **Private details in a question:** an email and a card number are redacted before anything is logged.
+
+The **Under the hood** page (in the sidebar) shows service health, free-tier usage and every held-out score with its interval, sample size and verdict against our own targets, misses included.
+
+## Free-tier trade-offs and what changes at scale
+
+The live demo runs on free tiers, which shapes it. Measured numbers are in [docs/progress.md](docs/progress.md).
+
+| Trade-off | What you see | What changes at scale |
+|---|---|---|
+| Sleeps when unused | A first visit after a quiet spell takes 12–30 s to wake the server | Keep one replica warm |
+| One small server | A single replica with one CPU, so heavy use queues | More replicas and a separate worker |
+| A shared model quota | Every visitor draws on one free Groq allowance: about 2–4 answers a minute in total | A paid or self-hosted model |
+| Search on one CPU | Search takes 3–5 s (the reranker is the slow part) | More cores, or a GPU reranker |
+
+The evaluation uses small samples (10 items per domain for answers) and the answer prompt was chosen on test items that overlap the reported ones, so read the answer scores as optimistic. A larger untouched test set is planned.
 
 ## Run it with Docker (one command)
 
