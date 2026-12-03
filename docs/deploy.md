@@ -59,14 +59,14 @@ AZURE_LOCATION=centralindia
 LIVE_URL=
 ```
 
-Set `AZURE_LOCATION` to an Azure region near your Neon and Qdrant ones. `LIVE_URL` stays empty until step 7.
+Set `AZURE_LOCATION` to **`koreacentral`**. Azure for Students only allows a few regions (to list yours: `az policy assignment list --query "[].parameters"`), and the API must **not** run in Hong Kong (`eastasia`): Groq does not serve Hong Kong or mainland China and answers every request with HTTP 403. `LIVE_URL` stays empty until step 7.
 
 ### 5. Publish the images
 
 1. Merge the P8 pull request. The `cd` workflow's **publish** job pushes both images to GHCR.
 2. When it is green, open github.com → your profile → **Packages**.
 3. For both `provenance-api` and `provenance-web`, open **Package settings** → **Change visibility** → **Public**. Azure pulls the image without a password, and reviewers' quickstart downloads it.
-4. The workflow's **deploy** job then waits for approval. Leave it until step 8.
+4. The workflow's **deploy** job then waits for approval. Leave it until step 8. If it was approved already, it fails at the Azure login, because Azure isn't set up yet. That is harmless: nothing changed, and step 8 runs it again.
 
 ### 6. Create the Azure app
 
@@ -99,7 +99,11 @@ Open the printed `https://…azurecontainerapps.io/readyz`. The first request wa
 1. Open **Settings → Environments → production** (created in step 0).
 2. In that environment, add four secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (printed by step 6), and `VERCEL_DEPLOY_HOOK` (the hook URL from step 7).
 3. Go to **Settings → Secrets and variables → Actions → Variables**, and add a repository variable `LIVE_URL` = the Vercel address.
-4. Approve the waiting **deploy** run from step 5. It rolls out the API image, triggers the website build, and runs `scripts/smoke.sh` against the live site.
+4. Run the deploy from step 5:
+   - **Still waiting for approval:** approve it.
+   - **Already failed** (approved before Azure existed): open that `cd` run in the **Actions** tab and choose **Re-run failed jobs**. It reuses the images already published.
+
+   Either way it rolls out the API image, triggers the website build, and runs `scripts/smoke.sh` against the live site.
 5. Run **Actions → live demo → Run workflow** once to start the 6-hourly checks.
 
 ## Every later change
@@ -118,4 +122,6 @@ Merge to main. The `cd` workflow publishes the images, and then **deploy** waits
   4. Visit the site: the API restores the demo snapshot into both stores.
 - **The 6-hourly checks stopped:** GitHub pauses scheduled workflows after 60 days without any repository activity, and emails you first. Open **Actions → live demo** and choose **Enable workflow**. If the checks stopped for over a week, check Qdrant as above.
 - **Azure credit used up, or the year ended:** Azure emails first. If the subscription is disabled, the demo goes offline, but the Docker quickstart still works. Renew Azure for Students while you are a student.
+- **Answers fail with "Groq refused the request (HTTP 403)":** either the Groq key is wrong, or the server runs in a region Groq blocks (Hong Kong, mainland China). Check `AZURE_LOCATION`; to move regions, delete the app and environment (`az containerapp delete --name provenance-api --resource-group provenance-rg --yes`, then `az containerapp env delete --name provenance-env --resource-group provenance-rg --yes`), change `AZURE_LOCATION`, and run `provision.sh` again. Then update `API_ORIGIN` in Vercel and rebuild.
+- **The deploy fails at the Azure login with "No matching federated identity record":** GitHub names the repository by number for newer repositories. `provision.sh` trusts both forms when the GitHub CLI (`gh`) is installed and signed in; otherwise add the second credential from the error message by hand with `az identity federated-credential create --name github-production-ids --identity-name provenance-github --resource-group provenance-rg --issuer https://token.actions.githubusercontent.com --audiences api://AzureADTokenExchange --subject <the subject quoted in the error>`.
 - **Rotate a secret:** change it in `.env.cloud` and rerun `provision.sh`. It stores the new value and starts a new revision, so the running app picks it up.

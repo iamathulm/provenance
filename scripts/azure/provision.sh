@@ -36,7 +36,11 @@ az extension add --name containerapp --upgrade --only-show-errors --yes > /dev/n
 for provider in Microsoft.App Microsoft.ManagedIdentity; do
   az provider register --namespace "$provider" --wait > /dev/null
 done
-az group create --name "$GROUP" --location "$LOCATION" --only-show-errors > /dev/null
+# Reuse the group if it exists: Azure refuses to re-create it in another region, and its own
+# region does not matter (every resource below names AZURE_LOCATION explicitly).
+if ! az group show --name "$GROUP" > /dev/null 2>&1; then
+  az group create --name "$GROUP" --location "$LOCATION" --only-show-errors > /dev/null
+fi
 
 if ! az containerapp env show --name "$ENVIRONMENT" --resource-group "$GROUP" > /dev/null 2>&1; then
   echo "Creating the Container Apps environment (no log workspace: nothing billed for logs)..."
@@ -63,15 +67,17 @@ env_vars=(
   "EXPOSE_METRICS=false"
   "QDRANT_COLLECTION=chunks"
   "ALLOWED_ORIGINS=$ORIGINS"
+  # Changes on every run, so each run starts a new revision that reads the current secrets.
+  # (Express environments refuse --revision-suffix, the usual way to force one.)
+  "PROVISIONED_AT=$(date -u +%Y%m%dT%H%M%SZ)"
 )
 
 if az containerapp show --name "$APP" --resource-group "$GROUP" > /dev/null 2>&1; then
   echo "Updating $APP..."
   az containerapp secret set --name "$APP" --resource-group "$GROUP" \
     --secrets "${secrets[@]}" --only-show-errors > /dev/null
-  # A new revision suffix restarts the app, so changed secrets take effect now.
   az containerapp update --name "$APP" --resource-group "$GROUP" \
-    --set-env-vars "${env_vars[@]}" --revision-suffix "p$(date +%s)" --only-show-errors > /dev/null
+    --set-env-vars "${env_vars[@]}" --only-show-errors > /dev/null
 else
   echo "Creating $APP (1 vCPU, 2 GiB, scales to zero)..."
   az containerapp create --name "$APP" --resource-group "$GROUP" --environment "$ENVIRONMENT" \
@@ -89,19 +95,36 @@ FQDN=$(az containerapp show --name "$APP" --resource-group "$GROUP" \
 echo "Letting GitHub Actions deploy (OIDC, no stored password)..."
 SUBSCRIPTION=$(az account show --query id --output tsv)
 TENANT=$(az account show --query tenantId --output tsv)
-az identity create --name "$IDENTITY" --resource-group "$GROUP" --only-show-errors > /dev/null
+# Reuse it if it exists: its region is irrelevant (it only lets GitHub deploy), and Azure refuses
+# to re-create a resource under the same name in another region.
+if ! az identity show --name "$IDENTITY" --resource-group "$GROUP" > /dev/null 2>&1; then
+  az identity create --name "$IDENTITY" --resource-group "$GROUP" --location "$LOCATION" \
+    --only-show-errors > /dev/null
+fi
 CLIENT=$(az identity show --name "$IDENTITY" --resource-group "$GROUP" --query clientId --output tsv)
 PRINCIPAL=$(az identity show --name "$IDENTITY" --resource-group "$GROUP" --query principalId --output tsv)
 az role assignment create --assignee-object-id "$PRINCIPAL" --assignee-principal-type ServicePrincipal \
   --role Contributor --scope "/subscriptions/$SUBSCRIPTION/resourceGroups/$GROUP" \
   --only-show-errors > /dev/null
-if [ -z "$(az identity federated-credential list --identity-name "$IDENTITY" --resource-group "$GROUP" \
-  --query "[?name=='github-production'].name" --output tsv)" ]; then
-  az identity federated-credential create --name github-production --identity-name "$IDENTITY" \
-    --resource-group "$GROUP" --issuer https://token.actions.githubusercontent.com \
-    --subject "repo:$REPO:environment:production" --audiences api://AzureADTokenExchange \
-    --only-show-errors > /dev/null
+# GitHub signs the deploy job as "repo:OWNER/REPO:environment:production", or, for newer
+# repositories, with the numeric IDs ("repo:OWNER@ID/REPO@ID:..."). Trust both forms.
+credentials=("github-production=repo:$REPO:environment:production")
+ids=$(gh api "repos/$REPO" --jq '"\(.owner.id) \(.id)"' 2> /dev/null || true)
+if [ -n "$ids" ]; then
+  read -r owner_id repo_id <<< "$ids"
+  credentials+=("github-production-ids=repo:${REPO%%/*}@$owner_id/${REPO#*/}@$repo_id:environment:production")
+else
+  echo "  (GitHub CLI not found: if the deploy's Azure login fails, see docs/deploy.md step 6)"
 fi
+existing=$(az identity federated-credential list --identity-name "$IDENTITY" --resource-group "$GROUP" \
+  --query "[].name" --output tsv)
+for credential in "${credentials[@]}"; do
+  name=${credential%%=*}
+  grep -qx "$name" <<< "$existing" && continue
+  az identity federated-credential create --name "$name" --identity-name "$IDENTITY" \
+    --resource-group "$GROUP" --issuer https://token.actions.githubusercontent.com \
+    --subject "${credential#*=}" --audiences api://AzureADTokenExchange --only-show-errors > /dev/null
+done
 
 cat << EOF
 

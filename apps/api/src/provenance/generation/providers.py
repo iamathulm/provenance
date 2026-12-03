@@ -175,8 +175,15 @@ def _http_error(response: httpx.Response) -> AppError:
             "The free Groq quota is busy. Wait a few seconds and ask again.",
             float(retry) if retry and retry.replace(".", "", 1).isdigit() else None,
         )
-    if response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
+    if response.status_code == httpx.codes.UNAUTHORIZED:
         return LLMUnavailableError("GROQ_API_KEY was rejected. Check the key in .env.")
+    if response.status_code == httpx.codes.FORBIDDEN:
+        # Groq also answers 403 when the request comes from a region it does not serve (Greater
+        # China, including Hong Kong), which a cloud host can hit with a perfectly good key.
+        return LLMUnavailableError(
+            "Groq refused the request (HTTP 403). Check GROQ_API_KEY, and that this server runs "
+            "in a region Groq serves: it blocks Hong Kong and mainland China."
+        )
     return LLMFailedError(f"The language model returned HTTP {response.status_code}. Try again.")
 
 
