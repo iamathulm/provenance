@@ -59,7 +59,7 @@ AZURE_LOCATION=centralindia
 LIVE_URL=
 ```
 
-Set `AZURE_LOCATION` to an Azure region near your Neon and Qdrant ones. `LIVE_URL` stays empty until step 7.
+Set `AZURE_LOCATION` to **`koreacentral`**. Azure for Students only allows a few regions (to list yours: `az policy assignment list --query "[].parameters"`), and the API must **not** run in Hong Kong (`eastasia`): Groq does not serve Hong Kong or mainland China and answers every request with HTTP 403. `LIVE_URL` stays empty until step 7.
 
 ### 5. Publish the images
 
@@ -122,4 +122,6 @@ Merge to main. The `cd` workflow publishes the images, and then **deploy** waits
   4. Visit the site: the API restores the demo snapshot into both stores.
 - **The 6-hourly checks stopped:** GitHub pauses scheduled workflows after 60 days without any repository activity, and emails you first. Open **Actions → live demo** and choose **Enable workflow**. If the checks stopped for over a week, check Qdrant as above.
 - **Azure credit used up, or the year ended:** Azure emails first. If the subscription is disabled, the demo goes offline, but the Docker quickstart still works. Renew Azure for Students while you are a student.
+- **Answers fail with "Groq refused the request (HTTP 403)":** either the Groq key is wrong, or the server runs in a region Groq blocks (Hong Kong, mainland China). Check `AZURE_LOCATION`; to move regions, delete the app and environment (`az containerapp delete --name provenance-api --resource-group provenance-rg --yes`, then `az containerapp env delete --name provenance-env --resource-group provenance-rg --yes`), change `AZURE_LOCATION`, and run `provision.sh` again. Then update `API_ORIGIN` in Vercel and rebuild.
+- **The deploy fails at the Azure login with "No matching federated identity record":** GitHub names the repository by number for newer repositories. `provision.sh` trusts both forms when the GitHub CLI (`gh`) is installed and signed in; otherwise add the second credential from the error message by hand with `az identity federated-credential create --name github-production-ids --identity-name provenance-github --resource-group provenance-rg --issuer https://token.actions.githubusercontent.com --audiences api://AzureADTokenExchange --subject <the subject quoted in the error>`.
 - **Rotate a secret:** change it in `.env.cloud` and rerun `provision.sh`. It stores the new value and starts a new revision, so the running app picks it up.

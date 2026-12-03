@@ -2,7 +2,18 @@
 
 Grounded, cited answers over private document workspaces — a production-style RAG capstone.
 
+[![Live demo](https://github.com/iamathulm/provenance/actions/workflows/smoke.yml/badge.svg)](https://github.com/iamathulm/provenance/actions/workflows/smoke.yml)
+
 > 🚧 Under active construction. Design: [`docs/superpowers/specs`](docs/superpowers/specs/2026-11-26-provenance-design.md) · Requirements: [`docs/requirements`](docs/requirements/) · Progress: [`docs/progress.md`](docs/progress.md)
+
+## Try it live
+
+**https://provenance-gold.vercel.app**: choose **Continue as demo user**. Two workspaces are already loaded (21 company files, 8 research papers); ask a question and open the source behind any sentence.
+
+- **The first visit after a quiet spell takes about a minute.** The free server sleeps when unused and a banner says "Starting the demo server…" while it wakes.
+- **It is a shared demo account:** anyone using the demo sees the same files and conversations. Don't upload private documents.
+- **Answers use a free model quota** shared by every visitor; if it is busy, wait a few seconds and ask again. Search and sources always work.
+- The badge above shows whether the last scheduled check of the live site passed. It runs on free tiers only (Vercel, Azure Container Apps, Neon, Qdrant Cloud); see [docs/budget.md](docs/budget.md) and [docs/deploy.md](docs/deploy.md).
 
 ## Run it with Docker (one command)
 
@@ -31,7 +42,7 @@ Measured on a Windows 11 laptop (16 cores, Docker Desktop), starting from a fres
 | Start until ready with the demo snapshot built in | 56 s on new volumes; a restart 32 s |
 | First search / first answer streamed (first token) | 3.2 s / 4.0 s |
 
-A fresh clone indexes the demo papers on first start. With the demo snapshot built into the image (`make snapshot` before building; the published images will include it) the workspaces are restored in seconds instead. Rebuild the snapshot after any migration or embedding-model change.
+A fresh clone indexes the demo papers on first start. The quickstart downloads the published images, which have the demo snapshot built in, so the workspaces are restored in seconds instead; it builds from source only if the download fails. Rebuild the snapshot after any migration or embedding-model change.
 
 ## Run it locally (development)
 

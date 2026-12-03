@@ -147,3 +147,19 @@ async def test_structured_output_calls_are_not_streamed() -> None:
     assert completion.usage == Usage(80, 12)
     assert sent[0]["stream"] is False
     assert "stream_options" not in sent[0]
+
+
+async def test_a_403_names_the_region_block_not_only_the_key() -> None:
+    # Groq answers 403 for blocked regions (Greater China, including Hong Kong) as well as bad keys.
+    with pytest.raises(LLMUnavailableError) as raised:
+        await complete(provider(lambda _: httpx.Response(403)), REQUEST, MODEL)
+
+    assert "region" in str(raised.value)
+    assert "GROQ_API_KEY" in str(raised.value)
+
+
+async def test_a_401_still_blames_the_key() -> None:
+    with pytest.raises(LLMUnavailableError) as raised:
+        await complete(provider(lambda _: httpx.Response(401)), REQUEST, MODEL)
+
+    assert "GROQ_API_KEY was rejected" in str(raised.value)

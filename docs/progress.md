@@ -351,3 +351,30 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 - **P7b load test:** in Docker the reranker takes 2.0–2.6 s, with one 6 s outlier, against about 1.5 s on the host. The first query after start fell back to RRF at the 3 s timeout. Tune `rerank_candidates`, `rerank_max_tokens` or the ONNX threads with measurements.
 - **Windows PowerShell 5.1** turns native stderr into errors under `$ErrorActionPreference = "Stop"`, so the quickstart uses `Continue` and checks `$LASTEXITCODE`.
 - **There is no `make` on Windows.** The Makefile targets are for Linux and CI; `make snapshot`'s commands can be run by hand.
+
+## P8: Cloud deploy
+
+**Done:** the demo runs live on free tiers, at https://provenance-gold.vercel.app, with no card anywhere.
+- **Website:** Vercel Hobby, deployed only from the approved `cd` run (Git auto-deploys are off in `apps/web/vercel.json`).
+- **API and worker:** one Azure Container Apps app (`provenance cloud`: bootstrap, API and ingestion worker in one process, 1 vCPU / 2 GiB, scale to zero) in `koreacentral`.
+- **Data:** Neon Free (Singapore) and Qdrant Cloud Free (Korea). The first start restored the demo snapshot into both.
+- **Delivery:** `cd.yml` publishes both images to GHCR on main; the deploy job waits for `production` approval, rolls out the API, rebuilds the site and smoke-tests. `smoke.yml` checks the live site every 6 hours, which also keeps Qdrant Cloud active.
+
+**Measured** (browser against the live site, warm):
+
+| What | Result |
+|---|---|
+| Demo sign-in | 0.7 s |
+| Search (8 hits, reranked) | 5.1 s |
+| Answer: first progress event / first words / complete | 1.4 s / 6.1 s / 7.5 s, with a citation |
+| Streaming through Vercel's rewrite | arrives in pieces as written (7 chunks); the route-handler fallback was not needed |
+| Wake from scale-to-zero | readyz answered within 13 s of the first request |
+
+**Gotchas for later phases:**
+- **Groq blocks Hong Kong and mainland China.** A server there gets HTTP 403 on every answer even with a good key. Azure for Students allows only five regions (`koreacentral`, `eastasia`, `uaenorth`, `indonesiacentral`, `polandcentral`), so use `koreacentral`. The 403 message now names the region block.
+- **Azure resource names are tied to a region.** `provision.sh` reuses the resource group and identity if they exist; the Container Apps environment and app must be deleted and recreated to move regions.
+- **GitHub's OIDC subject can use numeric IDs** (`repo:OWNER@ID/REPO@ID:environment:production`) instead of names. `provision.sh` trusts both forms.
+- **Express Container Apps environments refuse `--revision-suffix`.** The script changes `PROVISIONED_AT` on each run so every run starts a revision that reads the current secrets.
+- **Reranking on one vCPU is slow:** search takes about 5 s live and the first search can fall back to RRF. P7b's load test is where this gets tuned.
+- **GitHub pauses scheduled workflows after 60 days with no repository activity.** See docs/deploy.md.
+- **A `cd` re-run queued during a GitHub Actions outage can stay "queued" and cannot be cancelled or deleted.** The first live deploy from CI therefore happens on the next merge.
