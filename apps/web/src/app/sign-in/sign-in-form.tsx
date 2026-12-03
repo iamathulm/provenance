@@ -30,6 +30,8 @@ export function SignInForm({ next }: { next: string | null }) {
   const busy = signIn.isPending || demo.isPending;
   const error = signIn.error ?? demo.error;
   const destination = safeNext(next);
+  // A reviewer on the live demo wants the demo button: it is the one primary action there.
+  const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -76,13 +78,13 @@ export function SignInForm({ next }: { next: string | null }) {
           onChange={(event) => setPassword(event.target.value)}
         />
       </div>
-      <Button type="submit" variant="primary" busy={signIn.isPending} disabled={!online || busy}>
+      <Button type="submit" variant={demoMode ? "dark" : "primary"} busy={signIn.isPending} disabled={!online || busy}>
         Sign in
       </Button>
-      {process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? (
+      {demoMode ? (
         <Button
           type="button"
-          variant="dark"
+          variant="primary"
           busy={demo.isPending}
           disabled={!online || busy}
           onClick={() => {

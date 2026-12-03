@@ -49,11 +49,46 @@ describe("WorkspaceGrid", () => {
   });
 
   it("explains privacy and offers one primary action when there are none", async () => {
-    mockApi({ "GET /v1/workspaces": () => json(200, []), "GET /v1/profiles": () => json(200, PROFILES) });
+    mockApi({
+      "GET /v1/auth/me": () => json(200, { id: "u2", email: "maya@example.com", display_name: "Maya" }),
+      "GET /v1/workspaces": () => json(200, []),
+      "GET /v1/profiles": () => json(200, PROFILES),
+    });
     renderWithQuery(<WorkspaceGrid />);
 
     expect(await screen.findByText("Workspaces are private to you.")).toBeDefined();
     expect(screen.getAllByRole("button", { name: "Create workspace" })).toHaveLength(1);
+  });
+
+  it("says the demo workspaces are shared, not private", async () => {
+    mockApi({
+      "GET /v1/auth/me": () => json(200, { id: "u1", email: "demo@provenance.local", display_name: "Demo" }),
+      "GET /v1/workspaces": () => json(200, []),
+      "GET /v1/profiles": () => json(200, PROFILES),
+    });
+    renderWithQuery(<WorkspaceGrid />);
+
+    expect(await screen.findByText("Demo workspaces are shared with everyone trying the demo.")).toBeDefined();
+    expect(screen.queryByText("Workspaces are private to you.")).toBeNull();
+  });
+
+  it("shows how many files each workspace holds", async () => {
+    mockApi({
+      "GET /v1/auth/me": () => json(200, { id: "u2", email: "maya@example.com", display_name: "Maya" }),
+      "GET /v1/workspaces": () =>
+        json(200, [
+          { id: "ws-1", name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z", document_count: 21 },
+          { id: "ws-2", name: "One", profile: "company", created_at: "2026-11-26T00:00:00Z", document_count: 1 },
+          { id: "ws-3", name: "Empty", profile: "company", created_at: "2026-11-26T00:00:00Z", document_count: 0 },
+        ]),
+      "GET /v1/profiles": () => json(200, PROFILES),
+    });
+    renderWithQuery(<WorkspaceGrid />);
+
+    expect((await screen.findByRole("link", { name: /Company KB/ })).textContent).toContain("21 files");
+    expect(screen.getByRole("link", { name: /One/ }).textContent).toContain("1 file");
+    expect(screen.getByRole("link", { name: /One/ }).textContent).not.toContain("1 files");
+    expect(screen.getByRole("link", { name: /Empty/ }).textContent).toContain("No files yet");
   });
 
   it("creates a workspace with a chosen profile and opens it", async () => {
@@ -83,7 +118,11 @@ describe("WorkspaceGrid", () => {
   });
 
   it("pauses creation while offline", async () => {
-    mockApi({ "GET /v1/workspaces": () => json(200, []), "GET /v1/profiles": () => json(200, PROFILES) });
+    mockApi({
+      "GET /v1/auth/me": () => json(200, { id: "u2", email: "maya@example.com", display_name: "Maya" }),
+      "GET /v1/workspaces": () => json(200, []),
+      "GET /v1/profiles": () => json(200, PROFILES),
+    });
     renderWithQuery(<WorkspaceGrid />);
     await screen.findByText("Workspaces are private to you.");
 

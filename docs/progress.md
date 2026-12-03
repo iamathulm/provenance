@@ -377,4 +377,21 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 - **Express Container Apps environments refuse `--revision-suffix`.** The script changes `PROVISIONED_AT` on each run so every run starts a revision that reads the current secrets.
 - **Reranking on one vCPU is slow:** search takes about 5 s live and the first search can fall back to RRF. P7b's load test is where this gets tuned.
 - **GitHub pauses scheduled workflows after 60 days with no repository activity.** See docs/deploy.md.
-- **A `cd` re-run queued during a GitHub Actions outage can stay "queued" and cannot be cancelled or deleted.** The first live deploy from CI therefore happens on the next merge.
+- **A `cd` re-run queued during a GitHub Actions outage can stay "queued" and cannot be cancelled or deleted.** The first live deploy from CI therefore happened on the next merge (it passed, including the Azure login fix); the stuck run is still listed as queued and is harmless.
+
+## Demo polish
+
+**Done:** what the live-site review found, fixed, without changing how the system answers.
+- **Honest copy:** the demo workspaces are described as shared everywhere (they were called private); the wake-up note says "usually under half a minute", which matches the 12–30 s measured.
+- **A clean shared demo:**
+  - The seeded demo files are read-only for the demo accounts (403 `demo_protected`, a lock in the UI).
+  - A tidy-up loop in the cloud container deletes visitors' conversations after 2 hours idle and their uploads after 24 hours, and never touches seeded files or other users.
+  - The chat opens a fresh conversation, so the first view is no longer a smoke-test question.
+- **First impression:** sign-in leads with the demo button; workspaces show file counts; the landing page shows a real answer beside the headline, uses content-sized sections, summarises the results from the report, and states the free-tier trade-offs.
+- **A guided tour and an honest results page:** a six-step "Try this" tour in the empty chat; the Operator page is now "Under the hood" and shows every held-out metric with its interval and sample size and a verdict against our own targets, including the misses.
+
+**Gotchas for later phases:**
+- **The tidy-up runs only while the app is awake,** so leftovers disappear at the next wake; the fresh-chat rule hides them until then.
+- **Seeded documents are recognised by filename** (the files in `data/company/files` and the pinned papers). An upload with a seed file's name is protected for demo accounts too.
+- **The Operator route is still `/operator`;** only its name and page changed. The 403 copy still says "operator accounts".
+- **The tour's questions come from the golden sets** and are checked against the live site (below); if a prompt, prompt version or model changes, recheck them.

@@ -5,7 +5,7 @@ import itertools
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from provenance.answers.pipeline import Answer, Exchange
@@ -48,6 +48,18 @@ async def list_conversations(
         .order_by(Conversation.created_at.desc())
     )
     return list(rows)
+
+
+async def count_messages(
+    db: AsyncSession, conversation_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """Messages per conversation; empty conversations are absent."""
+    rows = await db.execute(
+        select(Message.conversation_id, func.count())
+        .where(Message.conversation_id.in_(conversation_ids))
+        .group_by(Message.conversation_id)
+    )
+    return {conversation_id: count for conversation_id, count in rows}
 
 
 async def get_conversation(

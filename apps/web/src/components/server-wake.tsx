@@ -40,7 +40,7 @@ async function isReady(): Promise<boolean> {
 }
 
 /**
- * The cloud API sleeps when nobody uses it and takes about a minute to wake. Until /readyz says
+ * The cloud API sleeps when nobody uses it and usually wakes in under half a minute. Until /readyz says
  * ready, show that it is starting (with a running count) instead of letting requests fail with
  * "could not be reached"; once ready, refetch everything that failed meanwhile.
  */
@@ -116,7 +116,7 @@ export function ServerWake() {
           <Loader2 aria-hidden="true" className="size-4 shrink-0 animate-spin" />
           <span>
             Starting the demo server… <span aria-hidden="true">{seconds} s. </span>The free server
-            sleeps when unused and takes about a minute to wake.
+            sleeps when unused and usually wakes in under half a minute.
           </span>
         </>
       ) : (

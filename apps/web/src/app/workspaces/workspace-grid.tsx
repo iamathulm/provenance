@@ -8,16 +8,23 @@ import { Button } from "@/components/ui/button";
 import { StarButton } from "@/components/motion/star-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOnline } from "@/lib/online";
+import { isDemoUser, useMe } from "@/lib/session";
 import { useProfiles, useWorkspaces } from "@/lib/workspaces";
 
 import { CreateWorkspaceDialog } from "./create-workspace-dialog";
 
 const DATE = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" });
 
+function fileCount(count: number): string {
+  if (count === 0) return "No files yet";
+  return `${count} ${count === 1 ? "file" : "files"}`;
+}
+
 export function WorkspaceGrid() {
   const online = useOnline();
   const workspaces = useWorkspaces();
   const profiles = useProfiles();
+  const me = useMe();
   const [creating, setCreating] = useState(false);
   const profileName = (name: string) =>
     profiles.data?.find((p) => p.name === name)?.display_name ?? name;
@@ -29,10 +36,14 @@ export function WorkspaceGrid() {
           <h1 className="font-display text-5xl leading-none font-bold tracking-[-1px] text-ink">
             Workspaces
           </h1>
-          <p className="flex items-center gap-sm text-base text-charcoal">
-            <Lock aria-hidden="true" className="size-4" />
-            Workspaces are private to you.
-          </p>
+          {me.data ? (
+            <p className="flex items-center gap-sm text-base text-charcoal">
+              <Lock aria-hidden="true" className="size-4" />
+              {isDemoUser(me.data.email)
+                ? "Demo workspaces are shared with everyone trying the demo."
+                : "Workspaces are private to you."}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-col gap-xs sm:items-end">
           <StarButton tone="primary" onClick={() => setCreating(true)} disabled={!online}>
@@ -73,7 +84,9 @@ export function WorkspaceGrid() {
                   <span className="text-2xl leading-[1.33] font-semibold tracking-[-0.35px] text-ink">
                     {workspace.name}
                   </span>
-                  <span className="text-sm text-charcoal">{profileName(workspace.profile)}</span>
+                  <span className="text-sm text-charcoal">
+                    {profileName(workspace.profile)} · {fileCount(workspace.document_count)}
+                  </span>
                   <span className="mt-auto flex items-center justify-between text-sm text-mute">
                     Created {DATE.format(new Date(workspace.created_at))}
                     <ArrowRight aria-hidden="true" className="size-4 text-ink" />

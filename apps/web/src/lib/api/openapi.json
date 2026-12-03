@@ -346,6 +346,11 @@
             "title": "Id",
             "type": "string"
           },
+          "message_count": {
+            "default": 0,
+            "title": "Message Count",
+            "type": "integer"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -446,6 +451,10 @@
             "title": "Media Type",
             "type": "string"
           },
+          "protected": {
+            "title": "Protected",
+            "type": "boolean"
+          },
           "searchable": {
             "title": "Searchable",
             "type": "boolean"
@@ -463,9 +472,39 @@
           "created_at",
           "searchable",
           "active_version_id",
-          "latest_version"
+          "latest_version",
+          "protected"
         ],
         "title": "DocumentOut",
+        "type": "object"
+      },
+      "EvalMetric": {
+        "description": "A held-out score: its mean, a 95% bootstrap interval and how many items it rests on.",
+        "properties": {
+          "ci_high": {
+            "title": "Ci High",
+            "type": "number"
+          },
+          "ci_low": {
+            "title": "Ci Low",
+            "type": "number"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mean",
+          "ci_low",
+          "ci_high",
+          "n"
+        ],
+        "title": "EvalMetric",
         "type": "object"
       },
       "Feedback": {
@@ -712,7 +751,7 @@
           "domains": {
             "additionalProperties": {
               "additionalProperties": {
-                "type": "number"
+                "$ref": "#/components/schemas/EvalMetric"
               },
               "type": "object"
             },
@@ -1854,6 +1893,11 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "document_count": {
+            "default": 0,
+            "title": "Document Count",
+            "type": "integer"
           },
           "id": {
             "format": "uuid",

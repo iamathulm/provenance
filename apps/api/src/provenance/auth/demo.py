@@ -17,6 +17,14 @@ DEMO_ACCOUNTS: dict[DemoAccount, tuple[str, str]] = {
 }
 
 
+DEMO_EMAILS = frozenset(email for email, _ in DEMO_ACCOUNTS.values())
+
+
+def is_demo_user(user: User | None) -> bool:
+    """True for the shared demo accounts (anyone using the live demo signs in as one)."""
+    return user is not None and user.email in DEMO_EMAILS
+
+
 async def ensure_demo_user(db: AsyncSession, account: DemoAccount) -> User:
     """Return the demo user, creating it with an unusable random password if missing."""
     email, display_name = DEMO_ACCOUNTS[account]

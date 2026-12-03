@@ -55,6 +55,7 @@ describe("ServerWake", () => {
     await advance(10);
 
     expect(screen.getByRole("status").textContent).toContain("Starting the demo server");
+    expect(screen.getByRole("status").textContent).toContain("usually wakes in under half a minute");
     await advance(3_000);
     expect(screen.getByRole("status").textContent).toMatch(/3 s/);
     await advance(3_000);

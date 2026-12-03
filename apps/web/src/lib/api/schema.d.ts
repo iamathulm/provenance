@@ -596,6 +596,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Message Count
+             * @default 0
+             */
+            message_count: number;
             /** Title */
             title: string;
         };
@@ -644,10 +649,26 @@ export interface components {
             latest_version: components["schemas"]["VersionOut"];
             /** Media Type */
             media_type: string;
+            /** Protected */
+            protected: boolean;
             /** Searchable */
             searchable: boolean;
             /** Title */
             title: string;
+        };
+        /**
+         * EvalMetric
+         * @description A held-out score: its mean, a 95% bootstrap interval and how many items it rests on.
+         */
+        EvalMetric: {
+            /** Ci High */
+            ci_high: number;
+            /** Ci Low */
+            ci_low: number;
+            /** Mean */
+            mean: number;
+            /** N */
+            n: number;
         };
         /** Feedback */
         Feedback: {
@@ -759,7 +780,7 @@ export interface components {
             /** Domains */
             domains: {
                 [key: string]: {
-                    [key: string]: number;
+                    [key: string]: components["schemas"]["EvalMetric"];
                 };
             };
             /** Git Sha */
@@ -1153,6 +1174,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Document Count
+             * @default 0
+             */
+            document_count: number;
             /**
              * Id
              * Format: uuid
