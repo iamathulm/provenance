@@ -148,9 +148,13 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
             )}
           </>
         ) : null}
-        {history.length === 0 && !asking.question && tour.length > 0 ? (
-          <div className="flex flex-col gap-sm">
-            <p className="text-sm text-charcoal">
+        {tour.length > 0 ? (
+          // Open on a fresh conversation; folded away (but one click off) once a question is asked.
+          <details open={history.length === 0 && !asking.question} className="group flex flex-col gap-sm">
+            <summary className="w-fit cursor-pointer rounded-full border border-hairline bg-surface-card px-lg py-sm text-sm font-semibold text-ink outline-none hover:bg-surface-bone focus-visible:ring-3 focus-visible:ring-ring">
+              Try this
+            </summary>
+            <p className="mt-sm text-sm text-charcoal">
               Questions picked from the demo documents. Click one to put it in the box, then ask.
             </p>
             {/* Plain buttons, not a radio group: each one fills the composer, none is "selected". */}
@@ -168,7 +172,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
                 </button>
               ))}
             </div>
-          </div>
+          </details>
         ) : null}
       </section>
 

@@ -55,7 +55,7 @@ const TRADE_OFFS = [
     body: "Every visitor draws on one free Groq allowance: about 2–4 answers a minute in total.",
   },
   {
-    title: "Search takes 3–5 seconds",
+    title: "Search takes about 5 seconds",
     body: "The reranker runs on one CPU.",
   },
 ];
@@ -122,10 +122,10 @@ export default function Home() {
             <div className="flex max-w-[64ch] flex-col gap-md">
               <RevealHeading className="font-display text-4xl leading-none font-bold tracking-[-0.8px] sm:text-5xl sm:tracking-[-1px] text-ink">Measured on the test split</RevealHeading>
               <p className="text-lg leading-[1.56] text-body">
-                On the test questions the right passage is in the top 5 for 81–92% of them, the cited
-                documents are the right ones every time, and unanswerable questions are always declined.
-                Faithfulness, whether the cited sources support what is said, is 0.82 for the company files
-                and 1.00 for the papers.
+                On the test questions, Recall@5 is 0.81–0.92: the right passage usually lands in the top 5.
+                Every unanswerable test question was declined (5 in all), and on the answers we checked
+                every cited document held the evidence. Faithfulness, whether the cited sources support
+                what is said, is 0.82 for the company files and 1.00 for the papers.
               </p>
               <p className="text-base leading-[1.56] text-charcoal">
                 Retrieval was tuned elsewhere; the answer prompt was chosen on these questions, so the answer

@@ -30,8 +30,8 @@ async def test_demo_user_cannot_delete_or_replace_a_seeded_document(
 ) -> None:
     await _demo_login(client)
     base = _docs(harness)
-    created = await _upload(client, base, SEEDED)
-    path = f"{base}/{created['id']}"
+    document_id, _ = await harness.upload(SEEDED, CONTENT)  # as the seed does: not through the API
+    path = f"{base}/{document_id}"
 
     deleted = await client.delete(path)
     replaced = await client.post(f"{path}/versions", files={"file": (SEEDED, CONTENT)})
@@ -109,3 +109,66 @@ async def test_conversation_list_reports_message_count(
 
     assert created["message_count"] == 0
     assert [c["message_count"] for c in listed] == [0]
+
+
+async def test_demo_user_cannot_upload_a_file_named_like_a_demo_file(
+    client: AsyncClient, harness: Harness
+) -> None:
+    # Otherwise a visitor could plant a look-alike that the lock then makes undeletable.
+    await _demo_login(client)
+
+    response = await client.post(_docs(harness), files={"file": (SEEDED, CONTENT)})
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "demo_protected"
+    assert "Rename your file" in response.json()["error"]["message"]
+
+
+async def test_demo_user_cannot_rename_an_upload_to_a_demo_file_name_by_replacing_it(
+    client: AsyncClient, harness: Harness
+) -> None:
+    await _demo_login(client)
+    base = _docs(harness)
+    created = await _upload(client, base, "my-notes.txt")
+
+    response = await client.post(
+        f"{base}/{created['id']}/versions", files={"file": (SEEDED, CONTENT)}
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "demo_protected"
+
+
+async def test_demo_user_cannot_rename_or_reconfigure_a_workspace(
+    client: AsyncClient, harness: Harness
+) -> None:
+    await _demo_login(client)
+    path = f"/v1/workspaces/{harness.workspace_id}"
+
+    renamed = await client.patch(path, json={"name": "Hacked"})
+    reprofiled = await client.patch(path, json={"profile": "research"})
+
+    assert (renamed.status_code, reprofiled.status_code) == (403, 403)
+    assert renamed.json()["error"]["code"] == "demo_protected"
+
+
+async def test_other_users_can_still_rename_their_workspace(
+    client_factory: Callable[[], AsyncClient],
+) -> None:
+    async with client_factory() as client:
+        await client.post(
+            "/v1/auth/register",
+            json={
+                "email": "maya@example.com",
+                "password": "correct horse battery",
+                "display_name": "M",
+            },
+        )
+        workspace = (
+            await client.post("/v1/workspaces", json={"name": "Mine", "profile": "company"})
+        ).json()
+
+        renamed = await client.patch(f"/v1/workspaces/{workspace['id']}", json={"name": "Renamed"})
+
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "Renamed"

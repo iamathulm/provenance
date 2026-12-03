@@ -56,11 +56,14 @@ class ForbiddenError(AppError):
 class DemoProtectedError(ForbiddenError):
     code = "demo_protected"
 
-    def __init__(self) -> None:
-        super().__init__(
+    def __init__(
+        self,
+        message: str = (
             "The demo documents are read-only. Upload a file of your own to try replacing or "
             "deleting."
-        )
+        ),
+    ) -> None:
+        super().__init__(message)
 
 
 class ConflictError(AppError):

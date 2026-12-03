@@ -155,6 +155,7 @@ describe("OperatorView", () => {
 
     expect(await screen.findByText(/questions the system was not tuned on/)).toBeDefined();
     expect(screen.getByText(/samples are small/)).toBeDefined();
+    expect(screen.getByText(/answer prompt was chosen on most of these answer questions/)).toBeDefined();
     const link = screen.getByRole("link", { name: "Read the full evaluation report" });
     expect(link.getAttribute("href")).toBe("https://github.com/iamathulm/provenance/blob/main/docs/eval-report.md");
   });

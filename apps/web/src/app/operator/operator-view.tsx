@@ -333,9 +333,10 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
               Run {evaluation.created_at} at {evaluation.git_sha.slice(0, 12)}
             </p>
             <p className="max-w-[72ch] text-sm text-charcoal">
-              Held-out means questions the system was not tuned on. The samples are small (10 answer
-              items per domain), so a difference inside an interval is noise. Targets are our own;
-              a miss is shown, not hidden.
+              Held-out means questions the system was not tuned on, with one exception: the answer prompt
+              was chosen on most of these answer questions, so the answer scores lean optimistic. The
+              samples are small (10 answer items per domain), so a difference inside an interval is
+              noise. Targets are our own; a miss is shown, not hidden.
             </p>
             <Link
               href={REPORT_URL}

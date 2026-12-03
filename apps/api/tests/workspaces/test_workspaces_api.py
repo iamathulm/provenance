@@ -12,8 +12,20 @@ async def create(client: AsyncClient, name: str, profile: str = "company") -> Re
     return await client.post("/v1/workspaces", json={"name": name, "profile": profile})
 
 
+async def register(client: AsyncClient) -> None:
+    response = await client.post(
+        "/v1/auth/register",
+        json={
+            "email": "maya@example.com",
+            "password": "correct horse battery",
+            "display_name": "M",
+        },
+    )
+    assert response.status_code == 201
+
+
 async def test_create_list_get_and_rename(client: AsyncClient) -> None:
-    await sign_in(client)
+    await register(client)  # a regular user: the shared demo accounts cannot rename workspaces
 
     created = await create(client, "  Company KB  ")
     research = await create(client, "Research Papers", profile="research")

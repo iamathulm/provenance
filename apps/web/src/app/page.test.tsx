@@ -92,8 +92,10 @@ describe("Landing page", () => {
     render(<Home />);
     const results = screen.getByRole("region", { name: "Measured on the test split" });
 
-    expect(results.textContent).toContain("top 5 for 81–92%");
+    expect(results.textContent).toContain("Recall@5 is 0.81–0.92");
+    expect(results.textContent).toContain("Every unanswerable test question was declined (5 in all)");
     expect(results.textContent).toContain("0.82 for the company files and 1.00 for the papers");
+    expect(results.textContent).not.toMatch(/always declined|every time/);
     expect(within(results).getAllByRole("row")).toHaveLength(5); // header + four measures
   });
 
@@ -103,6 +105,7 @@ describe("Landing page", () => {
 
     expect(within(strip).getAllByRole("listitem")).toHaveLength(4);
     expect(strip.textContent).toContain("12–30 seconds");
+    expect(strip.textContent).toContain("about 5 seconds");
     expect(within(strip).getByRole("link", { name: "What changes at scale" }).getAttribute("href")).toContain(
       "#free-tier-trade-offs-and-what-changes-at-scale",
     );

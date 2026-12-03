@@ -37,7 +37,7 @@ The live demo runs on free tiers, which shapes it. Measured numbers are in [docs
 | Sleeps when unused | A first visit after a quiet spell takes 12–30 s to wake the server | Keep one replica warm |
 | One small server | A single replica with one CPU, so heavy use queues | More replicas and a separate worker |
 | A shared model quota | Every visitor draws on one free Groq allowance: about 2–4 answers a minute in total | A paid or self-hosted model |
-| Search on one CPU | Search takes 3–5 s (the reranker is the slow part) | More cores, or a GPU reranker |
+| Search on one CPU | Search takes about 5 s (the reranker is the slow part) | More cores, or a GPU reranker |
 
 The evaluation uses small samples (10 items per domain for answers) and the answer prompt was chosen on test items that overlap the reported ones, so read the answer scores as optimistic. A larger untouched test set is planned.
 

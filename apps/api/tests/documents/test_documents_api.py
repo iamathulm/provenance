@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -179,17 +180,31 @@ async def test_retry_failed_version(client: AsyncClient, harness: Harness, signe
 
 
 async def test_profile_change_reindexes_documents(
-    client: AsyncClient, harness: Harness, signed_in: str
+    client_factory: Callable[[], AsyncClient], harness: Harness
 ) -> None:
-    created = await upload(client, signed_in, "runbook.txt", RUNBOOK)
-    await harness.worker.run_until_idle()
-    first = uuid.UUID(created["latest_version"]["id"])
+    # A regular user's own workspace: the shared demo accounts cannot change workspace profiles.
+    async with client_factory() as client:
+        await client.post(
+            "/v1/auth/register",
+            json={
+                "email": "maya@example.com",
+                "password": "correct horse battery",
+                "display_name": "M",
+            },
+        )
+        workspace = (
+            await client.post("/v1/workspaces", json={"name": "Mine", "profile": "company"})
+        ).json()
+        base = f"/v1/workspaces/{workspace['id']}/documents"
+        created = await upload(client, base, "runbook.txt", RUNBOOK)
+        await harness.worker.run_until_idle()
+        first = uuid.UUID(created["latest_version"]["id"])
 
-    changed = await client.patch(
-        f"/v1/workspaces/{harness.workspace_id}", json={"profile": "research"}
-    )
-    await harness.worker.run_until_idle()
-    detail = (await client.get(f"{signed_in}/{created['id']}")).json()
+        changed = await client.patch(
+            f"/v1/workspaces/{workspace['id']}", json={"profile": "research"}
+        )
+        await harness.worker.run_until_idle()
+        detail = (await client.get(f"{base}/{created['id']}")).json()
 
     assert changed.json()["profile"] == "research"
     assert detail["latest_version"]["number"] == 2

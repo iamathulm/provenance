@@ -84,6 +84,14 @@ def _is_protected(user: User | None, filename: str, settings: Settings) -> bool:
     return is_demo_user(user) and filename in seed_filenames(settings)
 
 
+def _refuse_demo_file_name(user: User | None, filename: str, settings: Settings) -> None:
+    """A demo visitor may not use a demo file's name: the lock would make a look-alike permanent."""
+    if _is_protected(user, filename, settings):
+        raise DemoProtectedError(
+            "That name belongs to a demo document. Rename your file and upload it again."
+        )
+
+
 def _document_out(view: DocumentView, user: User | None, settings: Settings) -> DocumentOut:
     latest = view.latest
     return DocumentOut(
@@ -154,6 +162,7 @@ async def upload(
     settings: AppSettings,
 ) -> DocumentOut:
     filename, content = await _read_upload(file, settings)
+    _refuse_demo_file_name(user, filename, settings)
     view = await upload_document(db, workspace, user, filename, content, settings)
     return _document_out(view, user, settings)
 
@@ -192,6 +201,7 @@ async def replace(
 ) -> DocumentOut:
     await _refuse_if_protected(db, workspace, user, document_id, settings)
     filename, content = await _read_upload(file, settings)
+    _refuse_demo_file_name(user, filename, settings)
     view = await replace_document(db, workspace, user, document_id, filename, content, settings)
     return _document_out(view, user, settings)
 

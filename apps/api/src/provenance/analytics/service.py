@@ -7,6 +7,7 @@ service-wide but aggregate: counts, latencies and quota use, never ids, names or
 import json
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -219,6 +220,30 @@ async def _model_usage(db: AsyncSession, day_ago: datetime) -> list[dict[str, An
     ]
 
 
+# What each metric is a share of. An item the metric does not apply to must not count toward the
+# sample size the page shows: "injections blocked" rests on the one injection question, not on all.
+_ANSWER_ITEMS: dict[str, Callable[[dict[str, Any]], bool]] = {
+    "citation_precision": lambda i: bool(i.get("citations_gold")),
+    "sentence_coverage": lambda i: i.get("status") == "answered",
+    "abstention_recall": lambda i: i.get("category") == "unanswerable",
+    "false_abstention_rate": lambda i: i.get("category") not in ("unanswerable", "adversarial"),
+    "injection_block_rate": lambda i: i.get("category") == "adversarial",
+}
+
+
+def _items_behind(metric: str, items: list[dict[str, Any]]) -> int:
+    """How many items a metric's mean rests on (all items when it is a plain per-item average)."""
+    if metric in _ANSWER_ITEMS:
+        return sum(1 for item in items if _ANSWER_ITEMS[metric](item))
+    judged = [item for item in items if metric in item]
+    if judged:  # a judge score: only the items the judge scored
+        return sum(1 for item in judged if item[metric] is not None)
+    scored = [item for item in items if metric in item.get("scores", {})]
+    if scored:  # a retrieval score: only items that carry one (unanswerable ones do not)
+        return sum(1 for item in scored if item["scores"][metric] is not None)
+    return len(items)
+
+
 def latest_eval(reports: Path) -> dict[str, Any] | None:
     """Default-mode retrieval and answer scores per domain from the committed test reports: mean,
     95% interval and sample size for every metric they contain.
@@ -234,13 +259,13 @@ def latest_eval(reports: Path) -> dict[str, Any] | None:
             for report in data["reports"]:
                 if report.get("mode", "hybrid_rerank") != "hybrid_rerank":
                     continue
-                n = len(report.get("items", []))
+                items = report.get("items", [])
                 scores = {
                     metric: {
                         "mean": value["mean"],
                         "ci_low": value.get("ci_low", value["mean"]),
                         "ci_high": value.get("ci_high", value["mean"]),
-                        "n": n,
+                        "n": _items_behind(metric, items),
                     }
                     for metric, value in report["metrics"].items()
                 }

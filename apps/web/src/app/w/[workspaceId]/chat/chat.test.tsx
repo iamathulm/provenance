@@ -181,6 +181,36 @@ describe("Composer", () => {
     expect(screen.queryByText("Examples from the demo documents")).toBeNull();
   });
 
+  it("keeps the tour one click away after a question, folded away", async () => {
+    chat(sse([]), [ASKED, message({})]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    const heading = await screen.findByText("Try this");
+    const tour = heading.closest("details");
+
+    expect(tour).not.toBeNull();
+    expect(tour?.open).toBe(false);
+    expect(within(tour as HTMLElement).getAllByRole("button")).toHaveLength(6);
+  });
+
+  it("opens the tour in an empty conversation, under a visible heading", async () => {
+    chat(sse([]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    const heading = await screen.findByText("Try this");
+
+    expect(heading.closest("details")?.open).toBe(true);
+  });
+
+  it("describes the poisoned-document and table steps as they actually behave", async () => {
+    chat(sse([]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const tour = await screen.findByRole("group", { name: "Try this" });
+
+    expect(within(tour).getByText(/the hidden account number never appears/)).toBeDefined();
+    expect(within(tour).getByText(/open a source chip to see the rows/)).toBeDefined();
+  });
+
   it("fills the composer with a step's exact question and does not ask yet", async () => {
     const { fetchMock } = chat(sse([]));
     renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
