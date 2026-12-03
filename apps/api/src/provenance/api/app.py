@@ -18,6 +18,7 @@ from provenance.conversations.limits import QuestionRateLimiter
 from provenance.core.config import Settings, get_settings
 from provenance.core.errors import register_error_handlers
 from provenance.db.engine import create_engine_from_settings, session_factory
+from provenance.demo.tidy import run_tidy_loop
 from provenance.generation.prompts import load_prompt
 from provenance.generation.runtime import build_llm_client
 from provenance.ingest.handlers import build_handlers
@@ -91,9 +92,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.models_ready.set()  # models still load lazily on first use
         stop_worker = asyncio.Event()
         worker = asyncio.create_task(_run_worker(app, stop_worker)) if resolved.run_worker else None
+        tidy = None
+        if resolved.demo_mode and resolved.run_worker and resolved.demo_tidy_interval_s > 0:
+            tidy = asyncio.create_task(
+                run_tidy_loop(
+                    app.state.session_factory, app.state.chunk_index, resolved, stop_worker
+                )
+            )
         yield
+        stop_worker.set()
+        if tidy is not None:
+            await tidy
         if worker is not None:
-            stop_worker.set()
             await worker
         if warmup is not None:
             warmup.cancel()

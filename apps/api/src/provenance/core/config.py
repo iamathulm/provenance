@@ -80,6 +80,11 @@ class Settings(BaseSettings):
     warm_models_on_start: bool = True
     # Run the ingestion worker inside the API process (the cloud's single container).
     run_worker: bool = False
+    # The shared demo account: visitors' conversations and uploads are cleared while the app is
+    # awake (0 turns it off). Seeded documents and other users are never touched.
+    demo_tidy_interval_s: int = 1800
+    demo_conversation_max_age_h: int = 2
+    demo_upload_max_age_h: int = 24
     sql_max_rows: int = 200
     sql_timeout_s: float = 5.0
     max_pages: int = 200
