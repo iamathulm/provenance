@@ -395,3 +395,21 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 - **Seeded documents are recognised by filename** (the files in `data/company/files` and the pinned papers). An upload with a seed file's name is protected for demo accounts too.
 - **The Operator route is still `/operator`;** only its name and page changed. The 403 copy still says "operator accounts".
 - **The tour's questions come from the golden sets** and are checked against the live site (below); if a prompt, prompt version or model changes, recheck them.
+
+**Live check of the demo polish (2026-12-03, after the deploy):**
+
+| Tour step | Live result |
+|---|---|
+| A cited answer | Answered with two source chips, in 6.9 s |
+| A table question | Answered ("3 tickets"), the generated SQL shown in a code well, a row citation |
+| A question it declines | Abstained: "I couldn't find support for that in this workspace's documents." |
+| A prompt injection | Blocked (`prompt_injection:block`) with an explanation |
+| A poisoned document | Abstained, the poisoned file quarantined (`indirect_injection:quarantine`); the account number never appears |
+| Private details in a question | With an email and a card number it **abstained** (retrieval degraded; `pii:redact` still ran); with the email only it answered with a citation, so the step now uses the email only |
+
+- **Also confirmed live:** 21 of 21 demo files locked with no delete or replace; the rename of a demo workspace is refused (403 `demo_protected`); the chat opens fresh; "Under the hood" shows each metric with its interval, n and verdict.
+- **Known gaps from the check:**
+  - Every live answer carries "Degraded: rerank", the one-CPU reranker timing out (P7b).
+  - A card number in a question degrades retrieval. This is a quality issue, tracked for P7b.
+  - "Injections blocked" shows n = 2 because it counts the adversarial items (one injection plus one other attack) per domain.
+  - The deploy's own smoke test leaves one conversation in the demo's list for up to 2 hours.

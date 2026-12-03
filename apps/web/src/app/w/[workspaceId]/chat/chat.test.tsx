@@ -226,6 +226,42 @@ describe("Composer", () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   });
 
+  it("moves focus to the question box after choosing a step, so Enter asks", async () => {
+    chat(sse([]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const tour = await screen.findByRole("group", { name: "Try this" });
+
+    fireEvent.click(within(tour).getAllByRole("button")[0]);
+
+    expect(document.activeElement).toBe(screen.getByLabelText("Question"));
+  });
+
+  it("asks the personal-details step with an email only: a card number derailed retrieval live", async () => {
+    chat(sse([]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const tour = await screen.findByRole("group", { name: "Try this" });
+
+    const step = within(tour).getByRole("button", { name: /Private details in a question/ });
+
+    expect(step.textContent).toContain("jane.doe@example.com");
+    expect(step.textContent).not.toContain("4111");
+    expect(step.textContent).toContain("the email is redacted");
+  });
+
+  it("keeps the tour folded while an existing conversation is still loading", async () => {
+    mockApi({
+      [`GET /v1/workspaces/${WS}`]: () =>
+        json(200, { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" }),
+      [`GET ${BASE}`]: () => json(200, [{ id: "c1", title: "t", created_at: "2026-11-29T00:00:00Z", message_count: 2 }]),
+      [`GET ${BASE}/c1/messages`]: () => new Promise<Response>(() => {}), // never answers
+    });
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    const heading = await screen.findByText("Try this");
+
+    expect(heading.closest("details")?.open).toBe(false);
+  });
+
   it("shows no tour for a workspace profile without one, and no error", async () => {
     chat(sse([]), [], undefined, [ASKED, message({})], "custom");
     renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);

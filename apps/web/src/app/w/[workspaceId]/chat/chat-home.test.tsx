@@ -1,4 +1,4 @@
-import { act, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { json, mockApi } from "@/test/api";
@@ -31,6 +31,16 @@ async function opens(path: string) {
 }
 
 describe("ChatHome", () => {
+  it("says it is starting a conversation while it works, instead of a blank page", () => {
+    mockApi({
+      "GET /v1/auth/me": () => new Promise<Response>(() => {}),
+      [`GET ${BASE}`]: () => new Promise<Response>(() => {}),
+    });
+    renderWithQuery(<ChatHome />);
+
+    expect(screen.getByRole("status").textContent).toContain("Starting a conversation");
+  });
+
   it("opens a regular user's latest conversation", async () => {
     mockApi({
       "GET /v1/auth/me": () => json(200, MAYA),
