@@ -68,7 +68,7 @@
 
 /*
  * Landing page frame (design-taste layout rules): one container for the nav, every section and the
- * footer, with equal margins (80px at 1440, 24px on a phone), and sections one screen tall.
+ * footer, with equal margins (80px at 1440, 24px on a phone), and sections sized by their content.
  */
 @layer components {
   .wrap {
@@ -81,17 +81,8 @@
       --gut: 80px;
     }
   }
-  .screen {
-    display: flex;
-    flex-direction: column;
-    min-height: 100lvh;
+  .section {
     padding-block: var(--spacing-xxxl);
-  }
-  @media (min-width: 640px) {
-    .screen {
-      min-height: calc(var(--h, 1) * 100svh);
-      padding-block: var(--spacing-section);
-    }
   }
 }
 

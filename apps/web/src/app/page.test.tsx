@@ -61,14 +61,62 @@ describe("Landing page", () => {
     expect(results.textContent).toContain("the answer prompt was chosen on these questions");
   });
 
-  it("lets landing sections grow with their content", () => {
+  it("sizes landing sections by their content, not by the screen", () => {
     const css = readFileSync(join(__dirname, "globals.css"), "utf8");
-    const screenRule = css.slice(css.indexOf(".screen"));
+    const { container } = render(<Home />);
 
-    // A fixed height let content spill under the next section on short screens (the report link
-    // became unclickable at 1024x600).
-    expect(screenRule).not.toContain("  height: calc");
-    expect(screenRule).toContain("min-height: calc(var(--h, 1) * 100svh)");
+    // Full-screen sections left half of each screen empty.
+    expect(css).not.toContain(".screen");
+    expect(container.querySelector("main .screen")).toBeNull();
+    expect(container.querySelector("main [class*='min-h-screen']")).toBeNull();
+  });
+
+  it("shows the product in the hero: a readable answer with citations, hidden from assistive tech", () => {
+    render(<Home />);
+    const hero = screen.getByRole("region", { name: "Introduction" });
+
+    const preview = within(hero).getByTestId("product-preview");
+
+    expect(preview.getAttribute("aria-hidden")).toBe("true");
+    expect(preview.textContent).toContain("Land within 90 seconds");
+    expect(preview.textContent).toContain("runbook-battery-fault.txt");
+  });
+
+  it("keeps one orange element on the page", () => {
+    const { container } = render(<Home />);
+
+    expect(container.querySelectorAll(".bg-brand")).toHaveLength(1);
+  });
+
+  it("summarises the measured results in plain words, from the report's numbers", () => {
+    render(<Home />);
+    const results = screen.getByRole("region", { name: "Measured on the test split" });
+
+    expect(results.textContent).toContain("top 5 for 81–92%");
+    expect(results.textContent).toContain("0.82 for the company files and 1.00 for the papers");
+    expect(within(results).getAllByRole("row")).toHaveLength(5); // header + four measures
+  });
+
+  it("states the free-tier trade-offs compactly, with the scale-up link", () => {
+    render(<Home />);
+    const strip = screen.getByRole("region", { name: "Built on free tiers" });
+
+    expect(within(strip).getAllByRole("listitem")).toHaveLength(4);
+    expect(strip.textContent).toContain("12–30 seconds");
+    expect(within(strip).getByRole("link", { name: "What changes at scale" }).getAttribute("href")).toContain(
+      "#free-tier-trade-offs-and-what-changes-at-scale",
+    );
+  });
+
+  it("does not call the demo account private, and points to Docker for private files", () => {
+    render(<Home />);
+    const close = screen.getByRole("region", { name: "Ask the demo documents a question" });
+
+    expect(close.textContent).not.toMatch(/private workspace/i);
+    expect(close.textContent).toContain("shared with everyone");
+    expect(within(close).getByRole("link", { name: "Run it with Docker" }).getAttribute("href")).toContain(
+      "#run-it-with-docker",
+    );
   });
 
   it("keeps colours in tokens", () => {
@@ -104,10 +152,10 @@ describe("Landing page", () => {
   it("reveals section headings and bodies as they scroll in", () => {
     render(<Home />);
 
-    for (const name of ["The answer and its source, side by side", "How a question is answered", "Measured on the test split"]) {
+    for (const name of ["How a question is answered", "Measured on the test split", "Built on free tiers"]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeDefined();
     }
-    expect(document.querySelectorAll("[data-reveal]").length).toBeGreaterThanOrEqual(4);
+    expect(document.querySelectorAll("[data-reveal]").length).toBeGreaterThanOrEqual(3);
   });
 
   it("keeps reveal content visible without JavaScript", () => {
