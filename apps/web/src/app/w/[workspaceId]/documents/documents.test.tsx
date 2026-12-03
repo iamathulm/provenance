@@ -36,6 +36,7 @@ function doc(id: string, filename: string, status: string, extra: Partial<Docume
     created_at: "2026-11-28T00:00:00Z",
     searchable: status === "ready",
     active_version_id: status === "ready" ? `v-${id}` : null,
+    protected: false,
     latest_version: {
       id: `v-${id}`,
       number: 1,
@@ -64,6 +65,20 @@ const DOCS = [
 function sent(calls: Request[]) {
   return calls.filter((call) => !new URL(call.url).pathname.endsWith("/v1/auth/me"));
 }
+
+describe("DocumentList on the shared demo account", () => {
+  it("locks seeded demo documents: no replace or delete, a read-only label instead", () => {
+    const seeded = { ...doc("d9", "runbook-battery-fault.txt", "ready"), protected: true };
+    const own = doc("d10", "my-notes.txt", "ready");
+    renderWithQuery(<DocumentList workspaceId={WS} documents={[seeded, own]} />);
+
+    expect(screen.queryByLabelText("Replace runbook-battery-fault.txt")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete runbook-battery-fault.txt" })).toBeNull();
+    expect(screen.getByText("Demo document, read-only")).toBeDefined();
+    expect(screen.getByLabelText("Replace my-notes.txt")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Delete my-notes.txt" })).toBeDefined();
+  });
+});
 
 describe("DocumentList", () => {
   it("shows each file with its type and real status", () => {

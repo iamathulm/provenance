@@ -22,7 +22,7 @@ vi.mock("next/link", () => ({
 
 afterEach(() => vi.unstubAllGlobals());
 
-const WORKSPACE = { id: "ws-1", name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" };
+const WORKSPACE = { id: "ws-1", name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z", document_count: 21 };
 
 function renderShell(operator = false) {
   mockApi({

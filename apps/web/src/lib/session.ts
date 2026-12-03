@@ -26,6 +26,13 @@ export function safeNext(next: string | null): string {
   return `${target.pathname}${target.search}${target.hash}`;
 }
 
+const DEMO_EMAIL_DOMAIN = "@provenance.local";
+
+/** The shared demo accounts (everyone using the live demo signs in as one). */
+export function isDemoUser(email: string | undefined): boolean {
+  return email?.endsWith(DEMO_EMAIL_DOMAIN) ?? false;
+}
+
 export function useMe() {
   return useQuery({
     queryKey: ME_KEY,

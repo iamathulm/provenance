@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Lock, RefreshCw, RotateCcw, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -140,30 +140,39 @@ function Row({ workspaceId, document, online, onDelete }: {
             {retry.isPending ? null : <RotateCcw aria-hidden="true" />}
           </Button>
         ) : null}
-        <label
-          className={
-            online && !replacing
-              ? "inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-hairline bg-surface-card text-ink focus-within:ring-3 focus-within:ring-ring hover:bg-surface-bone lg:size-9"
-              : "inline-flex size-11 cursor-not-allowed items-center justify-center rounded-full border border-hairline bg-surface-card text-ink opacity-50 lg:size-9"
-          }
-        >
-          <RefreshCw aria-hidden="true" className="size-4" />
-          <input
-            type="file"
-            accept={ACCEPT}
-            aria-label={`Replace ${document.filename}`}
-            disabled={!online || replacing}
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void replace(file);
-            }}
-          />
-        </label>
-        <Button variant="icon" aria-label={`Delete ${document.filename}`} disabled={!online} onClick={onDelete}>
-          <Trash2 aria-hidden="true" />
-        </Button>
+        {document.protected ? (
+          <span className="inline-flex items-center gap-xs text-sm text-charcoal">
+            <Lock aria-hidden="true" className="size-4" />
+            Demo document, read-only
+          </span>
+        ) : (
+          <>
+            <label
+              className={
+                online && !replacing
+                  ? "inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-hairline bg-surface-card text-ink focus-within:ring-3 focus-within:ring-ring hover:bg-surface-bone lg:size-9"
+                  : "inline-flex size-11 cursor-not-allowed items-center justify-center rounded-full border border-hairline bg-surface-card text-ink opacity-50 lg:size-9"
+              }
+            >
+              <RefreshCw aria-hidden="true" className="size-4" />
+              <input
+                type="file"
+                accept={ACCEPT}
+                aria-label={`Replace ${document.filename}`}
+                disabled={!online || replacing}
+                className="sr-only"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void replace(file);
+                }}
+              />
+            </label>
+            <Button variant="icon" aria-label={`Delete ${document.filename}`} disabled={!online} onClick={onDelete}>
+              <Trash2 aria-hidden="true" />
+            </Button>
+          </>
+        )}
       </div>
     </li>
   );

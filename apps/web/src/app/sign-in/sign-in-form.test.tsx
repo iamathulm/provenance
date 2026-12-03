@@ -50,6 +50,25 @@ describe("SignInForm", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it("makes the demo button the one primary action in demo mode", () => {
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
+    mockApi({});
+    renderWithQuery(<SignInForm next={null} />);
+
+    const demo = screen.getByRole("button", { name: "Continue as demo user" });
+    const signIn = screen.getByRole("button", { name: "Sign in" });
+
+    expect(demo.getAttribute("data-variant")).toBe("primary");
+    expect(signIn.getAttribute("data-variant")).not.toBe("primary");
+  });
+
+  it("keeps Sign in as the primary action outside demo mode", () => {
+    mockApi({});
+    renderWithQuery(<SignInForm next={null} />);
+
+    expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-variant")).toBe("primary");
+  });
+
   it("offers demo access only in demo mode", async () => {
     vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
     mockApi({ "POST /v1/auth/demo-login": () => json(200, USER) });

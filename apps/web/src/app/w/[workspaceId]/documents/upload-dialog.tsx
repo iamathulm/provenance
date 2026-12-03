@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { toApiError } from "@/lib/api/errors";
 import { useInvalidateDocuments } from "@/lib/documents";
 import { useOnline } from "@/lib/online";
-import { useMe } from "@/lib/session";
+import { isDemoUser, useMe } from "@/lib/session";
 import { ACCEPT, uploadFile, validateFiles, type Checked, type Uploader } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
@@ -32,11 +32,8 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-const DEMO_EMAIL_DOMAIN = "@provenance.local";
-
 export function UploadDialog({ workspaceId, existing, open, onOpenChange, upload = uploadFile }: Props) {
-  // Demo accounts are shared by every reviewer of the live demo (see DEMO_EMAIL_DOMAIN).
-  const shared = useMe().data?.email.endsWith(DEMO_EMAIL_DOMAIN) ?? false;
+  const shared = isDemoUser(useMe().data?.email); // every reviewer of the live demo shares it
   const online = useOnline();
   const refresh = useInvalidateDocuments(workspaceId);
   const [items, setItems] = useState<Item[]>([]);
