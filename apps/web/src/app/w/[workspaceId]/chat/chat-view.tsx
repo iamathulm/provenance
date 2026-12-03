@@ -23,20 +23,7 @@ import { Thinking } from "@/components/motion/thinking";
 
 import { Composer } from "./composer";
 import { SourceDrawer } from "./source-drawer";
-
-// Labelled as examples: they are questions the demo corpora can answer, not suggestions about yours.
-const EXAMPLES: Record<string, string[]> = {
-  company: [
-    "When must a pilot land after a battery fault?",
-    "What is the total headcount across all teams?",
-    "How long are Harrier Mini batteries covered by warranty?",
-  ],
-  research: [
-    "How does Ragas estimate answer relevance?",
-    "What is reciprocal rank fusion used for?",
-    "Which model does Adaptive-RAG train as its query-complexity classifier?",
-  ],
-};
+import { TOUR } from "./tour";
 
 function Question({ text }: { text: string }) {
   return (
@@ -66,7 +53,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
   const steps = asking.stages.map((stage) => stageLabel(stage).replace(/…$/, ""));
   const settled = asking.question !== null && !asking.busy && history.length >= baseline + 2;
 
-  const examples = EXAMPLES[workspace.data?.profile ?? ""] ?? [];
+  const tour = TOUR[workspace.data?.profile ?? ""] ?? [];
   const cite = (citation: Citation, from: HTMLElement) => {
     trigger.current = from;
     setCited(citation);
@@ -161,21 +148,23 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
             )}
           </>
         ) : null}
-        {history.length === 0 && !asking.question && examples.length > 0 ? (
+        {history.length === 0 && !asking.question && tour.length > 0 ? (
           <div className="flex flex-col gap-sm">
             <p className="text-sm text-charcoal">
-              Examples from the demo documents
+              Questions picked from the demo documents. Click one to put it in the box, then ask.
             </p>
             {/* Plain buttons, not a radio group: each one fills the composer, none is "selected". */}
-            <div role="group" aria-label="Example questions" className="flex flex-wrap gap-sm">
-              {examples.map((question) => (
+            <div role="group" aria-label="Try this" className="grid gap-sm sm:grid-cols-2">
+              {tour.map((step) => (
                 <button
-                  key={question}
+                  key={step.id}
                   type="button"
-                  onClick={() => setDraft(question)}
-                  className="min-h-10 rounded-full border border-hairline bg-surface-card px-lg py-sm text-left text-sm font-semibold text-ink outline-none hover:bg-surface-bone focus-visible:ring-3 focus-visible:ring-ring lg:min-h-9"
+                  onClick={() => setDraft(step.question)}
+                  className="flex min-h-10 flex-col gap-xs rounded-md border border-hairline bg-surface-card px-lg py-md text-left outline-none hover:bg-surface-bone focus-visible:ring-3 focus-visible:ring-ring"
                 >
-                  {question}
+                  <span className="text-sm font-semibold text-ink">{step.shows}</span>
+                  <span className="text-sm text-body">{step.question}</span>
+                  <span className="text-xs text-charcoal">{step.expect}</span>
                 </button>
               ))}
             </div>

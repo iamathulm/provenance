@@ -91,11 +91,12 @@ function chat(
   source?: () => Response,
   // What the server has stored once the ask is over (it stores failed turns too).
   after: Message[] = [ASKED, message({})],
+  profile = "company",
 ) {
   let asked = false;
   return mockApi({
     [`GET /v1/workspaces/${WS}`]: () =>
-      json(200, { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" }),
+      json(200, { id: WS, name: "Company KB", profile, created_at: "2026-11-26T00:00:00Z" }),
     [`GET ${BASE}`]: () => json(200, [{ id: "c1", title: "Battery", created_at: "2026-11-29T00:00:00Z" }]),
     [`GET ${BASE}/c1/messages`]: () => json(200, asked ? after : history),
     [`POST ${BASE}/c1/messages`]: () => {
@@ -158,16 +159,51 @@ describe("Composer", () => {
     expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe("Draft");
   });
 
-  it("offers labelled example questions in an empty conversation", async () => {
+  it("offers a labelled \"Try this\" tour in an empty conversation", async () => {
     chat(sse([]));
     renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
 
-    const examples = await screen.findByRole("group", { name: "Example questions" });
-    const first = within(examples).getAllByRole("button")[0];
+    const tour = await screen.findByRole("group", { name: "Try this" });
+    const steps = within(tour).getAllByRole("button");
+
+    expect(steps).toHaveLength(6);
+    for (const label of [
+      "A cited answer",
+      "A table question",
+      "A question it declines",
+      "A prompt injection",
+      "A poisoned document",
+      "Private details in a question",
+    ]) {
+      expect(within(tour).getByText(label)).toBeDefined();
+    }
+    expect(within(tour).getByText(/It says there is no supporting passage/)).toBeDefined();
+    expect(screen.queryByText("Examples from the demo documents")).toBeNull();
+  });
+
+  it("fills the composer with a step's exact question and does not ask yet", async () => {
+    const { fetchMock } = chat(sse([]));
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const tour = await screen.findByRole("group", { name: "Try this" });
+    const first = within(tour).getAllByRole("button")[0];
 
     expect(first.tabIndex).toBe(0); // reachable with Tab, not a roving radio
     fireEvent.click(first);
-    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe(first.textContent);
+
+    expect((screen.getByLabelText("Question") as HTMLTextAreaElement).value).toBe(
+      "When must a pilot land after a battery fault?",
+    );
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  });
+
+  it("shows no tour for a workspace profile without one, and no error", async () => {
+    chat(sse([]), [], undefined, [ASKED, message({})], "custom");
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await screen.findByLabelText("Question");
+
+    expect(screen.queryByRole("group", { name: "Try this" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
