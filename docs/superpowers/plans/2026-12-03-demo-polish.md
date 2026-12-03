@@ -1,0 +1,158 @@
+# Demo Polish Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A reviewer's first minutes on the live demo are honest, clean and good-looking: no wrong copy, no leftover test data, no way to break the shared demo, and a landing page that shows the product.
+
+**Architecture:**
+- The API learns what a "demo account" and a "seeded document" are: one module for both. Seeded documents become read-only for demo accounts, and a background tidy-up deletes visitor leftovers (old conversations, old uploads) while the app is awake.
+- Two small API additions give the web what it needs: a `protected` flag on documents, and file and message counts.
+- The web fixes the copy and the sign-in, workspace, chat and documents flows, then rebuilds the landing page around a large product preview.
+
+**Tech Stack:** FastAPI, SQLAlchemy, pytest; Next.js 16, Tailwind v4 tokens, Vitest.
+
+**Spec:** `docs/superpowers/specs/2026-11-26-provenance-design.md` (Reviewer experience), `DESIGN.md` and `references/DESIGN_BRIEF.MD` (screens and rules). Findings: the live-site review of 2026-12-03 in the conversation; shipped context in `docs/progress.md` (P8).
+
+## Global Constraints
+
+- `DESIGN.md` rules hold: tokens only (no hex in components), one orange element per viewport, pills for controls, body weight 400, display line-height 1.0, motion only the approved exceptions, reduced motion respected.
+- Both themes (light and dark) and 320 / 768 / 1280 px widths work, with no horizontal scroll.
+- Plain copy, no marketing filler. Every claim on the page is true on the live demo.
+- The demo account is shared: nothing in the UI or docs may call it private.
+- No question text, document text or PII in logs or telemetry: the tidy-up logs counts only.
+- Free tiers only; no new services; the image stays within the 5 GB budget.
+- Demo accounts are `demo@provenance.local` and `demo2@provenance.local` (`auth/demo.py`). Seeded documents are the files in `data/company/files` plus the papers named by `data/research/manifest.yaml`.
+- Run commands from the repository root. Docker (Kiri) must be running for API tests.
+
+## Review Focus
+
+1. **A real user's data is never touched by the tidy-up,** even if their files or conversations look like the demo's. Test in Task 2.
+2. **A visitor mid-conversation keeps it:** conversations are aged by their last message, not their creation time. Test in Task 2.
+3. **Seeded demo documents can't be deleted, replaced or retried by a demo account, directly through the API too,** while a visitor's own upload can. Test in Task 1.
+4. **A non-demo user can delete a document with a seed file's name.** Protection is only for demo accounts. Test in Task 1.
+5. **The tidy-up failing (database down, Qdrant down) is logged and retried, never crashes the API.** Test in Task 2.
+6. **The new landing hero doesn't overflow at 320 px** and the page keeps one orange element per viewport. Checked in Task 5.
+
+---
+
+### Task 1: Demo accounts, seeded documents and read-only protection
+
+**Files:**
+- Create: `apps/api/src/provenance/demo/seed_files.py`
+- Modify:
+  - `auth/demo.py`
+  - `documents/router.py`, `documents/schemas.py` (or wherever `DocumentOut` lives)
+  - `workspaces/router.py`, `workspaces/service.py` (document count)
+  - `conversations/router.py` (`ConversationOut`)
+  - `apps/web/src/lib/api/openapi.json` and `schema.d.ts` (regenerated)
+- Test: `apps/api/tests/demo/test_protection.py` (create), `apps/api/tests/workspaces/`, `apps/api/tests/conversations/`
+
+**Interfaces:**
+- Produces:
+  - `auth.demo.is_demo_user(user: User) -> bool`: true when `user.email` is one of `DEMO_ACCOUNTS`' emails.
+  - `demo.seed_files.seed_filenames(settings: Settings) -> frozenset[str]`: names of the files in `data/company/files` plus `research_corpus.pdf_path(Path("."), entry).name` for each manifest entry. Cached per process.
+  - `class DemoProtectedError(AppError)`: HTTP 403, code `demo_protected`, message "The demo documents are read-only. Upload a file of your own to try replacing or deleting." Follow the pattern in `core/errors.py`.
+  - `DocumentOut.protected: bool`: true when the requesting user is a demo user and the filename is a seed name. `list_all`, `get`, `upload` and `replace` take `user: CurrentUser` to compute it.
+  - `WorkspaceOut.document_count: int` (live, not-deleted documents).
+  - `ConversationOut.message_count: int`.
+
+- [ ] **Step 1: Write the failing tests** in `test_protection.py` (use the `harness` fixture; upload files through the service, run the worker):
+  - `test_demo_user_cannot_delete_or_replace_a_seeded_document`: sign in as the primary demo user, upload `runbook-battery-fault.txt` (a seed name), then `DELETE` and `POST …/versions` both return 403 with `error.code == "demo_protected"`; `GET` shows `protected: true`.
+  - `test_demo_user_can_delete_their_own_upload`: upload `my-notes.txt` as the demo user, `DELETE` → 202; `protected` was `false`.
+  - `test_other_users_can_delete_a_document_named_like_a_seed_file` (Review Focus 4): register a normal user with their own workspace, upload `runbook-battery-fault.txt`, `DELETE` → 202, `protected: false`.
+  - `test_seed_filenames_cover_both_corpora`: the set contains `runbook-battery-fault.txt` and `2212.03533v2.pdf`.
+  - Counts: `test_workspace_list_reports_document_count` (two uploads, one deleted → 1) and `test_conversation_list_reports_message_count` (a new conversation → 0, after one answer → 2).
+- [ ] **Step 2: Run** `uv run pytest apps/api/tests/demo/test_protection.py apps/api/tests/workspaces apps/api/tests/conversations -q -o addopts=`. Expected: FAIL.
+- [ ] **Step 3: Implement** the interfaces above. The guard is a function `ensure_not_protected(user, document, settings)` called by `remove`, `replace` and `retry`; keep it in `documents/service.py` next to the other checks. Regenerate the contract: `uv run provenance openapi` then `npm --prefix apps/web run api:types`.
+- [ ] **Step 4: Run** the full API suite and `uv run provenance openapi --check`. Expected: PASS.
+- [ ] **Step 5: Commit** `feat(api): demo documents are read-only for demo accounts; workspace and conversation counts`.
+
+### Task 2: Keep the demo clean
+
+**Files:**
+- Create: `apps/api/src/provenance/demo/tidy.py`
+- Modify: `core/config.py`, `api/app.py` (lifespan)
+- Test: `apps/api/tests/demo/test_tidy.py`
+
+**Interfaces:**
+- Consumes: `is_demo_user`, `seed_filenames` (Task 1); `documents.service.delete_document(db, workspace, user, document_id, index)` and the existing purge job.
+- Produces:
+  - `Settings.demo_tidy_interval_s: int = 1800` (0 turns it off) and `demo_conversation_max_age_h: int = 2`, `demo_upload_max_age_h: int = 24`.
+  - `@dataclass(frozen=True) class TidyResult: conversations: int; documents: int`.
+  - `async def tidy_demo(session_factory, index: ChunkIndex, settings: Settings, now: datetime | None = None) -> TidyResult`: deletes conversations of demo users whose **last message** (or creation, if empty) is older than the conversation limit; soft-deletes demo-owned documents whose filename is not a seed name and whose created time is older than the upload limit. Deleting a conversation cascades its messages and feedback.
+  - The lifespan starts `_tidy_loop(app, stop)` when `settings.demo_mode and settings.run_worker and settings.demo_tidy_interval_s > 0`. It runs once at startup, then every interval, and logs `demo_tidied` with the two counts only. Any exception is logged as `demo_tidy_failed` with the error class, then it waits for the next interval.
+
+- [ ] **Step 1: Write the failing tests** (`harness` fixture; set `now` explicitly):
+  - `test_old_demo_conversations_are_removed_and_recent_ones_kept`: one conversation 3 h old, one 1 h old → one deleted; its messages are gone too.
+  - `test_a_conversation_is_aged_by_its_last_message` (Review Focus 2): created 5 h ago, last message 10 min ago → kept.
+  - `test_visitor_uploads_expire_but_seeded_documents_stay`: an upload named `my-notes.txt` 30 h old is deleted (`deleted_at` set, purge queued); an old `runbook-battery-fault.txt` stays.
+  - `test_other_users_are_never_touched` (Review Focus 1): a normal user's 100 h-old conversation and a 100 h-old document both survive.
+  - `test_tidy_loop_survives_a_failure` (Review Focus 5): a session factory that raises once, then works; the loop task is still running after the failure, and the next round tidies.
+- [ ] **Step 2: Run** `uv run pytest apps/api/tests/demo/test_tidy.py -q -o addopts=`. Expected: FAIL.
+- [ ] **Step 3: Implement.** Query demo users by email; delete conversations with a single `DELETE … WHERE id IN (…)`; reuse `delete_document` for documents (the worker's purge job does the rest).
+- [ ] **Step 4: Run** the full API suite; then start the image locally with `cloud` against the dev databases and check the log line `demo_tidied` appears once. Expected: PASS and one log line.
+- [ ] **Step 5: Commit** `feat(api): tidy visitor leftovers from the shared demo account while the app is awake`.
+
+### Task 3: Trust and flow fixes in the web app
+
+**Files:**
+- Modify:
+  - `apps/web/src/app/sign-in/sign-in-form.tsx`
+  - `apps/web/src/app/workspaces/workspace-grid.tsx`
+  - `apps/web/src/app/w/[workspaceId]/chat/page.tsx`
+  - `apps/web/src/app/w/[workspaceId]/documents/document-list.tsx`
+  - `apps/web/src/components/server-wake.tsx`
+  - the matching `*.test.tsx` files
+- Create: none.
+
+**Interfaces:**
+- Consumes: `protected`, `document_count`, `message_count` from Task 1; `useMe()`; the demo-account check `email.endsWith("@provenance.local")` already used in `upload-dialog.tsx` (move it to `lib/session.ts` as `isDemoUser(email: string): boolean` and use it in both places).
+
+- [ ] **Step 1: Write the failing tests:**
+  - Sign-in: with `NEXT_PUBLIC_DEMO_MODE=true`, the "Continue as demo user" button has the primary variant and "Sign in" does not (assert on the button's class or a `data-variant` attribute).
+  - Workspaces: for a demo user the line reads "Demo workspaces are shared with everyone trying the demo."; for a normal user it still reads "Workspaces are private to you."; each card shows "21 files" (singular for 1).
+  - Chat: `ChatHome` for a demo user whose latest conversation has messages creates a new conversation and opens it; if the latest conversation is empty it opens that one; a normal user still opens their latest conversation.
+  - Documents: a `protected` row shows a lock with the label "Demo document, read-only" and no Replace or Delete button; an unprotected row keeps both.
+  - Wake banner text says "usually under half a minute" instead of "about a minute".
+- [ ] **Step 2: Run** `npm --prefix apps/web test -- sign-in workspaces chat documents server-wake`. Expected: FAIL.
+- [ ] **Step 3: Implement.** Keep the one-orange rule: on the sign-in screen the demo button is the single primary and "Sign in" becomes the dark variant.
+- [ ] **Step 4: Run** `npm --prefix apps/web test`, `lint`, `typecheck`, `knip`. Expected: PASS.
+- [ ] **Step 5: Commit** `feat(web): honest demo copy, demo sign-in first, fresh chat, read-only demo files, file counts`.
+
+### Task 4: Landing page that shows the product
+
+**Files:**
+- Modify: `apps/web/src/app/page.tsx`, `apps/web/src/app/globals.css` (retire `.screen` min-height), `apps/web/src/app/page.test.tsx`
+- Create: `apps/web/src/app/landing/product-preview.tsx` (replaces the inline `ProductFrame`)
+
+**Interfaces:**
+- Produces: `ProductPreview()`: a static, `aria-hidden` rendering of one answer with three citation chips and the source panel, large enough to read (at least 560 px wide on desktop), in a white card with `shadow-float` that sits on the orange hero at `lg` and above, and below the hero text on smaller screens.
+
+- [ ] **Step 1: Write the failing tests** (`page.test.tsx`):
+  - The hero contains the preview (`data-testid="product-preview"`) and it is `aria-hidden`.
+  - There is no section with `min-h-screen` or the `screen` class; sections use padding only.
+  - The closing section no longer says "private workspace" and says the demo account is shared and points to the Docker quickstart (`#run-it-yourself` link to the README quickstart).
+  - The results section has a one-sentence plain summary above the table, and the table keeps all four rows and both columns.
+  - Exactly one "Try the demo" primary action is orange-free (white pill on the hero) and the page has one `bg-brand` element.
+- [ ] **Step 2: Run** `npm --prefix apps/web test -- page`. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+  - **Hero:** two columns at `lg`: headline, sentence and the two actions on the left; `ProductPreview` on the right. Keep the particles.
+  - **How it works:** one compact horizontal strip of the four steps under the hero (replaces the full-screen "How a question is answered").
+  - **Results:** the numbers table with a plain summary sentence above it ("Across both collections the right passage is in the top 5 for 81–92% of test questions, and every cited sentence is supported."). Verify each number against `docs/eval-report.md` before writing it.
+  - **Closing call to action:** copy as in the test.
+- [ ] **Step 4: Run** `npm --prefix apps/web test`, `lint`, `typecheck`, `knip`, `build`. Then check in the browser at 1280, 768 and 320 px, light and dark: no horizontal scroll, one orange element per viewport, preview readable. Expected: PASS and clean screenshots.
+- [ ] **Step 5: Commit** `feat(web): landing page shows the product: hero preview, compact steps, honest closing`.
+
+### Task 5: Docs, deploy and live check
+
+**Files:**
+- Modify: `README.md`, `docs/budget.md`, `docs/progress.md` (a "Demo polish" section; fix the stale P8 line about the first CI deploy)
+
+- [ ] **Step 1:** README: wake time "usually under half a minute"; note that visitor conversations and uploads are cleared automatically and the demo documents are read-only.
+- [ ] **Step 2:** `docs/budget.md`: add the smoke wake-ups to the Azure hours (about 14 of the roughly 50 free hours a month) and the tidy-up's negligible cost.
+- [ ] **Step 3:** Open the PR; after merge the user approves the `production` deploy. Then verify on the live site, as a reviewer:
+  - sign in with the demo button; the chat opens empty with the example questions;
+  - the Documents page shows lock icons and no delete or replace on the 21 demo files;
+  - upload a file, see it indexed, delete it;
+  - 2 hours later (or after the next wake) the leftover conversations are gone and Analytics counts are low.
+- [ ] **Step 4: Commit** `docs: demo polish progress, budget and README`.
