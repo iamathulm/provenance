@@ -656,6 +656,20 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * EvalMetric
+         * @description A held-out score: its mean, a 95% bootstrap interval and how many items it rests on.
+         */
+        EvalMetric: {
+            /** Ci High */
+            ci_high: number;
+            /** Ci Low */
+            ci_low: number;
+            /** Mean */
+            mean: number;
+            /** N */
+            n: number;
+        };
         /** Feedback */
         Feedback: {
             /** Down */
@@ -766,7 +780,7 @@ export interface components {
             /** Domains */
             domains: {
                 [key: string]: {
-                    [key: string]: number;
+                    [key: string]: components["schemas"]["EvalMetric"];
                 };
             };
             /** Git Sha */

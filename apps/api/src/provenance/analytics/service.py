@@ -220,9 +220,10 @@ async def _model_usage(db: AsyncSession, day_ago: datetime) -> list[dict[str, An
 
 
 def latest_eval(reports: Path) -> dict[str, Any] | None:
-    """Default-mode retrieval and answer metric means per domain from the committed test reports.
+    """Default-mode retrieval and answer scores per domain from the committed test reports: mean,
+    95% interval and sample size for every metric they contain.
     A missing or unreadable report hides the section instead of failing the overview."""
-    domains: dict[str, dict[str, float]] = {}
+    domains: dict[str, dict[str, dict[str, float]]] = {}
     newest: dict[str, Any] | None = None
     for name in ("retrieval-test.json", "answers-test.json"):
         path = reports / name
@@ -233,8 +234,17 @@ def latest_eval(reports: Path) -> dict[str, Any] | None:
             for report in data["reports"]:
                 if report.get("mode", "hybrid_rerank") != "hybrid_rerank":
                     continue
-                means = {metric: value["mean"] for metric, value in report["metrics"].items()}
-                domains.setdefault(report["domain"], {}).update(means)
+                n = len(report.get("items", []))
+                scores = {
+                    metric: {
+                        "mean": value["mean"],
+                        "ci_low": value.get("ci_low", value["mean"]),
+                        "ci_high": value.get("ci_high", value["mean"]),
+                        "n": n,
+                    }
+                    for metric, value in report["metrics"].items()
+                }
+                domains.setdefault(report["domain"], {}).update(scores)
             meta = data["metadata"]
         except (ValueError, KeyError, TypeError):
             return None

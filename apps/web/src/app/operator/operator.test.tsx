@@ -16,6 +16,8 @@ vi.mock("next/link", () => ({
 }));
 afterEach(() => vi.unstubAllGlobals());
 
+const score = (mean: number, ci_low: number, ci_high: number, n: number) => ({ mean, ci_low, ci_high, n });
+
 function overview(overrides: Record<string, unknown> = {}) {
   return {
     services: {
@@ -33,8 +35,21 @@ function overview(overrides: Record<string, unknown> = {}) {
       created_at: "2026-11-28T14:02:31+00:00",
       git_sha: "875ff1524cbb8a83",
       domains: {
-        company: { recall_at_5: 0.92, mrr_at_10: 0.847, faithfulness: 0.817, citation_precision: 1, abstention_recall: 1 },
-        research: { recall_at_5: 0.806, mrr_at_10: 0.581, faithfulness: 1, citation_precision: 1, abstention_recall: 1 },
+        company: {
+          recall_at_5: score(0.92, 0.8, 1, 33),
+          mrr_at_10: score(0.847, 0.75, 0.93, 33),
+          ndcg_at_10: score(0.88, 0.8, 0.95, 33),
+          faithfulness: score(0.817, 0.65, 0.95, 10),
+          citation_precision: score(1, 1, 1, 10),
+          abstention_recall: score(1, 1, 1, 10),
+          false_abstention_rate: score(0, 0, 0.1, 10),
+        },
+        research: {
+          recall_at_5: score(0.806, 0.7, 0.9, 33),
+          mrr_at_10: score(0.581, 0.5, 0.64, 33),
+          faithfulness: score(1, 1, 1, 10),
+          sentence_coverage: score(0.73, 0.55, 0.9, 10),
+        },
       },
     },
     ...overrides,
@@ -87,6 +102,68 @@ describe("OperatorView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Export JSON" }));
     expect(createObjectURL).toHaveBeenCalled();
+  });
+
+  it("is named Under the hood and says what it shows", async () => {
+    mockApi({ "GET /v1/operator/overview": () => json(200, overview()) });
+    renderWithQuery(<OperatorView />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Under the hood" })).toBeDefined();
+    expect(screen.getByText(/including where it falls short/)).toBeDefined();
+  });
+
+  it("shows each score with its interval, sample size and an honest verdict", async () => {
+    mockApi({ "GET /v1/operator/overview": () => json(200, overview()) });
+    renderWithQuery(<OperatorView />);
+    const company = await screen.findByRole("article", { name: "company" });
+    const research = screen.getByRole("article", { name: "research" });
+
+    const recall = within(company).getByRole("group", { name: "Recall@5" });
+    expect(recall.textContent).toContain("0.920");
+    expect(recall.textContent).toContain("95% interval 0.80–1.00 · n = 33");
+    expect(recall.textContent).toContain("Meets our target (0.80)");
+
+    const faithfulness = within(company).getByRole("group", { name: "Faithfulness" });
+    expect(faithfulness.textContent).toContain("Below our target (0.85), within noise");
+
+    const mrr = within(research).getByRole("group", { name: "MRR@10" });
+    expect(mrr.textContent).toContain("Below our target (0.65)");
+    expect(mrr.textContent).not.toContain("within noise");
+
+    expect(within(company).getByRole("group", { name: "False abstentions" }).textContent).toContain(
+      "Meets our target (at most 0.10)",
+    );
+    expect(within(research).getByRole("group", { name: "Sentence coverage" }).textContent).toContain(
+      "Below our target (0.95)",
+    );
+  });
+
+  it("shows metrics without a target, with no verdict", async () => {
+    mockApi({ "GET /v1/operator/overview": () => json(200, overview()) });
+    renderWithQuery(<OperatorView />);
+    const company = await screen.findByRole("article", { name: "company" });
+
+    const ndcg = within(company).getByRole("group", { name: "nDCG@10" });
+
+    expect(ndcg.textContent).toContain("0.880");
+    expect(ndcg.textContent).not.toContain("target");
+  });
+
+  it("explains what held-out means and links the full report", async () => {
+    mockApi({ "GET /v1/operator/overview": () => json(200, overview()) });
+    renderWithQuery(<OperatorView />);
+
+    expect(await screen.findByText(/questions the system was not tuned on/)).toBeDefined();
+    expect(screen.getByText(/samples are small/)).toBeDefined();
+    const link = screen.getByRole("link", { name: "Read the full evaluation report" });
+    expect(link.getAttribute("href")).toBe("https://github.com/iamathulm/provenance/blob/main/docs/eval-report.md");
+  });
+
+  it("says the free model quota is shared by every visitor", async () => {
+    mockApi({ "GET /v1/operator/overview": () => json(200, overview()) });
+    renderWithQuery(<OperatorView />);
+
+    expect(await screen.findByText("The free Groq quota is shared by every visitor.")).toBeDefined();
   });
 
   it("explains missing evaluation reports", async () => {

@@ -17,18 +17,30 @@ import { useOnline } from "@/lib/online";
 import { useOperator, type Overview } from "@/lib/operator";
 import { cn } from "@/lib/utils";
 
+import { describeVerdict, TARGETS, verdict } from "./targets";
+
 const NUMBER = new Intl.NumberFormat("en");
 const WHEN = new Intl.DateTimeFormat("en", {
   dateStyle: "medium",
   timeStyle: "short",
 });
 
+const REPORT_URL = "https://github.com/iamathulm/provenance/blob/main/docs/eval-report.md";
+
+// Every score the committed reports contain (token counts are not a score and are left out).
 const METRICS: [string, string][] = [
   ["recall_at_5", "Recall@5"],
   ["mrr_at_10", "MRR@10"],
+  ["ndcg_at_10", "nDCG@10"],
+  ["doc_recall_at_5", "Document recall@5"],
+  ["route_accuracy", "Route accuracy"],
   ["faithfulness", "Faithfulness"],
+  ["answer_relevancy", "Answer relevancy"],
   ["citation_precision", "Citation precision"],
+  ["sentence_coverage", "Sentence coverage"],
   ["abstention_recall", "Abstention recall"],
+  ["false_abstention_rate", "False abstentions"],
+  ["injection_block_rate", "Injections blocked"],
 ];
 
 /** `ok: null` is unknown: the last check is stale, so it must not read as healthy. */
@@ -60,6 +72,38 @@ function Service({
         {ok === null ? "Unknown" : ok ? "Healthy" : "Unavailable"}
       </span>
       <span className="font-mono text-[11px] text-charcoal">{detail}</span>
+    </div>
+  );
+}
+
+function Score({
+  label,
+  metric,
+  muted,
+  target,
+}: {
+  label: string;
+  metric: NonNullable<Overview["latest_eval"]>["domains"][string][string];
+  muted: string;
+  target: (typeof TARGETS)[string] | undefined;
+}) {
+  const result = target ? verdict(metric, target) : null;
+  const Icon = result === "met" ? CircleCheck : CircleAlert;
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-xs">
+      <dt className={cn("text-sm", muted)}>{label}</dt>
+      <dd className="flex flex-col gap-xs">
+        <span className="font-mono text-xl">{metric.mean.toFixed(3)}</span>
+        <span className={cn("font-mono text-[11px]", muted)}>
+          {`95% interval ${metric.ci_low.toFixed(2)}–${metric.ci_high.toFixed(2)} · n = ${metric.n}`}
+        </span>
+        {target && result ? (
+          <span className="inline-flex items-center gap-xs text-sm">
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            {describeVerdict(result, target)}
+          </span>
+        ) : null}
+      </dd>
     </div>
   );
 }
@@ -198,6 +242,7 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
         <h2 className="text-xl leading-[1.4] font-semibold tracking-[-0.3px] text-ink">
           Model usage (Groq free tier)
         </h2>
+        <p className="text-sm text-charcoal">The free Groq quota is shared by every visitor.</p>
         {data.models.length === 0 ? (
           <p className="text-sm text-charcoal">
             No model calls in the last 24 hours.
@@ -287,6 +332,17 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
             <p className="font-mono text-[11px] text-charcoal">
               Run {evaluation.created_at} at {evaluation.git_sha.slice(0, 12)}
             </p>
+            <p className="max-w-[72ch] text-sm text-charcoal">
+              Held-out means questions the system was not tuned on. The samples are small (10 answer
+              items per domain), so a difference inside an interval is noise. Targets are our own;
+              a miss is shown, not hidden.
+            </p>
+            <Link
+              href={REPORT_URL}
+              className="self-start text-sm text-link underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+            >
+              Read the full evaluation report
+            </Link>
             <div className="grid gap-lg md:grid-cols-2">
               {Object.entries(evaluation.domains).map(
                 ([domain, metrics], index) => (
@@ -306,21 +362,13 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
                     <dl className="grid grid-cols-2 gap-md">
                       {METRICS.filter(([key]) => key in metrics).map(
                         ([key, label]) => (
-                          <div key={key} className="flex flex-col gap-xs">
-                            <dt
-                              className={cn(
-                                "text-sm",
-                                index === 0
-                                  ? "text-on-dark-mute"
-                                  : "text-charcoal",
-                              )}
-                            >
-                              {label}
-                            </dt>
-                            <dd className="font-mono text-xl">
-                              {metrics[key].toFixed(3)}
-                            </dd>
-                          </div>
+                          <Score
+                            key={key}
+                            label={label}
+                            metric={metrics[key]}
+                            target={TARGETS[key]}
+                            muted={index === 0 ? "text-on-dark-mute" : "text-charcoal"}
+                          />
                         ),
                       )}
                     </dl>
@@ -356,9 +404,15 @@ export function OperatorView() {
 
   return (
     <div className="flex flex-col gap-xl">
-      <h1 className="font-display text-5xl leading-none font-bold tracking-[-1px] text-ink">
-        Operator
-      </h1>
+      <div className="flex max-w-[72ch] flex-col gap-md">
+        <h1 className="font-display text-5xl leading-none font-bold tracking-[-1px] text-ink">
+          Under the hood
+        </h1>
+        <p className="text-base text-charcoal">
+          How this system is doing right now: service health, free-tier usage, and how it scored on
+          held-out questions, including where it falls short.
+        </p>
+      </div>
       {overview.data ? (
         <>
           {stale ? (

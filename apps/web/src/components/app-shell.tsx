@@ -28,7 +28,7 @@ function WorkspaceNav({ workspaceId, onNavigate }: { workspaceId: string; onNavi
   const pathname = usePathname();
   const operator = useOperator();
   const links = operator.isSuccess
-    ? [...sections(workspaceId), { href: "/operator", label: "Operator", icon: Activity }]
+    ? [...sections(workspaceId), { href: "/operator", label: "Under the hood", icon: Activity }]
     : sections(workspaceId);
   return (
     <nav aria-label="Workspace" className="flex flex-col gap-xs p-lg">

@@ -68,14 +68,14 @@ describe("AppShell", () => {
   it("links the operator view only for operators", async () => {
     renderShell(true);
 
-    expect((await screen.findByRole("link", { name: "Operator" })).getAttribute("href")).toBe("/operator");
+    expect((await screen.findByRole("link", { name: "Under the hood" })).getAttribute("href")).toBe("/operator");
   });
 
   it("hides the operator view from everyone else", async () => {
     renderShell(false);
     await screen.findByRole("link", { name: "Account" });
 
-    expect(screen.queryByRole("link", { name: "Operator" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Under the hood" })).toBeNull();
   });
 
   it("puts the page content in the main landmark", () => {

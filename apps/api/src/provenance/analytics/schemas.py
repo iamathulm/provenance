@@ -86,10 +86,19 @@ class ModelUsage(BaseModel):
     tokens_per_day_limit: int
 
 
+class EvalMetric(BaseModel):
+    """A held-out score: its mean, a 95% bootstrap interval and how many items it rests on."""
+
+    mean: float
+    ci_low: float
+    ci_high: float
+    n: int
+
+
 class LatestEval(BaseModel):
     created_at: str
     git_sha: str
-    domains: dict[str, dict[str, float]]  # domain -> metric -> mean
+    domains: dict[str, dict[str, EvalMetric]]  # domain -> metric -> score
 
 
 class OperatorOut(BaseModel):

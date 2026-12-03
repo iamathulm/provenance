@@ -478,6 +478,35 @@
         "title": "DocumentOut",
         "type": "object"
       },
+      "EvalMetric": {
+        "description": "A held-out score: its mean, a 95% bootstrap interval and how many items it rests on.",
+        "properties": {
+          "ci_high": {
+            "title": "Ci High",
+            "type": "number"
+          },
+          "ci_low": {
+            "title": "Ci Low",
+            "type": "number"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mean",
+          "ci_low",
+          "ci_high",
+          "n"
+        ],
+        "title": "EvalMetric",
+        "type": "object"
+      },
       "Feedback": {
         "properties": {
           "down": {
@@ -722,7 +751,7 @@
           "domains": {
             "additionalProperties": {
               "additionalProperties": {
-                "type": "number"
+                "$ref": "#/components/schemas/EvalMetric"
               },
               "type": "object"
             },

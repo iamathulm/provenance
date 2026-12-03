@@ -76,7 +76,7 @@ async def test_operator_requires_operator_email(
     assert answer_model["tokens_per_day_limit"] == 200_000
 
 
-def test_latest_eval_merges_answer_and_retrieval_reports(tmp_path: Path) -> None:
+def test_latest_eval_carries_intervals_and_sample_size(tmp_path: Path) -> None:
     import json
 
     from provenance.analytics.service import latest_eval
@@ -91,18 +91,54 @@ def test_latest_eval_merges_answer_and_retrieval_reports(tmp_path: Path) -> None
             {
                 "domain": "company",
                 "mode": "hybrid_rerank",
-                "metrics": {"recall_at_5": {"mean": 0.96}},
+                "items": [{}] * 33,
+                "metrics": {
+                    "recall_at_5": {"mean": 0.92, "ci_low": 0.8, "ci_high": 1.0},
+                    "ndcg_at_10": {"mean": 0.88, "ci_low": 0.8, "ci_high": 0.95},
+                },
             }
         ],
     )
-    write("answers-test.json", [{"domain": "company", "metrics": {"faithfulness": {"mean": 0.82}}}])
+    write(
+        "answers-test.json",
+        [
+            {
+                "domain": "company",
+                "items": [{}] * 10,
+                "metrics": {"faithfulness": {"mean": 0.82, "ci_low": 0.65, "ci_high": 0.95}},
+            }
+        ],
+    )
 
     merged = latest_eval(tmp_path)
     (tmp_path / "answers-test.json").write_text("{not json")
 
     assert merged is not None
-    assert merged["domains"]["company"] == {"recall_at_5": 0.96, "faithfulness": 0.82}
+    company = merged["domains"]["company"]
+    assert company["recall_at_5"] == {"mean": 0.92, "ci_low": 0.8, "ci_high": 1.0, "n": 33}
+    assert company["faithfulness"] == {"mean": 0.82, "ci_low": 0.65, "ci_high": 0.95, "n": 10}
+    assert "ndcg_at_10" in company  # metrics without a target are still reported
     assert latest_eval(tmp_path) is None  # a broken report never breaks the overview
+
+
+def test_latest_eval_tolerates_a_metric_without_an_interval(tmp_path: Path) -> None:
+    import json
+
+    from provenance.analytics.service import latest_eval
+
+    meta = {"created_at": "2026-11-28T00:00:00+00:00", "git_sha": "abc"}
+    report = {"domain": "company", "metrics": {"tokens_mean": {"mean": 640.0}}}
+    (tmp_path / "answers-test.json").write_text(json.dumps({"metadata": meta, "reports": [report]}))
+
+    merged = latest_eval(tmp_path)
+
+    assert merged is not None
+    assert merged["domains"]["company"]["tokens_mean"] == {
+        "mean": 640.0,
+        "ci_low": 640.0,
+        "ci_high": 640.0,
+        "n": 0,
+    }
 
 
 @pytest.mark.usefixtures("conversation")
