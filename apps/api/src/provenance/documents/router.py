@@ -8,10 +8,13 @@ from fastapi import APIRouter, Query, Request, Response, UploadFile, status
 from pydantic import BaseModel
 
 from provenance.api.dependencies import AppSettings
+from provenance.auth.demo import is_demo_user
 from provenance.auth.dependencies import CurrentUser
+from provenance.auth.models import User
 from provenance.core.config import Settings
-from provenance.core.errors import PayloadTooLargeError
+from provenance.core.errors import DemoProtectedError, PayloadTooLargeError
 from provenance.db.engine import DbSession
+from provenance.demo.seed_files import seed_filenames
 from provenance.documents.models import Chunk
 from provenance.documents.service import (
     DocumentView,
@@ -24,6 +27,7 @@ from provenance.documents.service import (
     upload_document,
 )
 from provenance.workspaces.dependencies import OwnedWorkspace
+from provenance.workspaces.models import Workspace
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/documents", tags=["documents"])
 
@@ -54,6 +58,7 @@ class DocumentOut(BaseModel):
     searchable: bool
     active_version_id: uuid.UUID | None
     latest_version: VersionOut
+    protected: bool  # a seeded demo document, read-only for the demo accounts
 
 
 class AnchorOut(BaseModel):
@@ -75,7 +80,11 @@ class ChunkOut(BaseModel):
     anchor: AnchorOut
 
 
-def _document_out(view: DocumentView) -> DocumentOut:
+def _is_protected(user: User | None, filename: str, settings: Settings) -> bool:
+    return is_demo_user(user) and filename in seed_filenames(settings)
+
+
+def _document_out(view: DocumentView, user: User | None, settings: Settings) -> DocumentOut:
     latest = view.latest
     return DocumentOut(
         id=view.document.id,
@@ -86,7 +95,21 @@ def _document_out(view: DocumentView) -> DocumentOut:
         searchable=view.document.active_version_id is not None,
         active_version_id=view.document.active_version_id,
         latest_version=VersionOut.model_validate(latest, from_attributes=True),
+        protected=_is_protected(user, view.document.filename, settings),
     )
+
+
+async def _refuse_if_protected(
+    db: DbSession,
+    workspace: Workspace,
+    user: User,
+    document_id: uuid.UUID,
+    settings: Settings,
+) -> None:
+    """Seeded demo documents are shared by every visitor: demo accounts may not change them."""
+    view = await get_document(db, workspace, document_id)
+    if _is_protected(user, view.document.filename, settings):
+        raise DemoProtectedError
 
 
 def anchor_out(chunk: Chunk) -> AnchorOut:
@@ -131,19 +154,31 @@ async def upload(
     settings: AppSettings,
 ) -> DocumentOut:
     filename, content = await _read_upload(file, settings)
-    return _document_out(await upload_document(db, workspace, user, filename, content, settings))
+    view = await upload_document(db, workspace, user, filename, content, settings)
+    return _document_out(view, user, settings)
 
 
 @router.get("")
 async def list_all(
-    workspace: OwnedWorkspace, db: DbSession, status: VersionStatus | None = None
+    workspace: OwnedWorkspace,
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+    status: VersionStatus | None = None,
 ) -> list[DocumentOut]:
-    return [_document_out(view) for view in await list_documents(db, workspace, status)]
+    views = await list_documents(db, workspace, status)
+    return [_document_out(view, user, settings) for view in views]
 
 
 @router.get("/{document_id}")
-async def get(document_id: uuid.UUID, workspace: OwnedWorkspace, db: DbSession) -> DocumentOut:
-    return _document_out(await get_document(db, workspace, document_id))
+async def get(
+    document_id: uuid.UUID,
+    workspace: OwnedWorkspace,
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+) -> DocumentOut:
+    return _document_out(await get_document(db, workspace, document_id), user, settings)
 
 
 @router.post("/{document_id}/versions", status_code=status.HTTP_202_ACCEPTED)
@@ -155,16 +190,23 @@ async def replace(
     db: DbSession,
     settings: AppSettings,
 ) -> DocumentOut:
+    await _refuse_if_protected(db, workspace, user, document_id, settings)
     filename, content = await _read_upload(file, settings)
     view = await replace_document(db, workspace, user, document_id, filename, content, settings)
-    return _document_out(view)
+    return _document_out(view, user, settings)
 
 
 @router.post("/{document_id}/retry", status_code=status.HTTP_202_ACCEPTED)
 async def retry(
-    document_id: uuid.UUID, workspace: OwnedWorkspace, user: CurrentUser, db: DbSession
+    document_id: uuid.UUID,
+    workspace: OwnedWorkspace,
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
 ) -> DocumentOut:
-    return _document_out(await retry_document(db, workspace, user, document_id))
+    await _refuse_if_protected(db, workspace, user, document_id, settings)
+    view = await retry_document(db, workspace, user, document_id)
+    return _document_out(view, user, settings)
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_202_ACCEPTED)
@@ -174,7 +216,9 @@ async def remove(
     workspace: OwnedWorkspace,
     user: CurrentUser,
     db: DbSession,
+    settings: AppSettings,
 ) -> Response:
+    await _refuse_if_protected(db, workspace, user, document_id, settings)
     await delete_document(db, workspace, user, document_id, request.app.state.chunk_index)
     return Response(status_code=status.HTTP_202_ACCEPTED)
 

@@ -41,6 +41,7 @@ from provenance.conversations.models import Conversation, Message
 from provenance.conversations.service import (
     answer_message,
     cache_payload,
+    count_messages,
     create_conversation,
     get_conversation,
     list_conversations,
@@ -71,6 +72,7 @@ class ConversationOut(BaseModel):
     id: uuid.UUID
     title: str
     created_at: datetime
+    message_count: int = 0
 
 
 class MessageIn(BaseModel):
@@ -145,9 +147,12 @@ class SourceOut(BaseModel):
     stored_file_id: uuid.UUID  # the original file of the cited version, for "Open original"
 
 
-def _conversation_out(conversation: Conversation) -> ConversationOut:
+def _conversation_out(conversation: Conversation, message_count: int = 0) -> ConversationOut:
     return ConversationOut(
-        id=conversation.id, title=conversation.title, created_at=conversation.created_at
+        id=conversation.id,
+        title=conversation.title,
+        created_at=conversation.created_at,
+        message_count=message_count,
     )
 
 
@@ -220,7 +225,9 @@ async def create(
 async def list_all(
     workspace: OwnedWorkspace, user: CurrentUser, db: DbSession
 ) -> list[ConversationOut]:
-    return [_conversation_out(c) for c in await list_conversations(db, workspace, user)]
+    conversations = await list_conversations(db, workspace, user)
+    counts = await count_messages(db, [c.id for c in conversations])
+    return [_conversation_out(c, counts.get(c.id, 0)) for c in conversations]
 
 
 @router.get("/conversations/{conversation_id}/messages")

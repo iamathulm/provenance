@@ -13,7 +13,13 @@ from provenance.documents.service import reindex_workspace
 from provenance.profiles.loader import UnknownProfileError
 from provenance.profiles.router import loaded_profiles
 from provenance.workspaces.dependencies import OwnedWorkspace
-from provenance.workspaces.service import create_workspace, list_workspaces, rename_workspace
+from provenance.workspaces.models import Workspace
+from provenance.workspaces.service import (
+    count_documents,
+    create_workspace,
+    list_workspaces,
+    rename_workspace,
+)
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 
@@ -46,6 +52,13 @@ class WorkspaceOut(BaseModel):
     name: str
     profile: str
     created_at: datetime
+    document_count: int = 0
+
+
+def _out(workspace: Workspace, document_count: int) -> WorkspaceOut:
+    out = WorkspaceOut.model_validate(workspace)
+    out.document_count = document_count
+    return out
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -58,12 +71,15 @@ async def create(
 
 @router.get("")
 async def list_owned(user: CurrentUser, db: DbSession) -> list[WorkspaceOut]:
-    return [WorkspaceOut.model_validate(w) for w in await list_workspaces(db, user)]
+    workspaces = await list_workspaces(db, user)
+    counts = await count_documents(db, [w.id for w in workspaces])
+    return [_out(w, counts.get(w.id, 0)) for w in workspaces]
 
 
 @router.get("/{workspace_id}")
-async def get(workspace: OwnedWorkspace) -> WorkspaceOut:
-    return WorkspaceOut.model_validate(workspace)
+async def get(workspace: OwnedWorkspace, db: DbSession) -> WorkspaceOut:
+    counts = await count_documents(db, [workspace.id])
+    return _out(workspace, counts.get(workspace.id, 0))
 
 
 @router.patch("/{workspace_id}")
@@ -78,4 +94,5 @@ async def update(
         _require_known_profile(request, body.profile)
         workspace.profile = body.profile
         await reindex_workspace(db, workspace)
-    return WorkspaceOut.model_validate(workspace)
+    counts = await count_documents(db, [workspace.id])
+    return _out(workspace, counts.get(workspace.id, 0))

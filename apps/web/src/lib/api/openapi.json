@@ -346,6 +346,11 @@
             "title": "Id",
             "type": "string"
           },
+          "message_count": {
+            "default": 0,
+            "title": "Message Count",
+            "type": "integer"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -446,6 +451,10 @@
             "title": "Media Type",
             "type": "string"
           },
+          "protected": {
+            "title": "Protected",
+            "type": "boolean"
+          },
           "searchable": {
             "title": "Searchable",
             "type": "boolean"
@@ -463,7 +472,8 @@
           "created_at",
           "searchable",
           "active_version_id",
-          "latest_version"
+          "latest_version",
+          "protected"
         ],
         "title": "DocumentOut",
         "type": "object"
@@ -1854,6 +1864,11 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "document_count": {
+            "default": 0,
+            "title": "Document Count",
+            "type": "integer"
           },
           "id": {
             "format": "uuid",

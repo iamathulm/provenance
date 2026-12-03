@@ -53,6 +53,16 @@ class ForbiddenError(AppError):
     code = "forbidden"
 
 
+class DemoProtectedError(ForbiddenError):
+    code = "demo_protected"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The demo documents are read-only. Upload a file of your own to try replacing or "
+            "deleting."
+        )
+
+
 class ConflictError(AppError):
     status_code = 409
     code = "conflict"

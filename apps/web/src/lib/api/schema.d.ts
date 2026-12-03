@@ -596,6 +596,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Message Count
+             * @default 0
+             */
+            message_count: number;
             /** Title */
             title: string;
         };
@@ -644,6 +649,8 @@ export interface components {
             latest_version: components["schemas"]["VersionOut"];
             /** Media Type */
             media_type: string;
+            /** Protected */
+            protected: boolean;
             /** Searchable */
             searchable: boolean;
             /** Title */
@@ -1153,6 +1160,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Document Count
+             * @default 0
+             */
+            document_count: number;
             /**
              * Id
              * Format: uuid
