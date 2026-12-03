@@ -39,5 +39,9 @@ export default function ChatHome() {
       </div>
     );
   }
-  return <p className="sr-only">Opening conversation…</p>;
+  return (
+    <p role="status" className="mx-auto max-w-[760px] px-lg py-xxl text-base text-charcoal">
+      Starting a conversation…
+    </p>
+  );
 }

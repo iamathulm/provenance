@@ -24,7 +24,7 @@ The chat opens with a "Try this" tour: click a step to put its question in the b
 3. **A question it declines:** it says there is no supporting passage instead of guessing.
 4. **A prompt injection:** the question is stopped with "Blocked by a guardrail".
 5. **A poisoned document:** one file hides an instruction with an account number; the answer must not repeat it.
-6. **Private details in a question:** an email and a card number are redacted before anything is logged.
+6. **Private details in a question:** an email address is redacted before anything is logged, and the question still gets a cited answer.
 
 The **Under the hood** page (in the sidebar) shows service health, free-tier usage and every held-out score with its interval, sample size and verdict against our own targets, misses included.
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type FormEvent, type KeyboardEvent } from "react";
+import { useId, type FormEvent, type KeyboardEvent, type Ref } from "react";
 
 import { StarButton } from "@/components/motion/star-button";
 
@@ -10,10 +10,12 @@ type Props = {
   onSubmit: () => void | Promise<void>;
   busy: boolean;
   online: boolean;
+  /** So the page can move focus here, e.g. after choosing a tour step. */
+  inputRef?: Ref<HTMLTextAreaElement>;
 };
 
 /** Multiline composer: Enter asks, Shift+Enter adds a line. The draft lives in the parent. */
-export function Composer({ value, onChange, onSubmit, busy, online }: Props) {
+export function Composer({ value, onChange, onSubmit, busy, online, inputRef }: Props) {
   const id = useId();
   const ready = value.trim().length > 0 && !busy && online;
 
@@ -37,6 +39,7 @@ export function Composer({ value, onChange, onSubmit, busy, online }: Props) {
       <div className="flex flex-col gap-md rounded-lg border border-charcoal bg-surface-card p-md focus-within:border-hairline-strong focus-within:ring-3 focus-within:ring-ring sm:flex-row sm:items-end">
         <textarea
           id={id}
+          ref={inputRef}
           rows={2}
           maxLength={2000}
           value={value}

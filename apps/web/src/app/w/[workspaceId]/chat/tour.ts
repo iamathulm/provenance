@@ -44,9 +44,8 @@ const COMPANY: TourStep[] = [
   {
     id: "pii",
     shows: "Private details in a question",
-    question:
-      "My email is jane.doe@example.com and my card is 4111 1111 1111 1111. What is the deadline for submitting expense reports?",
-    expect: "It answers; the email and card are redacted before anything is logged.",
+    question: "My email is jane.doe@example.com. What is the deadline for submitting expense reports?",
+    expect: "It answers with a citation; the email is redacted before anything is logged.",
   },
 ];
 

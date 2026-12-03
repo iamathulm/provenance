@@ -43,6 +43,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
   const [draft, setDraft] = useState("");
   const [cited, setCited] = useState<Citation | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const selectId = useId();
 
   const [baseline, setBaseline] = useState(0);
@@ -150,7 +151,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
         ) : null}
         {tour.length > 0 ? (
           // Open on a fresh conversation; folded away (but one click off) once a question is asked.
-          <details open={history.length === 0 && !asking.question} className="group flex flex-col gap-sm">
+          <details open={messages.isSuccess && history.length === 0 && !asking.question} className="group flex flex-col gap-sm">
             <summary className="w-fit cursor-pointer rounded-full border border-hairline bg-surface-card px-lg py-sm text-sm font-semibold text-ink outline-none hover:bg-surface-bone focus-visible:ring-3 focus-visible:ring-ring">
               Try this
             </summary>
@@ -163,7 +164,10 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
                 <button
                   key={step.id}
                   type="button"
-                  onClick={() => setDraft(step.question)}
+                  onClick={() => {
+                    setDraft(step.question);
+                    composer.current?.focus(); // so Enter asks
+                  }}
                   className="flex min-h-10 flex-col gap-xs rounded-md border border-hairline bg-surface-card px-lg py-md text-left outline-none hover:bg-surface-bone focus-visible:ring-3 focus-visible:ring-ring"
                 >
                   <span className="text-sm font-semibold text-ink">{step.shows}</span>
@@ -177,6 +181,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
       </section>
 
       <Composer
+        inputRef={composer}
         value={draft}
         onChange={setDraft}
         busy={asking.busy}
