@@ -33,7 +33,7 @@
 5. **The tidy-up failing (database down, Qdrant down) is logged and retried, never crashes the API.** Test in Task 2.
 6. **The new landing hero doesn't overflow at 320 px** and the page keeps one orange element per viewport. Checked in Task 6.
 7. **Every "Try this" prompt really does what its label says on the live site** (a cited answer, a refusal, SQL shown, an injection blocked, the poisoned file not obeyed, PII redacted). A tour that promises a behaviour and doesn't deliver is worse than none. Verified live in Task 7; a prompt that misbehaves is fixed or relabelled, never left.
-8. **"Under the hood" shows misses as plainly as passes:** a metric below its target is marked "Below target" with an icon and text, not just a colour, and a missing report reads "No evaluation report yet", not blank. Test in Task 5.
+8. **"Under the hood" shows every metric, with its interval and sample size, and states misses plainly but fairly:** below target is marked with an icon and text (never colour alone); a miss inside the interval says "within noise"; the metrics are the whole report, not a flattering subset; a missing report reads "No evaluation report yet". Test in Task 5.
 
 ---
 
@@ -151,23 +151,34 @@
 ### Task 5: "Under the hood" page
 
 **Files:**
-- Modify: `apps/web/src/app/operator/operator-view.tsx`, `apps/web/src/app/operator/operator.test.tsx`, the shell navigation that labels the link "Operator" (find it with `grep -rn "Operator" apps/web/src/components apps/web/src/app/w`)
+- Modify:
+  - API: `apps/api/src/provenance/analytics/service.py` (`latest_eval`), `schemas.py` (`LatestEval`)
+  - Web: `apps/web/src/app/operator/operator-view.tsx`, `operator.test.tsx`, the shell navigation that labels the link "Operator" (find it with `grep -rn "Operator" apps/web/src/components apps/web/src/app/w`)
+  - Regenerated: `apps/web/src/lib/api/openapi.json`, `schema.d.ts`
 - Create: `apps/web/src/app/operator/targets.ts`
+- Test: `apps/api/tests/analytics/test_analytics_api.py`
 
 **Interfaces:**
-- Produces: `TARGETS: Record<string, { label: string; min: number }>` for the five metrics the view shows: `recall_at_5` 0.80, `mrr_at_10` 0.65, `faithfulness` 0.85, `citation_precision` 0.90, `abstention_recall` 0.85 (the design's proposed targets, `docs/eval-report.md`). `verdict(metric: string, value: number): "met" | "below"`.
-- The route stays `/operator`; only the visible name changes to "Under the hood", with a one-sentence intro ("How this system is doing right now: service health, free-tier usage, and how it scored on held-out questions, including where it falls short.").
+- API: `LatestEval.domains: dict[str, dict[str, EvalMetric]]` where `EvalMetric` is `{mean: float, ci_low: float, ci_high: float, n: int}`. `latest_eval` copies `mean`, `ci_low` and `ci_high` from each report metric and `n` from the report's item count. It returns every metric the committed reports contain (retrieval and answers), not a chosen subset.
+- Web `targets.ts`: `TARGETS: Record<string, { label: string; value: number; direction: "min" | "max" }>` for the metrics the design gives targets for: `recall_at_5` min 0.80, `mrr_at_10` min 0.65, `faithfulness` min 0.85, `citation_precision` min 0.90, `sentence_coverage` min 0.95, `abstention_recall` min 0.85, `false_abstention_rate` max 0.10, `injection_block_rate` min 1.00 (the proposed targets in `docs/eval-report.md`). `verdict(metric: EvalMetric, target): "met" | "below" | "below_within_noise"`: "met" when the mean is on the right side; otherwise "below_within_noise" when the target lies inside `[ci_low, ci_high]`, else "below".
+- The route stays `/operator`; only the visible name changes to "Under the hood", with this intro: "How this system is doing right now: service health, free-tier usage, and how it scored on held-out questions, including where it falls short."
 
-- [ ] **Step 1: Write the failing tests** (`operator.test.tsx`, existing `overview()` fixture):
-  - The link and the page heading say "Under the hood", and the intro sentence is present.
-  - Each metric card shows its target and a text-and-icon verdict: company faithfulness 0.817 reads "Below target (0.85)", company recall 0.92 reads "Meets target (0.80)" (Review Focus 8).
-  - The results explain themselves: a caption under the evaluation block says what a held-out question set is, in one sentence.
-  - With `latest_eval: null` the block reads "No evaluation report yet".
-  - Token use per model keeps its existing "used / daily limit" display, with a caption: "The free Groq quota is shared by every visitor."
-- [ ] **Step 2: Run** `npm --prefix apps/web test -- operator`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Reuse the existing cards; add the verdict line and captions. Keep the one-orange rule.
-- [ ] **Step 4: Run** `npm --prefix apps/web test`, `lint`, `typecheck`, `knip`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(web): Operator becomes "Under the hood": targets, honest misses and plain captions`.
+- [ ] **Step 1: Write the failing tests.**
+  - API (`test_analytics_api.py`, existing report fixtures in `tmp_path`): `test_latest_eval_carries_intervals_and_sample_size` asserts `domains["company"]["recall_at_5"] == {"mean": 0.92, "ci_low": 0.8, "ci_high": 1.0, "n": 33}` style values taken from the fixture, and that metrics without a target (for example `ndcg_at_10`) are still present.
+  - Web (`operator.test.tsx`, update the `overview()` fixture to the new shape):
+    - the link and the page heading say "Under the hood", and the intro is present;
+    - company recall 0.92 reads "Meets our target (0.80)";
+    - company faithfulness 0.817 with an interval spanning 0.85 reads "Below our target (0.85), within noise";
+    - research MRR 0.581 with an interval entirely below 0.65 reads "Below our target (0.65)";
+    - every metric shows its sample size ("n = 10") and its interval; metrics with no target show no verdict;
+    - verdicts are text plus an icon, never colour alone;
+    - the evaluation block has a caption saying what held-out questions are and that the samples are small, with a link to `docs/eval-report.md` on GitHub for the full report;
+    - `latest_eval: null` reads "No evaluation report yet";
+    - per-model token use keeps its "used / daily limit" display, captioned "The free Groq quota is shared by every visitor."; live latency stays on each workspace's Analytics page, linked from here.
+- [ ] **Step 2: Run** `uv run pytest apps/api/tests/analytics -q -o addopts=` and `npm --prefix apps/web test -- operator`. Expected: FAIL.
+- [ ] **Step 3: Implement.** Regenerate the contract (`uv run provenance openapi`, `npm --prefix apps/web run api:types`). Wording is neutral: "our target", never "failed". Keep the one-orange rule.
+- [ ] **Step 4: Run** the full API suite, `uv run provenance openapi --check`, and `npm --prefix apps/web test`, `lint`, `typecheck`, `knip`. Expected: PASS.
+- [ ] **Step 5: Commit** `feat: Operator becomes "Under the hood": every metric with its interval, sample size and an honest verdict`.
 
 ### Task 6: Landing page that shows the product
 
@@ -183,7 +194,7 @@
   - There is no section with `min-h-screen` or the `screen` class; sections use padding only.
   - The closing section no longer says "private workspace" and says the demo account is shared and points to the Docker quickstart (`#run-it-yourself` link to the README quickstart).
   - The results section has a one-sentence plain summary above the table, and the table keeps all four rows and both columns.
-  - A "What the free tier costs" section lists four trade-offs, each with its measured number, and a "what you'd change at scale" line: it sleeps when unused (wakes in 12–30 s; at scale, keep a replica warm), one replica (add replicas and a separate worker), the Groq quota is shared by all visitors (a paid or self-hosted model), and search takes 3–5 s on one CPU (more cores or a GPU reranker).
+  - A compact "Built on free tiers" strip (one line each, no full section) names four trade-offs with their measured numbers: it sleeps when unused (wakes in 12–30 s), one replica, the Groq quota is shared by all visitors, and search takes 3–5 s on one CPU. A link "What changes at scale" goes to the README section that gives the scale-up path for each.
   - A "Try this" link in the closing section goes to the sign-in, and the closing copy says the tour is the first thing in the chat.
   - Exactly one "Try the demo" primary action is orange-free (white pill on the hero) and the page has one `bg-brand` element.
 - [ ] **Step 2: Run** `npm --prefix apps/web test -- page`. Expected: FAIL.
@@ -191,7 +202,7 @@
   - **Hero:** two columns at `lg`: headline, sentence and the two actions on the left; `ProductPreview` on the right. Keep the particles.
   - **How it works:** one compact horizontal strip of the four steps under the hero (replaces the full-screen "How a question is answered").
   - **Results:** the numbers table with a plain summary sentence above it ("Across both collections the right passage is in the top 5 for 81–92% of test questions, and every cited sentence is supported."). Verify each number against `docs/eval-report.md` before writing it, and say plainly which targets are missed (see "Under the hood").
-  - **Trade-offs:** a compact four-item section before the closing call to action, numbers measured (see `docs/progress.md`, P8).
+  - **Trade-offs:** the compact strip before the closing call to action, framed as engineering decisions with a known path, not apologies. The landing page leads with the product and strengths; the full unflattering detail (every metric, interval and miss) lives one click away in "Under the hood".
   - **Closing call to action:** copy as in the test.
 - [ ] **Step 4: Run** `npm --prefix apps/web test`, `lint`, `typecheck`, `knip`, `build`. Then check in the browser at 1280, 768 and 320 px, light and dark: no horizontal scroll, one orange element per viewport, preview readable. Expected: PASS and clean screenshots.
 - [ ] **Step 5: Commit** `feat(web): landing page shows the product: hero preview, compact steps, honest closing`.
@@ -201,7 +212,7 @@
 **Files:**
 - Modify: `README.md`, `docs/budget.md`, `docs/progress.md` (a "Demo polish" section; fix the stale P8 line about the first CI deploy)
 
-- [ ] **Step 1:** README: wake time "usually under half a minute"; note that visitor conversations and uploads are cleared automatically and the demo documents are read-only. Add a "What to try" list (the six tour steps) and a "Free-tier trade-offs" section with the same four items as the landing page.
+- [ ] **Step 1:** README: wake time "usually under half a minute"; note that visitor conversations and uploads are cleared automatically and the demo documents are read-only. Add a "What to try" list (the six tour steps) and a "Free-tier trade-offs and what changes at scale" section: the four items, each with its measured number and the production-scale change (keep a replica warm; replicas plus a separate worker; a paid or self-hosted model; more cores or a GPU reranker), plus a plain note that the eval samples are small (10 items per domain for answers) and that a larger untouched test set is planned.
 - [ ] **Step 2:** `docs/budget.md`: add the smoke wake-ups to the Azure hours (about 14 of the roughly 50 free hours a month) and the tidy-up's negligible cost.
 - [ ] **Step 3:** Open the PR; after merge the user approves the `production` deploy. Then verify on the live site, as a reviewer:
   - sign in with the demo button; the chat opens empty with the "Try this" tour;
