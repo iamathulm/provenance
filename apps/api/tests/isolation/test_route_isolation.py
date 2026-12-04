@@ -24,6 +24,7 @@ from provenance.documents.service import upload_document
 from provenance.storage.service import put_file
 from provenance.storage.signing import sign
 from provenance.workspaces.models import Workspace
+from tests.accounts import register_and_sign_in
 
 PUBLIC_OPERATIONS = {
     ("GET", "/healthz"),
@@ -99,7 +100,7 @@ class TenantA:
 
 @pytest.fixture
 async def tenant_a(client: AsyncClient, db: AsyncSession, settings: Settings) -> TenantA:
-    user = (await client.post("/v1/auth/demo-login", json={"account": "primary"})).json()
+    user = await register_and_sign_in(client, "tenant-a")
     name = "Tenant A confidential workspace"
     workspace = (await client.post("/v1/workspaces", json={"name": name})).json()
     stored = await put_file(
@@ -213,7 +214,7 @@ async def test_foreign_ids_return_404_without_leaking(
     settings: Settings,
 ) -> None:
     async with client_factory() as tenant_b:
-        await tenant_b.post("/v1/auth/demo-login", json={"account": "secondary"})
+        await register_and_sign_in(tenant_b, "tenant-b")
         await tenant_b.post("/v1/workspaces", json={"name": "Tenant B workspace"})
         response = await _call(tenant_b, op, _values(tenant_a, settings))
 
@@ -233,7 +234,7 @@ async def test_listings_never_leak_foreign_rows(
     tenant_a: TenantA, client_factory: Callable[[], AsyncClient]
 ) -> None:
     async with client_factory() as tenant_b:
-        await tenant_b.post("/v1/auth/demo-login", json={"account": "secondary"})
+        await register_and_sign_in(tenant_b, "tenant-b")
         await tenant_b.post("/v1/workspaces", json={"name": "Tenant B workspace"})
         listing = await tenant_b.get("/v1/workspaces")
 

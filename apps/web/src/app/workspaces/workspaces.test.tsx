@@ -72,6 +72,20 @@ describe("WorkspaceGrid", () => {
     expect(screen.queryByText("Workspaces are private to you.")).toBeNull();
   });
 
+  it("sends a demo visitor to sign in to create a workspace instead of opening the dialog", async () => {
+    mockApi({
+      "GET /v1/auth/me": () => json(200, { id: "u1", email: "demo@provenance.local", display_name: "Demo" }),
+      "GET /v1/workspaces": () => json(200, []),
+      "GET /v1/profiles": () => json(200, PROFILES),
+    });
+    renderWithQuery(<WorkspaceGrid />);
+
+    const link = await screen.findByRole("link", { name: "Sign in to create a workspace" });
+
+    expect(link.getAttribute("href")).toBe("/sign-in?next=%2Fworkspaces&reason=create");
+    expect(screen.queryByRole("button", { name: "Create workspace" })).toBeNull();
+  });
+
   it("shows how many files each workspace holds", async () => {
     mockApi({
       "GET /v1/auth/me": () => json(200, { id: "u2", email: "maya@example.com", display_name: "Maya" }),

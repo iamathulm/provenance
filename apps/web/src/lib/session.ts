@@ -50,6 +50,15 @@ export function useSignIn() {
   });
 }
 
+export function useRegister() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { email: string; password: string; display_name: string }) =>
+      unwrap(await api.POST("/v1/auth/register", { body })),
+    onSuccess: (user) => client.setQueryData(ME_KEY, user),
+  });
+}
+
 export function useDemoSignIn() {
   const client = useQueryClient();
   return useMutation({

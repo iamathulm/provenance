@@ -11,6 +11,31 @@ from collections.abc import Callable
 from provenance.core.errors import RateLimitedError
 
 
+class RegisterRateLimiter:
+    """At most `max_per_hour` account registrations per client: sign-up is open on the public
+    demo, and every account takes space in a free-tier database."""
+
+    def __init__(
+        self,
+        max_per_hour: int = 5,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._max = max_per_hour
+        self._clock = clock
+        self._by_ip: dict[str, deque[float]] = {}
+
+    def check_and_record(self, ip: str) -> None:
+        """Count this attempt, or raise `RateLimitedError` if the client is over its budget."""
+        events = self._by_ip.setdefault(ip, deque())
+        cutoff = self._clock() - 3600
+        while events and events[0] <= cutoff:
+            events.popleft()
+        if len(events) >= self._max:
+            msg = "Too many accounts created from this connection. Try again in an hour."
+            raise RateLimitedError(msg)
+        events.append(self._clock())
+
+
 class LoginRateLimiter:
     def __init__(
         self,

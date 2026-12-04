@@ -67,6 +67,11 @@ def _out(workspace: Workspace, document_count: int) -> WorkspaceOut:
 async def create(
     body: WorkspaceCreate, request: Request, user: CurrentUser, db: DbSession
 ) -> WorkspaceOut:
+    if is_demo_user(user):
+        raise DemoProtectedError(
+            "The demo account is shared, so it can't hold workspaces of its own. Sign in or "
+            "create an account to make one."
+        )
     _require_known_profile(request, body.profile)
     return WorkspaceOut.model_validate(await create_workspace(db, user, body.name, body.profile))
 
@@ -96,8 +101,8 @@ async def update(
     current versions stay searchable until their replacements are ready."""
     if is_demo_user(user):
         raise DemoProtectedError(
-            "The demo workspaces can't be renamed or reconfigured. Create a workspace of your own "
-            "to try that."
+            "The demo workspaces can't be renamed or reconfigured. Sign in or create an account "
+            "to make workspaces of your own."
         )
     if body.name is not None:
         await rename_workspace(db, workspace, body.name)
