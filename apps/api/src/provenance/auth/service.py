@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
@@ -91,6 +92,13 @@ async def resolve_session(db: AsyncSession, token: str, settings: Settings) -> U
         return None
     session.last_seen_at = now
     return user
+
+
+async def session_id_of(db: AsyncSession, token: str) -> uuid.UUID | None:
+    """The id of the session a (validated) cookie token belongs to."""
+    return await db.scalar(
+        select(AuthSession.id).where(AuthSession.token_hash == _token_hash(token))
+    )
 
 
 async def revoke_session(db: AsyncSession, token: str) -> None:

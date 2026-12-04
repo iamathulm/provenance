@@ -10,6 +10,7 @@ from provenance.core.context import RequestContext
 from provenance.core.pipeline import Pipeline, Stage
 from provenance.observability.models import RequestLog, StageSpan
 from provenance.observability.telemetry import TelemetryRecorder
+from tests.accounts import register_and_sign_in
 
 
 class Echo(Stage[str, str]):
@@ -23,7 +24,7 @@ class Echo(Stage[str, str]):
 async def test_request_log_stores_route_template_not_concrete_path(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    await client.post("/v1/auth/demo-login", json={"account": "primary"})
+    await register_and_sign_in(client)
     workspace_id = (await client.post("/v1/workspaces", json={"name": "KB"})).json()["id"]
 
     response = await client.get(f"/v1/workspaces/{workspace_id}?note=maya@example.com")
@@ -84,7 +85,7 @@ async def test_pipeline_spans_are_persisted(app: FastAPI, db: AsyncSession) -> N
 
 
 async def test_route_template_hides_uppercase_uuid(client: AsyncClient, db: AsyncSession) -> None:
-    await client.post("/v1/auth/demo-login", json={"account": "primary"})
+    await register_and_sign_in(client)
     workspace_id = (await client.post("/v1/workspaces", json={"name": "KB"})).json()["id"]
 
     await client.get(f"/v1/workspaces/{workspace_id.upper()}")

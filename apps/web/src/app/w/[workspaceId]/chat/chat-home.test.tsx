@@ -51,26 +51,14 @@ describe("ChatHome", () => {
     await opens("/w/ws-1/chat/c-latest");
   });
 
-  it("starts a fresh conversation for the shared demo account when the latest has messages", async () => {
+  it("opens the demo visit's latest conversation too: the server only lists that visit's own", async () => {
     const { calls } = mockApi({
       "GET /v1/auth/me": () => json(200, DEMO),
-      [`GET ${BASE}`]: () => json(200, [conversation("c-old", 3)]),
-      [`POST ${BASE}`]: () => json(201, conversation("c-new", 0)),
+      [`GET ${BASE}`]: () => json(200, [conversation("c-mine", 3)]),
     });
     renderWithQuery(<ChatHome />);
 
-    await opens("/w/ws-1/chat/c-new");
-    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
-  });
-
-  it("reuses the demo account's latest conversation when it is still empty", async () => {
-    const { calls } = mockApi({
-      "GET /v1/auth/me": () => json(200, DEMO),
-      [`GET ${BASE}`]: () => json(200, [conversation("c-empty", 0)]),
-    });
-    renderWithQuery(<ChatHome />);
-
-    await opens("/w/ws-1/chat/c-empty");
+    await opens("/w/ws-1/chat/c-mine");
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 

@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     llm_cassette_dir: Path = REPO_ROOT / "eval" / "cassettes"
     answer_max_tokens: int = 450
     # Per user, so one person cannot spend the shared free quota for everyone.
+    register_per_ip_hour: int = 5
+    register_total_hour: int = 50
     questions_per_minute: int = 5
     questions_per_hour: int = 60
     # Accounts allowed to see the service-wide operator overview.
