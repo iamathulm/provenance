@@ -55,7 +55,10 @@ function Bar() {
   // Inside the app, wait for the session rather than flash "Try the demo" at someone signed in.
   const known = PUBLIC_PATHS.includes(pathname) || (hydrated && !me.isPending);
   let cta: CardNavCta | undefined;
-  if (known && model.cta === "sign-out") {
+  if (known && model.cta === "sign-out" && pathname === "/") {
+    // On the landing page a signed-in visitor wants in; Sign out lives on the Account page.
+    cta = { label: "Open workspaces", href: "/workspaces" };
+  } else if (known && model.cta === "sign-out") {
     cta = {
       label: "Sign out",
       onClick: () => signOut.mutate(undefined, { onSettled: () => router.replace("/sign-in") }),

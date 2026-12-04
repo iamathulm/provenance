@@ -62,6 +62,21 @@ describe("SiteNav", () => {
     expect(demoCta()).toHaveLength(0);
   });
 
+  it("offers Open workspaces, not Sign out, to a signed-in visitor on the landing page", async () => {
+    mockApi({
+      "GET /v1/auth/me": () => json(200, DEMO),
+      "GET /v1/operator/overview": () => json(200, {}),
+    });
+    pathname = "/";
+    renderWithQuery(<SiteNav />);
+
+    const open = await screen.findByRole("link", { name: "Open workspaces", hidden: true });
+
+    expect(open.getAttribute("href")).toBe("/workspaces");
+    expect(screen.queryByRole("button", { name: "Sign out", hidden: true })).toBeNull();
+    expect(demoCta()).toHaveLength(0);
+  });
+
   it("does not offer Try the demo on the sign-in page itself", async () => {
     mockApi({ "GET /v1/auth/me": SIGNED_OUT });
     pathname = "/sign-in";
