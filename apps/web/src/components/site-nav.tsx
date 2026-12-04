@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, type CSSProperties } from "react";
+import { Suspense, useSyncExternalStore, type CSSProperties } from "react";
 
 import CardNav, { type CardNavCta } from "@/components/bits/CardNav";
 import { BrandName } from "@/components/motion/brand-name";
@@ -33,16 +33,27 @@ const TOKENS = {
 
 const PUBLIC_PATHS = ["/", "/sign-in"];
 
+const noSubscription = () => () => {};
+/** False for the server render and the hydrating pass, true after: what the browser alone knows must wait. */
+const useHydrated = () =>
+  useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+
 function Bar() {
   const pathname = usePathname();
   const router = useRouter();
   const me = useMe();
   const operator = useOperator();
   const signOut = useSignOut();
-  const model = navModel(me.data, operator.isSuccess);
+  // The session may already be loaded when a deferred Suspense boundary hydrates; the server never has it.
+  const hydrated = useHydrated();
+  const model = navModel(hydrated ? me.data : undefined, hydrated && operator.isSuccess);
 
   // Inside the app, wait for the session rather than flash "Try the demo" at someone signed in.
-  const known = !me.isPending || PUBLIC_PATHS.includes(pathname);
+  const known = PUBLIC_PATHS.includes(pathname) || (hydrated && !me.isPending);
   let cta: CardNavCta | undefined;
   if (known && model.cta === "sign-out") {
     cta = {
