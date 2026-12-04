@@ -69,7 +69,7 @@ type AnswerProps = {
 
 export function Answer({ message, onCite, onRate }: AnswerProps) {
   return (
-    <article aria-label="Answer" className="flex flex-col gap-md">
+    <article aria-label="Answer" className="flex flex-col gap-lg pb-lg">
       <Status message={message} />
       <AnswerText text={message.content} citations={message.citations} onCite={onCite} />
       {message.status === "error" && message.correlation_id ? (
@@ -94,7 +94,7 @@ export function Answer({ message, onCite, onRate }: AnswerProps) {
         </div>
       ) : null}
       {message.sql ? <CodeBlock label="Generated SQL">{message.sql}</CodeBlock> : null}
-      <div className="flex flex-wrap items-center gap-sm">
+      <div className="flex flex-wrap items-center gap-sm pt-md">
         {onRate && message.status !== "error" ? (
           <>
             <Button variant="ghost" aria-pressed={message.feedback === "up"} onClick={() => onRate("up")}>
