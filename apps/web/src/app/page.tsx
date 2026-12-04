@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Reveal, RevealHeading } from "@/components/motion/reveal";
 
 import { HeroBackground } from "./landing/hero-background";
-import { LandingNav } from "./landing/landing-nav";
 import { ProductPreview } from "./landing/product-preview";
 
 const REPO = "https://github.com/iamathulm/provenance";
@@ -63,11 +62,6 @@ const TRADE_OFFS = [
 export default function Home() {
   return (
     <>
-      <header className="nav bg-canvas py-sm">
-        <div className="wrap">
-          <LandingNav />
-        </div>
-      </header>
       <main id="main" className="flex flex-col">
         <section aria-label="Introduction" className="relative isolate overflow-hidden bg-brand py-xxxl text-on-primary lg:py-section">
           <HeroBackground />

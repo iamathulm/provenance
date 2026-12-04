@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactNode } from "react";
@@ -126,22 +126,6 @@ describe("Landing page", () => {
     const source = readFileSync(join(__dirname, "page.tsx"), "utf8");
 
     expect(source).not.toMatch(/#[0-9a-f]{3,8}\b/i);
-  });
-
-  it("opens the header menu as cards with real links and closes it with Escape", async () => {
-    render(<Home />);
-    const toggle = screen.getByRole("button", { expanded: false });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-
-    fireEvent.click(toggle);
-
-    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
-    const menu = screen.getByRole("navigation", { name: "Site" });
-    expect(within(menu).getByRole("link", { name: "Evaluation report" }).getAttribute("href")).toContain("docs/eval-report.md");
-    expect(within(menu).getByRole("link", { name: "Source on GitHub" }).getAttribute("href")).toContain("github.com");
-
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
   });
 
   it("draws the calm particle field behind the hero, hidden from assistive tech", async () => {
