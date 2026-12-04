@@ -46,7 +46,7 @@ function Bar() {
   const pathname = usePathname();
   const router = useRouter();
   const me = useMe();
-  const operator = useOperator();
+  const operator = useOperator(undefined, me.isSuccess);
   const signOut = useSignOut();
   // The session may already be loaded when a deferred Suspense boundary hydrates; the server never has it.
   const hydrated = useHydrated();

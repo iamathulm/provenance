@@ -51,6 +51,15 @@ describe("PromptBar", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
+  it("does not send on the Enter that confirms a composition in Safari, which reports key code 229", () => {
+    const onSend = vi.fn();
+    render(<Harness initial="こんにちは" onSend={onSend} />);
+
+    fireEvent.keyDown(box(), { key: "Enter", keyCode: 229 });
+
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it("sends nothing for a blank draft", () => {
     const onSend = vi.fn();
     render(<Harness initial="   " onSend={onSend} sendLabel="Ask" />);

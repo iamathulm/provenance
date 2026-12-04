@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -99,5 +99,40 @@ describe("SiteNav", () => {
     expect(await within(menu).findByRole("link", { name: "Under the hood" })).toBeDefined();
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
+  });
+  it("lets a long email wrap inside its menu card instead of running into the next card", async () => {
+    const email = "firstname.lastname@university-example.edu";
+    mockApi({
+      "GET /v1/auth/me": () => json(200, { id: "u2", email, display_name: "Long" }),
+      "GET /v1/operator/overview": () => apiError(403, "forbidden", "No."),
+    });
+    pathname = "/workspaces";
+    renderWithQuery(<SiteNav />);
+    await cta("Sign out");
+
+    expect(screen.getByText(email).className).toContain("[overflow-wrap:anywhere]");
+  });
+
+  it("does not ask the operator endpoint anything of a signed-out visitor", async () => {
+    const { calls } = mockApi({ "GET /v1/auth/me": SIGNED_OUT });
+    renderWithQuery(<SiteNav />);
+    await waitFor(() => expect(demoCta()).toHaveLength(1));
+
+    expect(calls.some((c) => c.url.endsWith("/v1/operator/overview"))).toBe(false);
+  });
+
+  it("offers Under the hood to an operator who signs in after the bar first loaded", async () => {
+    let signedIn = false;
+    mockApi({
+      "GET /v1/auth/me": SIGNED_OUT,
+      "GET /v1/operator/overview": () => (signedIn ? json(200, {}) : SIGNED_OUT()),
+    });
+    const { client } = renderWithQuery(<SiteNav />);
+    await waitFor(() => expect(demoCta()).toHaveLength(1));
+
+    signedIn = true;
+    act(() => client.setQueryData(["me"], DEMO)); // what signing in does
+
+    expect(await screen.findByRole("link", { name: "Under the hood", hidden: true })).toBeDefined();
   });
 });
