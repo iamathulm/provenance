@@ -5,7 +5,9 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 // WebGL is not available in jsdom: the particle field is checked in the browser.
-vi.mock("@/components/bits/Particles", () => ({ default: () => <canvas data-testid="particles" /> }));
+vi.mock("@/components/bits/Particles", () => ({
+  default: ({ field }: { field?: boolean }) => <canvas data-testid="particles" data-field={String(field)} />,
+}));
 
 import Home from "./page";
 
@@ -82,6 +84,25 @@ describe("Landing page", () => {
     expect(preview.textContent).toContain("runbook-battery-fault.txt");
   });
 
+  it("links the repository from the hero as View the Repo, with the GitHub mark", () => {
+    render(<Home />);
+    const hero = screen.getByRole("region", { name: "Introduction" });
+
+    const link = within(hero).getByRole("link", { name: "View the Repo" });
+
+    expect(link.getAttribute("href")).toBe("https://github.com/iamathulm/provenance");
+    expect(link.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+    expect(screen.queryByText("Read the code")).toBeNull();
+  });
+
+  it("changes the background from one section to the next", () => {
+    const { container } = render(<Home />);
+    const sections = [...container.querySelectorAll("main > section")];
+    const surface = (el: Element) => el.className.split(" ").find((name) => /^bg-(brand|canvas|surface-bone|surface-sand|surface-dark)$/.test(name))?.slice(3);
+
+    expect(sections.map(surface)).toEqual(["brand", "canvas", "surface-bone", "surface-sand", "surface-dark"]);
+  });
+
   it("keeps one orange element on the page", () => {
     const { container } = render(<Home />);
 
@@ -134,6 +155,7 @@ describe("Landing page", () => {
 
     const field = await within(hero).findByTestId("particles");
     expect(field.closest("[aria-hidden=true]")).not.toBeNull();
+    expect(field.getAttribute("data-field")).toBe("true"); // spread across the hero, not a ball in its middle
   });
 
   it("reveals section headings and bodies as they scroll in", () => {
