@@ -14,6 +14,7 @@ export function ParticlesField() {
       <Particles
         particleCount={140}
         particleSpread={10}
+        field
         speed={0.1}
         particleColors={[dot]}
         particleBaseSize={220}

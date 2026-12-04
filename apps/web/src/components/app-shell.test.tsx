@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -25,17 +25,17 @@ afterEach(() => vi.unstubAllGlobals());
 const WORKSPACE = { id: "ws-1", name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z", document_count: 21 };
 
 function renderShell(operator = false) {
-  mockApi({
+  const api = mockApi({
     "GET /v1/operator/overview": () =>
       operator ? json(200, {}) : json(403, { error: { code: "forbidden", message: "No.", correlation_id: "c" } }),
     "GET /v1/auth/me": () => json(200, { id: "u", email: "demo@provenance.local", display_name: "Demo" }),
     "POST /v1/auth/logout": () => new Response(null, { status: 204 }),
   });
-  return renderWithQuery(
+  return { ...api, ...renderWithQuery(
     <AppShell workspace={WORKSPACE}>
       <p>Screen</p>
     </AppShell>,
-  );
+  ) };
 }
 
 describe("AppShell", () => {
@@ -50,8 +50,15 @@ describe("AppShell", () => {
     expect(nav.querySelector('a[href="/w/ws-1/search"]')?.textContent).toBe("Search Explorer");
     expect(nav.querySelector('a[href="/w/ws-1/analytics"]')?.textContent).toBe("Analytics");
     expect(nav.querySelector('a[href="/w/ws-1/settings"]')?.textContent).toBe("Settings");
-    expect((await screen.findByRole("link", { name: "Account" })).getAttribute("href")).toBe("/account");
-    expect(screen.getByText("Company KB")).toBeDefined();
+    expect(within(screen.getByRole("complementary")).getByText("Company KB")).toBeDefined();
+  });
+
+  it("leaves the wordmark, account and sign-out to the site bar", () => {
+    renderShell();
+
+    expect(screen.queryByRole("link", { name: "Provenance" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Account" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   });
 
   it("opens the navigation from a menu button on small screens", () => {
@@ -72,8 +79,10 @@ describe("AppShell", () => {
   });
 
   it("hides the operator view from everyone else", async () => {
-    renderShell(false);
-    await screen.findByRole("link", { name: "Account" });
+    const { calls } = renderShell(false);
+    await waitFor(() =>
+      expect(calls.some((c) => c.url.endsWith("/v1/operator/overview"))).toBe(true),
+    );
 
     expect(screen.queryByRole("link", { name: "Under the hood" })).toBeNull();
   });

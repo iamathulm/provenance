@@ -9,6 +9,8 @@ export type ParticlesDrift = 'none' | 'up' | 'down' | 'forward';
 export interface ParticlesProps {
   particleCount?: number;
   particleSpread?: number;
+  /** Fill the whole canvas (a flat, wide box) instead of a ball in the middle of it. */
+  field?: boolean;
   speed?: number;
   particleColors?: string[];
   moveParticlesOnHover?: boolean;
@@ -42,6 +44,7 @@ export interface ParticlesProps {
 type Settings = {
   count: number;
   spread: number;
+  field: boolean;
   speed: number;
   colors: string[];
   mouse: boolean;
@@ -99,6 +102,8 @@ layout(location = 3) in vec3 aColor;
 uniform mat3 uRotation;
 uniform vec3 uOffset;
 uniform float uSpread;
+uniform float uStretch;
+uniform float uDepth;
 uniform float uTime;
 uniform float uCamera;
 uniform float uAspect;
@@ -137,7 +142,8 @@ vec3 bob(vec4 r, float t) {
 
 void main() {
   vec3 pos = aPosition * uSpread;
-  pos.z *= ${DEPTH.toFixed(1)};
+  pos.x *= uStretch;
+  pos.z *= ${DEPTH.toFixed(1)} * uDepth;
   vec3 wobble = bob(aRandom, uTime);
   vec3 world = uRotation * pos + uOffset + wobble;
   float edge = 1.0;
@@ -350,9 +356,31 @@ const easeOut = (t: number) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
 
 const wrap = (value: number, span: number) => ((value % span) + span) % span;
 
+/** One point of the cloud: inside the unit ball, or (field mode) anywhere in the unit cube. */
+export const sampleCloud = (next: () => number, field: boolean): [number, number, number] => {
+  if (field) return [next() * 2 - 1, next() * 2 - 1, next() * 2 - 1];
+  let x: number;
+  let y: number;
+  let z: number;
+  let len: number;
+  do {
+    x = next() * 2 - 1;
+    y = next() * 2 - 1;
+    z = next() * 2 - 1;
+    len = x * x + y * y + z * z;
+  } while (len > 1 || len === 0);
+  const r = Math.cbrt(next());
+  return [x * r, y * r, z * r];
+};
+
+// Field mode: stretch x by the canvas aspect and flatten z, so points spread over the whole view.
+const stretchOf = (s: Settings, aspect: number) => (s.field ? Math.max(1, aspect) : 1);
+const depthOf = (s: Settings) => (s.field ? 0.1 : 1);
+
 const Particles = ({
   particleCount = 200,
   particleSpread = 10,
+  field = false,
   speed = 0.1,
   particleColors = ['#ffffff'],
   moveParticlesOnHover = true,
@@ -391,6 +419,7 @@ const Particles = ({
   const settings: Settings = {
     count: clamp(Math.round(particleCount), 1, MAX_COUNT),
     spread: Math.max(0.1, particleSpread),
+    field,
     speed,
     colors: palette.length ? palette : ['#ffffff'],
     mouse: moveParticlesOnHover,
@@ -531,7 +560,7 @@ const Particles = ({
     let visible = true;
 
     const rebuild = (s: Settings) => {
-      const key = `${s.count}|${s.variation}|${s.colors.join(',')}|${s.lightMode ? 1 : 0}`;
+      const key = `${s.count}|${s.variation}|${s.colors.join(',')}|${s.lightMode ? 1 : 0}|${s.field ? 1 : 0}`;
       if (key === cloud.key) return;
       cloud.key = key;
       const next = seeded(s.variation * 7919 + 1);
@@ -541,18 +570,7 @@ const Particles = ({
       const tints = new Float32Array(total * 3);
       const swatches = s.colors.map(value => (s.lightMode ? ink(parse(value)) : parse(value)));
       for (let i = 0; i < total; i++) {
-        let x: number;
-        let y: number;
-        let z: number;
-        let len: number;
-        do {
-          x = next() * 2 - 1;
-          y = next() * 2 - 1;
-          z = next() * 2 - 1;
-          len = x * x + y * y + z * z;
-        } while (len > 1 || len === 0);
-        const r = Math.cbrt(next());
-        positions.set([x * r, y * r, z * r], i * 3);
+        positions.set(sampleCloud(next, s.field), i * 3);
         randoms.set([next(), next(), next(), next()], i * 4);
         tints.set(swatches[Math.floor(next() * swatches.length)], i * 3);
       }
@@ -604,9 +622,9 @@ const Particles = ({
       const spanY = s.spread * 2 + 3;
       const spanZ = s.spread * DEPTH * 2 + 3;
       for (let i = 0; i < total; i++) {
-        const px = cloud.positions[i * 3] * s.spread;
+        const px = cloud.positions[i * 3] * s.spread * stretchOf(s, aspect);
         const py = cloud.positions[i * 3 + 1] * s.spread;
-        const pz = cloud.positions[i * 3 + 2] * s.spread * DEPTH;
+        const pz = cloud.positions[i * 3 + 2] * s.spread * DEPTH * depthOf(s);
         const r0 = cloud.randoms[i * 4];
         const r1 = cloud.randoms[i * 4 + 1];
         const r2 = cloud.randoms[i * 4 + 2];
@@ -762,6 +780,8 @@ const Particles = ({
       gl.uniformMatrix3fv(u.uRotation, false, matrix);
       gl.uniform3f(u.uOffset, ox, oy, oz);
       gl.uniform1f(u.uSpread, s.spread);
+      gl.uniform1f(u.uStretch, stretchOf(s, view.width / view.height));
+      gl.uniform1f(u.uDepth, depthOf(s));
       gl.uniform1f(u.uTime, state.clock);
       gl.uniform1f(u.uCamera, s.camera);
       gl.uniform1f(u.uAspect, view.width / view.height);
