@@ -413,3 +413,19 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
   - A card number in a question degrades retrieval. This is a quality issue, tracked for P7b.
   - "Injections blocked" shows n = 2 because it counts the adversarial items (one injection plus one other attack) per domain.
   - The deploy's own smoke test leaves one conversation in the demo's list for up to 2 hours.
+
+## UI polish and demo privacy
+
+**Done:** a second review pass over the live site, and a privacy fix the first one missed.
+- **Demo visitors no longer share history.** A demo conversation belongs to the login session that made it (migration 0011); the demo account's other visitors cannot list, read, rate or ask in it. Regular accounts keep their history across sign-outs, so the session is recorded only for demo users.
+- **Workspaces need an account.** "Create workspace" sends a demo visitor to sign in, where they can also create an account (limits: 5 sign-ups per address per hour, 50 overall). The API refuses a demo visitor creating a workspace.
+- **One site-wide bar:** the landing page's card menu is the bar on every page; the wordmark goes home and the action follows who is signed in (Try the demo, or Sign out). "Provenance" alone uses the gradient text.
+- **Landing:** alternating surfaces (orange, cream, bone, sand, dark) instead of a run of dark cards; "View the Repo" with the GitHub mark; the particle field fills the hero.
+- **Under the hood:** each collection's scores are grouped into Retrieval, Answers and Safety cards.
+- **Chat:** the React Bits prompt bar (trimmed to a controlled textarea and a send mark that morphs to a stop square), outlined questions, more space between turns and under the feedback buttons.
+
+**Gotchas for later phases:**
+- **Uploads on the demo are still shared** between visitors (the files, not the conversations). Private uploads per visit is a proposed follow-up.
+- **The API trusts the forwarded client address the proxy sends.** A caller that reaches the API directly can forge it and sidestep the per-address sign-up limit; the overall cap bounds the damage. Closing it needs a shared secret between Vercel and the API.
+- **The answer cache is shared across demo visits:** the same question in the same workspace can return another visit's cached answer (the question text is not shown, only the answer). Pre-existing.
+- **The site bar ignores the session until hydrated:** a deferred Suspense boundary can hydrate after the session has loaded, and the mismatch used to discard the bar's tree.
