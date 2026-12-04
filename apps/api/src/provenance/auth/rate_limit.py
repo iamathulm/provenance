@@ -12,28 +12,39 @@ from provenance.core.errors import RateLimitedError
 
 
 class RegisterRateLimiter:
-    """At most `max_per_hour` account registrations per client: sign-up is open on the public
-    demo, and every account takes space in a free-tier database."""
+    """At most `max_per_hour` account registrations per client, and `max_total_per_hour` across
+    all clients: sign-up is open on the public demo and every account takes space in a free-tier
+    database. The overall cap holds even when a caller can forge the address we see (a request
+    sent straight to the API instead of through the web app's proxy)."""
 
     def __init__(
         self,
         max_per_hour: int = 5,
+        max_total_per_hour: int = 50,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._max = max_per_hour
+        self._max_total = max_total_per_hour
         self._clock = clock
         self._by_ip: dict[str, deque[float]] = {}
+        self._all: deque[float] = deque()
 
     def check_and_record(self, ip: str) -> None:
-        """Count this attempt, or raise `RateLimitedError` if the client is over its budget."""
-        events = self._by_ip.setdefault(ip, deque())
+        """Count this attempt, or raise `RateLimitedError` if the client or the site is over."""
         cutoff = self._clock() - 3600
-        while events and events[0] <= cutoff:
-            events.popleft()
+        events = self._by_ip.setdefault(ip, deque())
+        for window in (events, self._all):
+            while window and window[0] <= cutoff:
+                window.popleft()
         if len(events) >= self._max:
             msg = "Too many accounts created from this connection. Try again in an hour."
             raise RateLimitedError(msg)
-        events.append(self._clock())
+        if len(self._all) >= self._max_total:
+            msg = "Too many accounts were created in the last hour. Try again later."
+            raise RateLimitedError(msg)
+        now = self._clock()
+        events.append(now)
+        self._all.append(now)
 
 
 class LoginRateLimiter:

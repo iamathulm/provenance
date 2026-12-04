@@ -114,7 +114,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Provenance API", version=APP_VERSION, lifespan=lifespan)
     app.state.settings = resolved
     app.state.login_limiter = LoginRateLimiter()
-    app.state.register_limiter = RegisterRateLimiter(resolved.register_per_ip_hour)
+    app.state.register_limiter = RegisterRateLimiter(
+        resolved.register_per_ip_hour, resolved.register_total_hour
+    )
     app.state.question_limiter = QuestionRateLimiter(
         resolved.questions_per_minute, resolved.questions_per_hour
     )

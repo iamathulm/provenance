@@ -34,3 +34,13 @@ async def test_the_register_route_answers_429_after_the_limit_and_sign_in_is_una
 
     assert results == [201, 201, 201, 201, 201, 429]
     assert login.status_code == 200
+
+
+def test_all_clients_together_are_capped_so_a_spoofed_address_cannot_flood_sign_up() -> None:
+    limiter = RegisterRateLimiter(max_per_hour=5, max_total_per_hour=8, clock=FakeClock())
+
+    for index in range(8):
+        limiter.check_and_record(f"10.0.0.{index}")  # a new address each time
+
+    with pytest.raises(RateLimitedError):
+        limiter.check_and_record("10.0.0.99")

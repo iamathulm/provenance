@@ -40,7 +40,9 @@ async def create_conversation(
     conversation = Conversation(
         workspace_id=workspace.id,
         user_id=user.id,
-        session_id=session_id,
+        # Only the shared demo account is scoped to a session (and goes with it); a regular
+        # user's history must outlive any one login.
+        session_id=session_id if is_demo_user(user) else None,
         title=redact((title or "New conversation").strip())[:_TITLE_CHARS] or "New conversation",
     )
     db.add(conversation)

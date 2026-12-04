@@ -107,3 +107,20 @@ async def test_signing_out_removes_the_visit_conversations(
 
     assert listing.json() == []
     assert remaining == 0
+
+
+async def test_a_regular_users_history_survives_signing_out_and_back_in(
+    client_factory: Callable[[], AsyncClient],
+) -> None:
+    credentials = {"email": "maya@example.com", "password": "correct horse battery"}
+    async with client_factory() as browser:
+        await browser.post("/v1/auth/register", json={**credentials, "display_name": "Maya"})
+        workspace = await browser.post("/v1/workspaces", json={"name": "Maya's notes"})
+        url = f"/v1/workspaces/{workspace.json()['id']}/conversations"
+        created = await browser.post(url, json={})
+        await browser.post("/v1/auth/logout")
+        await browser.post("/v1/auth/login", json=credentials)
+
+        listing = await browser.get(url)
+
+    assert [c["id"] for c in listing.json()] == [created.json()["id"]]
