@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, Geist, JetBrains_Mono } from "next/font/google";
 
 import { OfflineBanner } from "@/components/offline-banner";
+import { SiteNav } from "@/components/site-nav";
 import { Toaster } from "@/components/ui/sonner";
 import { THEME_SCRIPT } from "@/lib/theme-script";
 
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <Providers>
           <OfflineBanner />
+          <SiteNav />
           {children}
         </Providers>
         {/* Outside Providers: SparkLayer isolates a stacking context, and toasts must stay above

@@ -27,7 +27,9 @@ import { TOUR } from "./tour";
 
 function Question({ text }: { text: string }) {
   return (
-    <p className="self-end rounded-lg bg-surface-bone px-lg py-md text-base text-ink sm:max-w-[80%]">{text}</p>
+    <p className="self-end rounded-lg border border-hairline-strong bg-surface-card px-lg py-md text-base text-ink sm:max-w-[80%]">
+      {text}
+    </p>
   );
 }
 
@@ -97,7 +99,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
         {asking.announcement}
       </p>
 
-      <section aria-label="Conversation" className="flex flex-col gap-xl">
+      <section aria-label="Conversation" className="flex flex-col gap-xxxl">
         {messages.isPending ? (
           <Skeleton className="h-32" />
         ) : messages.isError ? (

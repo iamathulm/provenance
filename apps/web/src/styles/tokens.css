@@ -7,6 +7,7 @@
   /* Surfaces */
   --color-canvas: #f9f7f3;
   --color-surface-bone: #f3f0e8;
+  --color-surface-sand: #ede4d3;
   --color-surface-card: #ffffff;
   --color-surface-dark: #202020;
   --color-surface-deep: #000000;
@@ -86,6 +87,7 @@
 [data-theme="dark"] {
   --color-canvas: #181817;
   --color-surface-bone: #232321;
+  --color-surface-sand: #2a2419;
   --color-surface-card: #202020;
   --color-surface-dark: #0c0c0b;
   --color-surface-deep: #000000;
@@ -115,6 +117,7 @@
   :root:not([data-theme="light"]) {
     --color-canvas: #181817;
     --color-surface-bone: #232321;
+    --color-surface-sand: #2a2419;
     --color-surface-card: #202020;
     --color-surface-dark: #0c0c0b;
     --color-surface-deep: #000000;

@@ -10,6 +10,7 @@ const declares = (css: string, token: string) => new RegExp(String.raw`${token}\
 const REQUIRED_TOKENS = [
   "--color-canvas",
   "--color-surface-bone",
+  "--color-surface-sand",
   "--color-surface-card",
   "--color-surface-dark",
   "--color-surface-deep",
@@ -104,6 +105,26 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** Hex colours declared in the light theme block (the first `@theme`). */
+function lightTokens(): Map<string, string> {
+  const block = tokensCss.slice(tokensCss.indexOf("@theme {"), tokensCss.indexOf("}", tokensCss.indexOf("@theme {")));
+  return new Map([...block.matchAll(/(--color-[a-z-]+): (#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+}
+
+describe("sand surface", () => {
+  it.each(["--color-ink", "--color-body", "--color-charcoal"])("%s is readable on it in the light theme", (fg) => {
+    const light = lightTokens();
+
+    expect(contrast(light.get(fg) ?? "#000000", light.get("--color-surface-sand") ?? "#ffffff")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("is also set for the system dark preference, not only the explicit dark theme", () => {
+    const system = tokensCss.slice(tokensCss.indexOf("@media (prefers-color-scheme: dark)"));
+
+    expect(system).toContain("--color-surface-sand");
+  });
+});
+
 describe("dark theme tokens", () => {
   it("keeps the brief's fixed dark values", () => {
     const dark = darkTokens();
@@ -119,6 +140,9 @@ describe("dark theme tokens", () => {
     ["--color-body", "--color-surface-card", 4.5],
     ["--color-charcoal", "--color-surface-card", 4.5],
     ["--color-charcoal", "--color-surface-bone", 4.5],
+    ["--color-ink", "--color-surface-sand", 4.5],
+    ["--color-body", "--color-surface-sand", 4.5],
+    ["--color-charcoal", "--color-surface-sand", 4.5],
     ["--color-mute", "--color-canvas", 4.5],
     ["--color-link", "--color-canvas", 4.5],
     ["--color-on-action", "--color-action", 4.5],
