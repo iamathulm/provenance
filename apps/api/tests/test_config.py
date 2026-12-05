@@ -92,3 +92,12 @@ def test_inference_threads_follow_the_cpu_quota_unless_overridden(
 
     assert Settings(_env_file=None).inference_threads == 2
     assert Settings(_env_file=None, onnx_threads=1).inference_threads == 1
+
+
+def test_inference_threads_are_capped_because_small_models_stop_scaling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("provenance.core.config.available_cpus", lambda: 16)
+
+    assert Settings(_env_file=None).inference_threads == 4
+    assert Settings(_env_file=None, onnx_threads=8).inference_threads == 8

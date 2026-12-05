@@ -109,12 +109,15 @@ class Settings(BaseSettings):
     profiles_dir: Path = REPO_ROOT / "profiles"
     # Send OpenTelemetry spans to this OTLP/HTTP collector (e.g. http://collector:4318).
     otel_exporter_otlp_endpoint: str | None = None
-    # ONNX threads for the embedder and reranker. Unset means the CPUs this container may use.
+    # ONNX threads for the embedder and reranker. Unset means the CPUs this process may use, at
+    # most four: these small models stop scaling there, and several searches at once each running
+    # a full-width pool oversubscribe a big machine as badly as the host-core default does a small
+    # container.
     onnx_threads: int | None = None
 
     @property
     def inference_threads(self) -> int:
-        return self.onnx_threads or available_cpus()
+        return self.onnx_threads or min(available_cpus(), 4)
 
     @model_validator(mode="after")
     def _require_real_secret_in_production(self) -> Self:
