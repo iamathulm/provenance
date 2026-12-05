@@ -7,6 +7,8 @@ from typing import Literal, Self
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from provenance.core.cpu import available_cpus
+
 REPO_ROOT = Path(__file__).resolve().parents[5]
 DEV_SESSION_SECRET = "dev-only-insecure-session-secret-change-me"  # noqa: S105 - placeholder, rejected in production
 
@@ -78,6 +80,9 @@ class Settings(BaseSettings):
     # latency grows faster than linearly (dev grid in docs/eval-report.md).
     rerank_max_tokens: int = 384
     rerank_timeout_s: float = 3.0
+    # Rerank calls allowed in the worker at once (running plus waiting, timed-out ones included).
+    # Beyond this a search skips reranking and says so, instead of queueing behind CPU-bound work.
+    rerank_max_pending: int = 2
     # Load the models in the background at startup so the first search is fast. Tests turn it off.
     warm_models_on_start: bool = True
     # Run the ingestion worker inside the API process (the cloud's single container).
@@ -101,6 +106,12 @@ class Settings(BaseSettings):
     profiles_dir: Path = REPO_ROOT / "profiles"
     # Send OpenTelemetry spans to this OTLP/HTTP collector (e.g. http://collector:4318).
     otel_exporter_otlp_endpoint: str | None = None
+    # ONNX threads for the embedder and reranker. Unset means the CPUs this container may use.
+    onnx_threads: int | None = None
+
+    @property
+    def inference_threads(self) -> int:
+        return self.onnx_threads or available_cpus()
 
     @model_validator(mode="after")
     def _require_real_secret_in_production(self) -> Self:

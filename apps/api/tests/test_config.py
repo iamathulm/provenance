@@ -83,3 +83,12 @@ def test_qdrant_headers_are_empty_without_a_key() -> None:
     assert qdrant_headers(Settings(_env_file=None)) == {}
     keyed = Settings(_env_file=None, qdrant_api_key="k")
     assert qdrant_headers(keyed) == {"api-key": "k"}
+
+
+def test_inference_threads_follow_the_cpu_quota_unless_overridden(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("provenance.core.config.available_cpus", lambda: 2)
+
+    assert Settings(_env_file=None).inference_threads == 2
+    assert Settings(_env_file=None, onnx_threads=1).inference_threads == 1

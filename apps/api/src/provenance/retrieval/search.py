@@ -9,6 +9,7 @@ the request is marked degraded. Ablation modes (`dense`, `sparse`, `hybrid`) ski
 """
 
 import asyncio
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -175,6 +176,10 @@ class AuthorizeStage(Stage[_Work, _Work]):
         return data
 
 
+class RerankBusyError(Exception):
+    """The reranker already has as much queued work as it should take on."""
+
+
 class RerankStage(Stage[_Work, _Work]):
     """Cross-encoder rerank of the top fused candidates; falls back to fusion order."""
 
@@ -182,21 +187,42 @@ class RerankStage(Stage[_Work, _Work]):
     # One shared CPU worker: a timed-out rerank keeps running in its thread, so it must not hold
     # the default pool that embedding and SQL use. Calls still waiting are cancelled on timeout.
     _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="rerank")
+    # Calls handed to the worker and not finished, timed-out ones included: they still use the CPU.
+    _in_flight = 0
+    _in_flight_lock = threading.Lock()
 
-    def __init__(self, reranker: Reranker, candidates: int, timeout_s: float) -> None:
+    def __init__(
+        self, reranker: Reranker, candidates: int, timeout_s: float, max_pending: int
+    ) -> None:
         self._reranker = reranker
         self._candidates = candidates
         self.timeout_s = timeout_s
+        self._max_pending = max_pending
+
+    @classmethod
+    def in_flight(cls) -> int:
+        return cls._in_flight
+
+    @classmethod
+    def _finished(cls, _: object) -> None:
+        with cls._in_flight_lock:
+            cls._in_flight -= 1
 
     @override
     async def run(self, ctx: RequestContext, data: _Work) -> _Work:
+        # Behind a busy worker a search would wait out its timeout and still fall back, while the
+        # abandoned work piled up and starved everything else on one CPU. Fall back at once.
+        if self.in_flight() >= self._max_pending:
+            msg = "the reranker is busy"
+            raise RerankBusyError(msg)
         pool = data.authorized[: self._candidates]
-        scores = await asyncio.get_running_loop().run_in_executor(
-            self._executor,
-            self._reranker.score,
-            data.request.query,
-            [chunk.text for _, chunk, _ in pool],
+        with RerankStage._in_flight_lock:
+            RerankStage._in_flight += 1
+        job = self._executor.submit(
+            self._reranker.score, data.request.query, [chunk.text for _, chunk, _ in pool]
         )
+        job.add_done_callback(self._finished)
+        scores = await asyncio.wrap_future(job)
         ranked = sorted(zip(pool, scores, strict=True), key=lambda pair: -pair[1])
         data.reranked = [(c, chunk, doc, score) for (c, chunk, doc), score in ranked]
         data.rerank_mode = "flashrank"
@@ -221,7 +247,12 @@ class Searcher:
         self._embed = EmbedQueryStage(embedder)
         self._retrieve = RetrieveStage(index, settings.search_candidates)
         self._authorize = AuthorizeStage()
-        self._rerank = RerankStage(reranker, settings.rerank_candidates, settings.rerank_timeout_s)
+        self._rerank = RerankStage(
+            reranker,
+            settings.rerank_candidates,
+            settings.rerank_timeout_s,
+            settings.rerank_max_pending,
+        )
         self._pipeline = Pipeline(recorder)
 
     async def search(

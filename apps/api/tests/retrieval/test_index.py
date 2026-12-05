@@ -112,3 +112,19 @@ async def test_document_filter_narrows_both_branches(chunk_index: ChunkIndex) ->
 
     assert narrowed == []
     assert len(kept) == 1
+
+
+def test_fastembed_dense_model_gets_the_thread_budget(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    class RecordingModel:
+        def __init__(self, _name: str, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+    monkeypatch.setattr("fastembed.TextEmbedding", RecordingModel)
+
+    FastEmbedder(settings.model_copy(update={"onnx_threads": 3}))._dense_model()
+
+    assert seen["threads"] == 3

@@ -1,3 +1,5 @@
+import asyncio
+import threading
 import time
 import uuid
 from datetime import UTC, datetime
@@ -9,7 +11,13 @@ from provenance.core.context import RequestContext
 from provenance.documents.models import Document
 from provenance.observability.models import StageSpan
 from provenance.retrieval.rerank import Reranker
-from provenance.retrieval.search import Searcher, SearchMode, SearchRequest, SearchResult
+from provenance.retrieval.search import (
+    RerankStage,
+    Searcher,
+    SearchMode,
+    SearchRequest,
+    SearchResult,
+)
 from tests.ingest.harness import Harness
 from tests.retrieval.fakes import FailingReranker, FakeReranker
 
@@ -152,3 +160,41 @@ async def test_document_filter_and_empty_workspace(harness: Harness, db: AsyncSe
 
     assert empty.hits == []
     assert {hit.document.id for hit in narrowed.hits} == {lost_link}
+
+
+class GatedReranker:
+    """Blocks inside `score` until released, like a rerank that is hogging the one CPU worker."""
+
+    def __init__(self) -> None:
+        self.release = threading.Event()
+        self.entered = threading.Event()
+
+    def score(self, query: str, passages: list[str]) -> list[float]:  # noqa: ARG002 - protocol
+        self.entered.set()
+        assert self.release.wait(timeout=10)
+        return [1.0] * len(passages)
+
+
+async def test_a_busy_reranker_sheds_extra_searches_instead_of_queueing_them(
+    harness: Harness, db: AsyncSession
+) -> None:
+    await indexed(harness)
+    reranker = GatedReranker()
+    busy = searcher(harness, reranker, rerank_timeout_s=5.0, rerank_max_pending=1)
+    ctx = RequestContext(correlation_id="rerank-busy", workspace_id=harness.workspace_id)
+    request = SearchRequest("swap the battery pack")
+
+    holder = asyncio.create_task(busy.search(db, ctx, harness.workspace_id, request))
+    await asyncio.to_thread(reranker.entered.wait, 5)
+    started = time.perf_counter()
+    shed = await busy.search(db, ctx, harness.workspace_id, request)
+    waited = time.perf_counter() - started
+    reranker.release.set()
+    served = await holder
+
+    assert shed.rerank_mode == "rrf_fallback"
+    assert shed.hits
+    assert waited < 2.0  # not the 5 s timeout
+    assert served.rerank_mode == "flashrank"
+    while RerankStage.in_flight():
+        await asyncio.sleep(0.01)

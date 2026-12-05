@@ -24,8 +24,25 @@ class FlashRanker:
         self._model_name = settings.reranker_model
         self._cache_dir = str(settings.flashrank_cache_dir)
         self._max_tokens = settings.rerank_max_tokens
+        self._threads = settings.inference_threads
         self._ranker: Ranker | None = None
         self._load_lock = threading.Lock()  # concurrent first calls must not load twice
+
+    def _load(self, ranker_class: "type[Ranker]") -> "Ranker":
+        """FlashRank builds its ONNX session with default options, which on a CPU-limited
+        container means one thread per host core fighting over the quota; give it our budget."""
+        import onnxruntime as ort
+        from flashrank.Ranker import model_file_map
+
+        ranker = ranker_class(
+            model_name=self._model_name, cache_dir=self._cache_dir, max_length=self._max_tokens
+        )
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = self._threads
+        options.inter_op_num_threads = 1
+        model_path = ranker.model_dir / model_file_map[self._model_name]
+        ranker.session = ort.InferenceSession(str(model_path), sess_options=options)
+        return ranker
 
     def score(self, query: str, passages: list[str]) -> list[float]:
         from flashrank import Ranker, RerankRequest
@@ -34,11 +51,7 @@ class FlashRanker:
             return []
         with self._load_lock:
             if self._ranker is None:
-                self._ranker = Ranker(
-                    model_name=self._model_name,
-                    cache_dir=self._cache_dir,
-                    max_length=self._max_tokens,
-                )
+                self._ranker = self._load(Ranker)
         request = RerankRequest(
             query=query, passages=[{"id": i, "text": p} for i, p in enumerate(passages)]
         )
