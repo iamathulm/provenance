@@ -2,9 +2,9 @@ import { ArrowRight, FileSearch, FileUp, ListChecks, PenLine } from "lucide-reac
 import Link from "next/link";
 
 import { Reveal, RevealHeading } from "@/components/motion/reveal";
+import { GithubMark } from "@/components/ui/github-mark";
 
 import { HeroBackground } from "./landing/hero-background";
-import { LandingNav } from "./landing/landing-nav";
 import { ProductPreview } from "./landing/product-preview";
 
 const REPO = "https://github.com/iamathulm/provenance";
@@ -63,11 +63,6 @@ const TRADE_OFFS = [
 export default function Home() {
   return (
     <>
-      <header className="nav bg-canvas py-sm">
-        <div className="wrap">
-          <LandingNav />
-        </div>
-      </header>
       <main id="main" className="flex flex-col">
         <section aria-label="Introduction" className="relative isolate overflow-hidden bg-brand py-xxxl text-on-primary lg:py-section">
           <HeroBackground />
@@ -90,9 +85,10 @@ export default function Home() {
                 </Link>
                 <a
                   href={REPO}
-                  className="inline-flex h-12 items-center justify-center rounded-full bg-surface-card px-xl text-base font-semibold text-ink outline-none hover:bg-surface-bone focus-visible:ring-3 focus-visible:ring-on-primary focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
+                  className="inline-flex h-12 items-center justify-center gap-sm rounded-full bg-surface-card px-xl text-base font-semibold text-ink outline-none hover:bg-surface-bone focus-visible:ring-3 focus-visible:ring-on-primary focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                 >
-                  Read the code
+                  <GithubMark className="size-5" />
+                  View the Repo
                 </a>
               </div>
             </div>
@@ -100,13 +96,13 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-label="How a question is answered" className="section bg-surface-bone">
-          <div className="wrap flex flex-col gap-xl">
+        <section aria-label="How a question is answered" className="section bg-canvas">
+          <div className="wrap flex flex-col gap-xxl">
             <RevealHeading className="font-display text-4xl leading-none font-bold tracking-[-0.8px] sm:text-5xl sm:tracking-[-1px] text-ink">How a question is answered</RevealHeading>
             <Reveal>
               <ol className="grid gap-lg md:grid-cols-2 xl:grid-cols-4">
                 {STEPS.map(({ icon: Icon, title, body }) => (
-                  <li key={title} className="flex flex-col gap-md rounded-md bg-canvas p-xl">
+                  <li key={title} className="flex flex-col gap-md rounded-md border border-hairline bg-surface-card p-xl">
                     <Icon aria-hidden="true" className="size-6 text-ink" />
                     <h3 className="text-xl leading-[1.4] font-semibold tracking-[-0.3px] text-ink">{title}</h3>
                     <p className="text-base leading-[1.5] text-body">{body}</p>
@@ -117,9 +113,9 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-label="Measured on the test split" className="section">
-          <div className="wrap flex flex-col gap-xl">
-            <div className="flex max-w-[64ch] flex-col gap-md">
+        <section aria-label="Measured on the test split" className="section bg-surface-bone">
+          <div className="wrap flex flex-col gap-xxl">
+            <div className="flex max-w-[64ch] flex-col gap-lg">
               <RevealHeading className="font-display text-4xl leading-none font-bold tracking-[-0.8px] sm:text-5xl sm:tracking-[-1px] text-ink">Measured on the test split</RevealHeading>
               <p className="text-lg leading-[1.56] text-body">
                 On the test questions, Recall@5 is 0.81–0.92: the right passage usually lands in the top 5.
@@ -162,8 +158,8 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-label="Built on free tiers" className="section bg-surface-bone">
-          <div className="wrap flex flex-col gap-xl">
+        <section aria-label="Built on free tiers" className="section bg-surface-sand">
+          <div className="wrap flex flex-col gap-xxl">
             <RevealHeading className="font-display text-4xl leading-none font-bold tracking-[-0.8px] sm:text-5xl sm:tracking-[-1px] text-ink">Built on free tiers</RevealHeading>
             <Reveal>
               <ul className="grid gap-lg md:grid-cols-2 xl:grid-cols-4">

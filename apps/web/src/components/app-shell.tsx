@@ -1,14 +1,13 @@
 "use client";
 
-import { Activity, ChartColumn, FileText, Menu, MessageSquare, Search, Settings, UserRound, type LucideIcon } from "lucide-react";
+import { Activity, ChartColumn, FileText, Menu, MessageSquare, Search, Settings, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useOperator } from "@/lib/operator";
-import { useMe, useSignOut } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import type { Workspace } from "@/lib/workspaces";
 
@@ -54,19 +53,19 @@ function WorkspaceNav({ workspaceId, onNavigate }: { workspaceId: string; onNavi
   );
 }
 
-/** Authenticated frame: 60px nav bar, 240px bone sidebar (a sheet below 1024px), main region. */
+/**
+ * Authenticated frame under the site bar: a 240px bone sidebar (a sheet with its own menu button
+ * below 1024px, in a slim bar that names the workspace) and the main region.
+ */
 export function AppShell({ workspace, children }: { workspace: Workspace; children: ReactNode }) {
-  const router = useRouter();
-  const me = useMe();
-  const signOut = useSignOut();
   const [open, setOpen] = useState(false);
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="flex h-[60px] shrink-0 items-center gap-sm border-b border-hairline bg-canvas px-md sm:gap-md sm:px-lg">
+      <div className="flex h-11 shrink-0 items-center gap-sm border-b border-hairline bg-canvas px-md lg:hidden">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="icon" className="lg:hidden" aria-label="Open navigation">
+            <Button variant="icon" aria-label="Open navigation">
               <Menu aria-hidden="true" />
             </Button>
           </SheetTrigger>
@@ -76,39 +75,11 @@ export function AppShell({ workspace, children }: { workspace: Workspace; childr
             <WorkspaceNav workspaceId={workspace.id} onNavigate={() => setOpen(false)} />
           </SheetContent>
         </Sheet>
-        <Link
-          href="/workspaces"
-          className="inline-flex min-h-11 items-center font-display text-xl font-bold tracking-[-0.3px] text-ink outline-none focus-visible:ring-3 focus-visible:ring-ring"
-        >
-          Provenance
-        </Link>
-        <span aria-hidden="true" className="hidden text-stone sm:inline">
-          /
-        </span>
-        <span className="hidden min-w-0 truncate text-sm font-semibold text-charcoal sm:inline">{workspace.name}</span>
-        <div className="ml-auto flex shrink-0 items-center gap-md">
-          <Link
-            href="/account"
-            aria-label="Account"
-            title={me.data?.email}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-sm rounded-full text-sm text-charcoal underline-offset-4 outline-none hover:text-ink hover:underline focus-visible:ring-3 focus-visible:ring-ring md:justify-start"
-          >
-            <UserRound aria-hidden="true" className="size-5 md:hidden" />
-            <span className="hidden md:inline">{me.data?.email}</span>
-          </Link>
-          {/* On phones Sign out lives on the Account page: the bar fits 320px with the account icon. */}
-          <Button
-            variant="ghost"
-            className="hidden sm:inline-flex"
-            busy={signOut.isPending}
-            onClick={() => signOut.mutate(undefined, { onSettled: () => router.replace("/sign-in") })}
-          >
-            Sign out
-          </Button>
-        </div>
-      </header>
+        <span className="min-w-0 truncate text-sm font-semibold text-charcoal">{workspace.name}</span>
+      </div>
       <div className="flex flex-1">
         <aside className="hidden w-[240px] shrink-0 border-r border-hairline bg-surface-bone lg:block">
+          <p className="truncate px-xl pt-xl text-sm font-semibold text-charcoal">{workspace.name}</p>
           <WorkspaceNav workspaceId={workspace.id} />
         </aside>
         <main id="main" className="min-w-0 flex-1">

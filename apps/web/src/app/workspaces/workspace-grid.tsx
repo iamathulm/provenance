@@ -26,6 +26,7 @@ export function WorkspaceGrid() {
   const profiles = useProfiles();
   const me = useMe();
   const [creating, setCreating] = useState(false);
+  const demo = isDemoUser(me.data?.email);
   const profileName = (name: string) =>
     profiles.data?.find((p) => p.name === name)?.display_name ?? name;
 
@@ -39,17 +40,26 @@ export function WorkspaceGrid() {
           {me.data ? (
             <p className="flex items-center gap-sm text-base text-charcoal">
               <Lock aria-hidden="true" className="size-4" />
-              {isDemoUser(me.data.email)
+              {demo
                 ? "Demo workspaces are shared with everyone trying the demo."
                 : "Workspaces are private to you."}
             </p>
           ) : null}
         </div>
         <div className="flex flex-col gap-xs sm:items-end">
-          <StarButton tone="primary" onClick={() => setCreating(true)} disabled={!online}>
-            Create workspace
-          </StarButton>
-          {!online ? (
+          {demo ? (
+            <Link
+              href={`/sign-in?next=${encodeURIComponent("/workspaces")}&reason=create`}
+              className="inline-flex h-12 items-center justify-center rounded-full bg-primary px-xl text-base font-semibold text-on-primary outline-none hover:bg-primary-pressed focus-visible:ring-3 focus-visible:ring-ring"
+            >
+              Sign in to create a workspace
+            </Link>
+          ) : (
+            <StarButton tone="primary" onClick={() => setCreating(true)} disabled={!online}>
+              Create workspace
+            </StarButton>
+          )}
+          {!online && !demo ? (
             <p className="text-sm text-mute">Creating a workspace is paused while you&apos;re offline.</p>
           ) : null}
         </div>

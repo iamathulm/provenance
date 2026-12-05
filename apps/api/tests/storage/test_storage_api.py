@@ -11,12 +11,13 @@ from provenance.core.errors import PayloadTooLargeError
 from provenance.storage.models import StoredFile
 from provenance.storage.service import put_file
 from provenance.workspaces.models import Workspace
+from tests.accounts import register_and_sign_in
 
 CONTENT = b"%PDF-1.7 quarterly report bytes \x00\x01"
 
 
-async def sign_in_with_workspace(client: AsyncClient, account: str = "primary") -> uuid.UUID:
-    await client.post("/v1/auth/demo-login", json={"account": account})
+async def sign_in_with_workspace(client: AsyncClient, account: str = "maya") -> uuid.UUID:
+    await register_and_sign_in(client, account)
     created = await client.post("/v1/workspaces", json={"name": f"{account} KB"})
     return uuid.UUID(created.json()["id"])
 

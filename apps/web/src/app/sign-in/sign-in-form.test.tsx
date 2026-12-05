@@ -85,6 +85,62 @@ describe("SignInForm", () => {
 
     expect(screen.queryByRole("button", { name: "Continue as demo user" })).toBeNull();
   });
+
+  it("explains why a visitor was sent here to create a workspace", () => {
+    mockApi({});
+    renderWithQuery(<SignInForm next="/workspaces" reason="create" />);
+
+    expect(
+      screen.getByText("The demo workspaces are shared. Sign in or create an account to make your own."),
+    ).toBeDefined();
+  });
+
+  it("creates an account and goes to the requested page", async () => {
+    let sent: unknown;
+    mockApi({
+      "POST /v1/auth/register": async (request) => {
+        sent = await request.json();
+        return json(201, { id: "u-2", email: "maya@example.com", display_name: "Maya" });
+      },
+    });
+    renderWithQuery(<SignInForm next="/workspaces" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Maya" } });
+    fill("maya@example.com", "a long enough password");
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/workspaces"));
+    expect(sent).toEqual({ email: "maya@example.com", password: "a long enough password", display_name: "Maya" });
+  });
+
+  it("shows the server's message when too many accounts were created, and keeps what was typed", async () => {
+    mockApi({
+      "POST /v1/auth/register": () =>
+        apiError(429, "rate_limited", "Too many accounts created from this connection. Try again in an hour."),
+    });
+    renderWithQuery(<SignInForm next={null} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Maya" } });
+    fill("maya@example.com", "a long enough password");
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Too many accounts created");
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Maya");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("can switch back from creating an account to signing in", () => {
+    mockApi({});
+    renderWithQuery(<SignInForm next={null} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+    fireEvent.click(screen.getByRole("button", { name: "I already have an account" }));
+
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+  });
 });
 
 describe("safeNext", () => {

@@ -273,6 +273,28 @@ describe("Composer", () => {
   });
 });
 
+describe("Telling turns apart", () => {
+  it("outlines the visitor's question and spaces turns well apart", async () => {
+    chat(sse([]), [ASKED, message({})]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    const question = await screen.findByText(ASKED.content);
+
+    expect(question.className).toContain("border-hairline-strong");
+    expect(screen.getByRole("region", { name: "Conversation" }).className).toContain("gap-xxxl");
+  });
+
+  it("leaves room under an answer and its feedback buttons", async () => {
+    chat(sse([]), [ASKED, message({})]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    const answer = await screen.findByRole("article", { name: "Answer" });
+
+    expect(answer.className).toContain("gap-lg");
+    expect(answer.className).toContain("pb-lg");
+  });
+});
+
 describe("Streaming answers", () => {
   it("announces stages, streams text, then shows the cited answer", async () => {
     chat(sse([["stage", { stage: "searching" }], ["token", { text: "Land within 90 seconds [S1]." }], ["final", message({})]]));

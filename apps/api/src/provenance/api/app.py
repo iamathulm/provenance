@@ -13,7 +13,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 
 from provenance.api.v1 import router as v1_router
-from provenance.auth.rate_limit import LoginRateLimiter
+from provenance.auth.rate_limit import LoginRateLimiter, RegisterRateLimiter
 from provenance.conversations.limits import QuestionRateLimiter
 from provenance.core.config import Settings, get_settings
 from provenance.core.errors import register_error_handlers
@@ -114,6 +114,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Provenance API", version=APP_VERSION, lifespan=lifespan)
     app.state.settings = resolved
     app.state.login_limiter = LoginRateLimiter()
+    app.state.register_limiter = RegisterRateLimiter(
+        resolved.register_per_ip_hour, resolved.register_total_hour
+    )
     app.state.question_limiter = QuestionRateLimiter(
         resolved.questions_per_minute, resolved.questions_per_hour
     )

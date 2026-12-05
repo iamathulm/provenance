@@ -1,11 +1,13 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 // WebGL is not available in jsdom: the particle field is checked in the browser.
-vi.mock("@/components/bits/Particles", () => ({ default: () => <canvas data-testid="particles" /> }));
+vi.mock("@/components/bits/Particles", () => ({
+  default: ({ field }: { field?: boolean }) => <canvas data-testid="particles" data-field={String(field)} />,
+}));
 
 import Home from "./page";
 
@@ -82,6 +84,25 @@ describe("Landing page", () => {
     expect(preview.textContent).toContain("runbook-battery-fault.txt");
   });
 
+  it("links the repository from the hero as View the Repo, with the GitHub mark", () => {
+    render(<Home />);
+    const hero = screen.getByRole("region", { name: "Introduction" });
+
+    const link = within(hero).getByRole("link", { name: "View the Repo" });
+
+    expect(link.getAttribute("href")).toBe("https://github.com/iamathulm/provenance");
+    expect(link.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+    expect(screen.queryByText("Read the code")).toBeNull();
+  });
+
+  it("changes the background from one section to the next", () => {
+    const { container } = render(<Home />);
+    const sections = [...container.querySelectorAll("main > section")];
+    const surface = (el: Element) => el.className.split(" ").find((name) => /^bg-(brand|canvas|surface-bone|surface-sand|surface-dark)$/.test(name))?.slice(3);
+
+    expect(sections.map(surface)).toEqual(["brand", "canvas", "surface-bone", "surface-sand", "surface-dark"]);
+  });
+
   it("keeps one orange element on the page", () => {
     const { container } = render(<Home />);
 
@@ -128,28 +149,13 @@ describe("Landing page", () => {
     expect(source).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
 
-  it("opens the header menu as cards with real links and closes it with Escape", async () => {
-    render(<Home />);
-    const toggle = screen.getByRole("button", { expanded: false });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-
-    fireEvent.click(toggle);
-
-    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
-    const menu = screen.getByRole("navigation", { name: "Site" });
-    expect(within(menu).getByRole("link", { name: "Evaluation report" }).getAttribute("href")).toContain("docs/eval-report.md");
-    expect(within(menu).getByRole("link", { name: "Source on GitHub" }).getAttribute("href")).toContain("github.com");
-
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
-  });
-
   it("draws the calm particle field behind the hero, hidden from assistive tech", async () => {
     render(<Home />);
     const hero = screen.getByRole("region", { name: "Introduction" });
 
     const field = await within(hero).findByTestId("particles");
     expect(field.closest("[aria-hidden=true]")).not.toBeNull();
+    expect(field.getAttribute("data-field")).toBe("true"); // spread across the hero, not a ball in its middle
   });
 
   it("reveals section headings and bodies as they scroll in", () => {

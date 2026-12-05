@@ -11,7 +11,7 @@ Grounded, cited answers over private document workspaces — a production-style 
 **https://provenance-gold.vercel.app**: choose **Continue as demo user**. Two workspaces are already loaded (21 company files, 8 research papers); ask a question and open the source behind any sentence.
 
 - **The first visit after a quiet spell usually takes under half a minute** (12–30 s measured). The free server sleeps when unused and a banner says "Starting the demo server…" while it wakes.
-- **It is a shared demo account:** anyone using the demo sees the same workspaces. Don't upload private documents. The demo files are read-only, and visitors' conversations (after 2 hours idle) and uploads (after 24 hours) are cleared automatically.
+- **It is a shared demo account:** anyone using the demo sees the same workspaces and uploaded files, so don't upload private documents. Each visit's conversations are its own: another visitor never sees them, and they are cleared after 2 hours idle (uploads after 24 hours). The demo files are read-only. To make workspaces of your own, create an account from the sign-in page.
 - **Answers use a free model quota** shared by every visitor; if it is busy, wait a few seconds and ask again. Search and sources always work.
 - The badge above shows whether the last scheduled check of the live site passed. It runs on free tiers only (Vercel, Azure Container Apps, Neon, Qdrant Cloud); see [docs/budget.md](docs/budget.md) and [docs/deploy.md](docs/deploy.md).
 

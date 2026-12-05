@@ -2,10 +2,11 @@ from collections.abc import Callable
 
 from httpx import AsyncClient, Response
 
+from tests.accounts import register_and_sign_in
 
-async def sign_in(client: AsyncClient, account: str = "primary") -> None:
-    response = await client.post("/v1/auth/demo-login", json={"account": account})
-    assert response.status_code == 200
+
+async def sign_in(client: AsyncClient, account: str = "maya") -> None:
+    await register_and_sign_in(client, account)
 
 
 async def create(client: AsyncClient, name: str, profile: str = "company") -> Response:

@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { TARGETS, verdict } from "./targets";
+import { shortVerdict, TARGETS, verdict } from "./targets";
+
+describe("shortVerdict", () => {
+  it.each([
+    ["met", "recall_at_5", { label: "Meets target", detail: "0.80" }],
+    ["below_within_noise", "faithfulness", { label: "Below target", detail: "0.85 · within noise" }],
+    ["below", "mrr_at_10", { label: "Below target", detail: "0.65" }],
+  ] as const)("says %s for %s briefly", (result, key, expected) => {
+    expect(shortVerdict(result, TARGETS[key])).toEqual(expected);
+  });
+
+  it("reads a maximum target as at most, and calls a miss a miss", () => {
+    expect(shortVerdict("met", TARGETS.false_abstention_rate)).toEqual({ label: "Meets target", detail: "at most 0.10" });
+    expect(shortVerdict("below", TARGETS.false_abstention_rate)).toEqual({ label: "Misses target", detail: "at most 0.10" });
+  });
+});
 
 const metric = (mean: number, low: number, high: number) => ({ mean, ci_low: low, ci_high: high, n: 10 });
 
