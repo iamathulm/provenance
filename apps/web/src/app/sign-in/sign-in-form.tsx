@@ -8,96 +8,163 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/errors";
 import { useOnline } from "@/lib/online";
-import { safeNext, useDemoSignIn, useSignIn } from "@/lib/session";
+import { safeNext, useDemoSignIn, useRegister, useSignIn } from "@/lib/session";
 
-function failure(error: unknown): string {
+function signInFailure(error: unknown): string {
   if (error instanceof ApiError && (error.status === 401 || error.status === 422)) {
     return "Email or password is incorrect."; // same words whether or not the account exists
   }
-  if (error instanceof ApiError && error.status === 429) return error.message;
   return error instanceof ApiError ? error.message : "Sign-in failed. Try again.";
 }
 
-export function SignInForm({ next }: { next: string | null }) {
+function registerFailure(error: unknown): string {
+  if (error instanceof ApiError && error.status === 422) {
+    return "Check the email address and use a password of at least 10 characters.";
+  }
+  return error instanceof ApiError ? error.message : "The account could not be created. Try again.";
+}
+
+type Props = { next: string | null; reason?: string | null };
+
+export function SignInForm({ next, reason = null }: Props) {
   const router = useRouter();
   const online = useOnline();
   const signIn = useSignIn();
+  const register = useRegister();
   const demo = useDemoSignIn();
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const nameId = useId();
   const emailId = useId();
   const passwordId = useId();
-  const busy = signIn.isPending || demo.isPending;
-  const error = signIn.error ?? demo.error;
+  const busy = signIn.isPending || register.isPending || demo.isPending;
+  const failed = creating ? register.error : (signIn.error ?? demo.error);
   const destination = safeNext(next);
   // A reviewer on the live demo wants the demo button: it is the one primary action there.
   const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
+  function switchMode() {
+    signIn.reset();
+    register.reset();
+    demo.reset();
+    setCreating(!creating);
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     demo.reset();
-    signIn.mutate({ email, password }, { onSuccess: () => router.replace(destination) });
+    if (creating) {
+      register.mutate(
+        { email, password, display_name: name.trim() },
+        { onSuccess: () => router.replace(destination) },
+      );
+    } else {
+      signIn.mutate({ email, password }, { onSuccess: () => router.replace(destination) });
+    }
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-lg" noValidate>
-      {error ? (
-        <p
-          role="alert"
-          className="flex items-start gap-sm rounded-md border border-badge-error bg-surface-error px-lg py-md text-sm text-badge-error"
-        >
-          <CircleAlert aria-hidden="true" className="mt-xxs size-4 shrink-0" />
-          {failure(error)}
+    <>
+      <h1 className="font-display text-5xl leading-none font-bold tracking-[-1px] text-ink">
+        {creating ? "Create an account" : "Sign in"}
+      </h1>
+      <p className="mt-md mb-xl text-lg leading-[1.56] font-semibold text-body">
+        {creating
+          ? "Make workspaces of your own: only you can see their documents and conversations."
+          : "Ask questions of your own documents and check every answer against its source."}
+      </p>
+      {reason === "create" && !creating ? (
+        <p className="mb-lg rounded-md bg-surface-bone px-lg py-md text-sm text-body">
+          The demo workspaces are shared. Sign in or create an account to make your own.
         </p>
       ) : null}
-      <div className="flex flex-col gap-sm">
-        <label htmlFor={emailId} className="text-sm font-semibold text-ink">
-          Email
-        </label>
-        <Input
-          id={emailId}
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          disabled={busy}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-      </div>
-      <div className="flex flex-col gap-sm">
-        <label htmlFor={passwordId} className="text-sm font-semibold text-ink">
-          Password
-        </label>
-        <Input
-          id={passwordId}
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          disabled={busy}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </div>
-      <Button type="submit" variant={demoMode ? "dark" : "primary"} busy={signIn.isPending} disabled={!online || busy}>
-        Sign in
-      </Button>
-      {demoMode ? (
+      <form onSubmit={submit} className="flex flex-col gap-lg" noValidate>
+        {failed ? (
+          <p
+            role="alert"
+            className="flex items-start gap-sm rounded-md border border-badge-error bg-surface-error px-lg py-md text-sm text-badge-error"
+          >
+            <CircleAlert aria-hidden="true" className="mt-xxs size-4 shrink-0" />
+            {creating ? registerFailure(failed) : signInFailure(failed)}
+          </p>
+        ) : null}
+        {creating ? (
+          <div className="flex flex-col gap-sm">
+            <label htmlFor={nameId} className="text-sm font-semibold text-ink">
+              Name
+            </label>
+            <Input
+              id={nameId}
+              autoComplete="name"
+              required
+              maxLength={120}
+              value={name}
+              disabled={busy}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+        ) : null}
+        <div className="flex flex-col gap-sm">
+          <label htmlFor={emailId} className="text-sm font-semibold text-ink">
+            Email
+          </label>
+          <Input
+            id={emailId}
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            disabled={busy}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-sm">
+          <label htmlFor={passwordId} className="text-sm font-semibold text-ink">
+            Password
+          </label>
+          <Input
+            id={passwordId}
+            type="password"
+            autoComplete={creating ? "new-password" : "current-password"}
+            required
+            minLength={creating ? 10 : undefined}
+            value={password}
+            disabled={busy}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          {creating ? <p className="text-xs text-charcoal">At least 10 characters.</p> : null}
+        </div>
         <Button
-          type="button"
-          variant="primary"
-          busy={demo.isPending}
+          type="submit"
+          variant={demoMode && !creating ? "dark" : "primary"}
+          busy={signIn.isPending || register.isPending}
           disabled={!online || busy}
-          onClick={() => {
-            signIn.reset();
-            demo.mutate(undefined, { onSuccess: () => router.replace(destination) });
-          }}
         >
-          Continue as demo user
+          {creating ? "Create account" : "Sign in"}
         </Button>
-      ) : null}
-      {!online ? (
-        <p className="text-sm text-mute">Sign-in is paused while you&apos;re offline.</p>
-      ) : null}
-    </form>
+        {demoMode && !creating ? (
+          <Button
+            type="button"
+            variant="primary"
+            busy={demo.isPending}
+            disabled={!online || busy}
+            onClick={() => {
+              signIn.reset();
+              demo.mutate(undefined, { onSuccess: () => router.replace(destination) });
+            }}
+          >
+            Continue as demo user
+          </Button>
+        ) : null}
+        <Button type="button" variant="ghost" disabled={busy} onClick={switchMode}>
+          {creating ? "I already have an account" : "Create an account"}
+        </Button>
+        {!online ? (
+          <p className="text-sm text-mute">Sign-in is paused while you&apos;re offline.</p>
+        ) : null}
+      </form>
+    </>
   );
 }

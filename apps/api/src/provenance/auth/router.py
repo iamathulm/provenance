@@ -74,6 +74,9 @@ async def _start_session(request: Request, response: Response, db: DbSession, us
 async def register(
     body: RegisterIn, request: Request, response: Response, db: DbSession
 ) -> UserOut:
+    settings: Settings = request.app.state.settings
+    ip = client_ip(request, frozenset(settings.trusted_proxies), settings.forwarded_hops)
+    request.app.state.register_limiter.check_and_record(ip)
     user = await register_user(db, body.email, body.password, body.display_name)
     await _start_session(request, response, db, user)
     return UserOut.model_validate(user)

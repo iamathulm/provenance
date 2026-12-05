@@ -27,7 +27,7 @@ from provenance.answers.pipeline import (
     TokenEvent,
 )
 from provenance.api.dependencies import AppSettings
-from provenance.auth.dependencies import CurrentUser
+from provenance.auth.dependencies import CurrentUser, SessionId
 from provenance.conversations.cache import (
     CACHE_NOTICE,
     CACHEABLE_STATUSES,
@@ -216,25 +216,33 @@ def _answerer(request: Request, settings: Settings) -> Answerer:
 
 @router.post("/conversations", status_code=status.HTTP_201_CREATED)
 async def create(
-    body: ConversationIn, workspace: OwnedWorkspace, user: CurrentUser, db: DbSession
+    body: ConversationIn,
+    workspace: OwnedWorkspace,
+    user: CurrentUser,
+    session_id: SessionId,
+    db: DbSession,
 ) -> ConversationOut:
-    return _conversation_out(await create_conversation(db, workspace, user, body.title))
+    return _conversation_out(await create_conversation(db, workspace, user, session_id, body.title))
 
 
 @router.get("/conversations")
 async def list_all(
-    workspace: OwnedWorkspace, user: CurrentUser, db: DbSession
+    workspace: OwnedWorkspace, user: CurrentUser, session_id: SessionId, db: DbSession
 ) -> list[ConversationOut]:
-    conversations = await list_conversations(db, workspace, user)
+    conversations = await list_conversations(db, workspace, user, session_id)
     counts = await count_messages(db, [c.id for c in conversations])
     return [_conversation_out(c, counts.get(c.id, 0)) for c in conversations]
 
 
 @router.get("/conversations/{conversation_id}/messages")
 async def messages(
-    conversation_id: uuid.UUID, workspace: OwnedWorkspace, user: CurrentUser, db: DbSession
+    conversation_id: uuid.UUID,
+    workspace: OwnedWorkspace,
+    user: CurrentUser,
+    session_id: SessionId,
+    db: DbSession,
 ) -> list[MessageOut]:
-    conversation = await get_conversation(db, workspace, user, conversation_id)
+    conversation = await get_conversation(db, workspace, user, session_id, conversation_id)
     ratings = await ratings_by_message(db, conversation, user)
     return [_message_out(m, ratings.get(m.id)) for m in await list_messages(db, conversation)]
 
@@ -246,9 +254,10 @@ async def feedback(
     body: FeedbackIn,
     workspace: OwnedWorkspace,
     user: CurrentUser,
+    session_id: SessionId,
     db: DbSession,
 ) -> FeedbackOut:
-    conversation = await get_conversation(db, workspace, user, conversation_id)
+    conversation = await get_conversation(db, workspace, user, session_id, conversation_id)
     saved = await set_feedback(db, conversation, user, message_id, body.rating, body.comment)
     return FeedbackOut(message_id=saved.message_id, rating=body.rating, comment=saved.comment)
 
@@ -264,10 +273,11 @@ async def ask(
     request: Request,
     workspace: OwnedWorkspace,
     user: CurrentUser,
+    session_id: SessionId,
     db: DbSession,
     settings: AppSettings,
 ) -> StreamingResponse:
-    conversation = await get_conversation(db, workspace, user, conversation_id)
+    conversation = await get_conversation(db, workspace, user, session_id, conversation_id)
     request.app.state.question_limiter.check_and_record(user.id)
     ctx = RequestContext(correlation_id_var.get(), user_id=user.id, workspace_id=workspace.id)
     answerer = _answerer(request, settings)

@@ -5,6 +5,7 @@ from httpx import AsyncClient
 
 from provenance.core.config import Settings
 from provenance.profiles.loader import ProfileConfigError, load_profiles
+from tests.accounts import register_and_sign_in
 
 
 def test_shipped_profiles_load(settings: Settings) -> None:
@@ -62,7 +63,7 @@ async def test_profiles_endpoint_lists_loaded_profiles(client: AsyncClient) -> N
 
 
 async def test_workspace_profile_must_be_loaded(client: AsyncClient) -> None:
-    await client.post("/v1/auth/demo-login", json={"account": "primary"})
+    await register_and_sign_in(client)
 
     unknown = await client.post("/v1/workspaces", json={"name": "KB", "profile": "legal"})
     known = await client.post("/v1/workspaces", json={"name": "KB", "profile": "research"})

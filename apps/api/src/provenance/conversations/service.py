@@ -5,10 +5,11 @@ import itertools
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from provenance.answers.pipeline import Answer, Exchange
+from provenance.auth.demo import is_demo_user
 from provenance.auth.models import User
 from provenance.conversations.models import Conversation, Message
 from provenance.core.errors import AppError, NotFoundError
@@ -26,12 +27,22 @@ class SourceRevokedError(AppError):
     code = "source_revoked"
 
 
+def _visible_to(user: User, session_id: uuid.UUID) -> ColumnElement[bool]:
+    """Own conversations only. The demo account is shared by every visitor, so a demo user is
+    further limited to what their own session started; regular users keep their whole history."""
+    mine = Conversation.user_id == user.id
+    return and_(mine, Conversation.session_id == session_id) if is_demo_user(user) else mine
+
+
 async def create_conversation(
-    db: AsyncSession, workspace: Workspace, user: User, title: str | None
+    db: AsyncSession, workspace: Workspace, user: User, session_id: uuid.UUID, title: str | None
 ) -> Conversation:
     conversation = Conversation(
         workspace_id=workspace.id,
         user_id=user.id,
+        # Only the shared demo account is scoped to a session (and goes with it); a regular
+        # user's history must outlive any one login.
+        session_id=session_id if is_demo_user(user) else None,
         title=redact((title or "New conversation").strip())[:_TITLE_CHARS] or "New conversation",
     )
     db.add(conversation)
@@ -40,11 +51,11 @@ async def create_conversation(
 
 
 async def list_conversations(
-    db: AsyncSession, workspace: Workspace, user: User
+    db: AsyncSession, workspace: Workspace, user: User, session_id: uuid.UUID
 ) -> list[Conversation]:
     rows = await db.scalars(
         select(Conversation)
-        .where(Conversation.workspace_id == workspace.id, Conversation.user_id == user.id)
+        .where(Conversation.workspace_id == workspace.id, _visible_to(user, session_id))
         .order_by(Conversation.created_at.desc())
     )
     return list(rows)
@@ -63,13 +74,17 @@ async def count_messages(
 
 
 async def get_conversation(
-    db: AsyncSession, workspace: Workspace, user: User, conversation_id: uuid.UUID
+    db: AsyncSession,
+    workspace: Workspace,
+    user: User,
+    session_id: uuid.UUID,
+    conversation_id: uuid.UUID,
 ) -> Conversation:
     conversation = await db.scalar(
         select(Conversation).where(
             Conversation.id == conversation_id,
             Conversation.workspace_id == workspace.id,
-            Conversation.user_id == user.id,
+            _visible_to(user, session_id),
         )
     )
     if conversation is None:

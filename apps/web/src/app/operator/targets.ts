@@ -30,10 +30,10 @@ export function verdict(metric: EvalMetric, target: Target): Verdict {
   return metric.ci_low <= target.value ? "below_within_noise" : "below";
 }
 
-/** The sentence shown under a score, e.g. "Below our target (0.85), within noise". */
-export function describeVerdict(result: Verdict, target: Target): string {
+/** The short status shown under a score: a label and the target, e.g. "Below target" / "0.85 · within noise". */
+export function shortVerdict(result: Verdict, target: Target): { label: string; detail: string } {
   const value = target.direction === "max" ? `at most ${target.value.toFixed(2)}` : target.value.toFixed(2);
-  if (result === "met") return `Meets our target (${value})`;
-  const miss = target.direction === "max" ? "Misses our target" : "Below our target";
-  return result === "below_within_noise" ? `${miss} (${value}), within noise` : `${miss} (${value})`;
+  if (result === "met") return { label: "Meets target", detail: value };
+  const label = target.direction === "max" ? "Misses target" : "Below target";
+  return { label, detail: result === "below_within_noise" ? `${value} · within noise` : value };
 }
