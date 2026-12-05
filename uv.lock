@@ -1777,7 +1777,7 @@ requires-dist = [
     { name = "python-pptx", specifier = ">=1.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "qdrant-client", specifier = ">=1.20" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.9" },
     { name = "sqlglot", specifier = ">=30.35" },
     { name = "structlog", specifier = ">=26.1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.55.0" },
