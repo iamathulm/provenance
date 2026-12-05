@@ -121,11 +121,14 @@ def render_report(summaries: dict[Kind, LoadSummary], meta: ReportMeta) -> str:
         verdict = _verdict(found.p95_ms, SEARCH_P95_TARGET_MS)
         lines.append(f"- Search p95 {found.p95_ms:,.0f} ms against 3,000 ms: **{verdict}**.")
     if (a := summaries.get("answer")) is not None:
-        verdict = _verdict(a.ttft_p95_ms, FIRST_TOKEN_P95_TARGET_MS)
-        lines.append(
-            f"- First answer token p95 {a.ttft_p95_ms:,.0f} ms (p50 {a.ttft_p50_ms:,.0f} ms, "
-            f"{a.ttft_n} of {a.ok} answers streamed) against 8,000 ms: **{verdict}**."
-        )
+        if a.ttft_n == 0:
+            lines.append("- First answer token: **not measured**, no answer streamed.")
+        else:
+            verdict = _verdict(a.ttft_p95_ms, FIRST_TOKEN_P95_TARGET_MS)
+            lines.append(
+                f"- First answer token p95 {a.ttft_p95_ms:,.0f} ms (p50 {a.ttft_p50_ms:,.0f} ms, "
+                f"{a.ttft_n} of {a.ok} answers streamed) against 8,000 ms: **{verdict}**."
+            )
     lines.append("")
     return "\n".join(lines)
 

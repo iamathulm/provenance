@@ -113,3 +113,10 @@ async def test_think_time_separates_one_users_requests(app: FastAPI) -> None:
 
     assert len(samples) == 3
     assert time.perf_counter() - started >= 0.6  # two pauses, none after the last request
+
+
+def test_a_phase_with_no_streamed_answer_is_not_called_met() -> None:
+    report = render_report(summarize([answer(0.0, None, status="rate_limited")]), META)
+
+    assert "not measured" in report
+    assert "**met**" not in report
