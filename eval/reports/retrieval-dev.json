@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "created_at": "2026-11-28T13:50:57+00:00",
-    "git_sha": "1eb85f63725e5aab5316cfc78c6e71758196f3ac",
+    "created_at": "2026-12-05T14:33:20+00:00",
+    "git_sha": "18ce838301d187ed7f43314f93ec2ddd01756b9f",
     "golden_sha256": {
       "company/dev": "81a215ce3203eaeaf4613be6f1ce9558b8c3eb9dd5c71e81b674ae52d48f3308",
       "research/dev": "7088449db12957b8a069ca63308becba8ac3f9097e2a088d2c641e37192dd936"
@@ -18,7 +18,7 @@
     "settings": {
       "search_candidates": 40,
       "rerank_candidates": 20,
-      "rerank_max_tokens": 384,
+      "rerank_max_tokens": 320,
       "embedding_query_prefix": "Represent this sentence for searching relevant passages: "
     }
   },
@@ -33,7 +33,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 411.3908000290394,
+          "latency_ms": 423.24719997122884,
           "top_files": [
             "runbook-battery-fault.txt",
             "runbook-battery-fault.txt",
@@ -54,7 +54,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 21.60169999115169,
+          "latency_ms": 43.12420007772744,
           "top_files": [
             "travel-and-expense-policy.pdf",
             "support-tickets-q3-2026.csv",
@@ -75,7 +75,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 23.357099969871342,
+          "latency_ms": 55.82979996688664,
           "top_files": [
             "employee-handbook.pdf",
             "employee-handbook.pdf",
@@ -96,7 +96,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 25.36950004287064,
+          "latency_ms": 54.033600026741624,
           "top_files": [
             "harrier-mini-product-specification.docx",
             "harrier-mini-product-specification.docx",
@@ -118,7 +118,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 25.041199987754226,
+          "latency_ms": 51.69699992984533,
           "top_files": [
             "employee-handbook.pdf",
             "employee-handbook.pdf",
@@ -139,7 +139,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "table",
-          "latency_ms": 23.689899942837656,
+          "latency_ms": 47.361599979922175,
           "top_files": [
             "information-security-policy.pdf",
             "it-onboarding-checklist.txt",
@@ -161,7 +161,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 25.28659999370575,
+          "latency_ms": 54.522099904716015,
           "top_files": [
             "runbook-lost-link.txt",
             "groundlink-4-2-release-notes.docx",
@@ -182,7 +182,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 24.39010003581643,
+          "latency_ms": 66.36420008726418,
           "top_files": [
             "q3-2026-business-review.pptx",
             "postmortem-2026-08-14-telemetry-outage.txt",
@@ -203,7 +203,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 26.432599988766015,
+          "latency_ms": 40.45649990439415,
           "top_files": [
             "postmortem-2026-06-firmware-rollback.txt",
             "harrier-mini-product-specification.docx",
@@ -224,7 +224,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 24.487499962560833,
+          "latency_ms": 39.18990003876388,
           "top_files": [
             "vendor-onboarding-guide.docx",
             "vendor-onboarding-guide.docx",
@@ -245,7 +245,7 @@
           "category": "factual",
           "route_expected": "both",
           "route_predicted": "docs",
-          "latency_ms": 24.542400031350553,
+          "latency_ms": 52.01770015992224,
           "top_files": [
             "sentinel-dock-launch-plan.pptx",
             "sentinel-dock-launch-plan.pptx",
@@ -266,7 +266,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 25.251299957744777,
+          "latency_ms": 52.31189983896911,
           "top_files": [
             "talon-x2-product-specification.docx",
             "talon-x2-product-specification.docx",
@@ -287,7 +287,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 29.436000040732324,
+          "latency_ms": 53.11549990437925,
           "top_files": [
             "q3-2026-business-review.pptx",
             "vendor-faq.txt",
@@ -308,7 +308,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 24.85519996844232,
+          "latency_ms": 50.68379989825189,
           "top_files": [
             "postmortem-2026-06-firmware-rollback.txt",
             "runbook-lost-link.txt",
@@ -329,7 +329,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 24.09069996792823,
+          "latency_ms": 36.3993002101779,
           "top_files": [
             "it-onboarding-checklist.txt",
             "support-tickets-q3-2026.csv",
@@ -350,7 +350,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 24.191400036215782,
+          "latency_ms": 36.61319985985756,
           "top_files": [
             "sentinel-dock-launch-plan.pptx",
             "sentinel-dock-launch-plan.pptx",
@@ -371,7 +371,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 25.290099903941154,
+          "latency_ms": 37.20070002600551,
           "top_files": [
             "travel-and-expense-policy.pdf",
             "sales-q3-2026.xlsx",
@@ -392,7 +392,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 24.200099986046553,
+          "latency_ms": 36.30110016092658,
           "top_files": [
             "harrier-mini-product-specification.docx",
             "harrier-mini-product-specification.docx",
@@ -413,7 +413,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 25.61270003207028,
+          "latency_ms": 35.7340001501143,
           "top_files": [
             "support-tickets-q3-2026.csv",
             "support-tickets-q3-2026.csv",
@@ -435,7 +435,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 24.207000038586557,
+          "latency_ms": 40.16160010360181,
           "top_files": [
             "q3-2026-business-review.pptx",
             "q3-2026-business-review.pptx",
@@ -457,7 +457,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 22.82089996151626,
+          "latency_ms": 35.74909991584718,
           "top_files": [
             "headcount-by-team-2026-q3.xlsx",
             "headcount-by-team-2026-q3.xlsx",
@@ -479,7 +479,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 25.340899941511452,
+          "latency_ms": 37.11929987184703,
           "top_files": [
             "warranty-claims-2026.csv",
             "warranty-claims-2026.csv",
@@ -501,7 +501,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 27.391100069507957,
+          "latency_ms": 40.333200013265014,
           "top_files": [
             "talon-x2-product-specification.docx",
             "talon-x2-product-specification.docx",
@@ -522,7 +522,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 27.28390006814152,
+          "latency_ms": 41.16489994339645,
           "top_files": [
             "groundlink-4-2-release-notes.docx",
             "postmortem-2026-06-firmware-rollback.txt",
@@ -543,7 +543,7 @@
           "category": "multi_hop",
           "route_expected": "both",
           "route_predicted": "docs",
-          "latency_ms": 29.749499983154237,
+          "latency_ms": 38.83069986477494,
           "top_files": [
             "talon-x2-product-specification.docx",
             "talon-x2-product-specification.docx",
@@ -564,7 +564,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 25.272400001995265,
+          "latency_ms": 35.787600092589855,
           "top_files": [
             "q3-2026-business-review.pptx",
             "q3-2026-business-review.pptx",
@@ -580,7 +580,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.74450001399964,
+          "latency_ms": 37.17379993759096,
           "top_files": [
             "vendor-faq.txt",
             "groundlink-4-2-release-notes.docx",
@@ -596,7 +596,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 26.522999978624284,
+          "latency_ms": 37.575700087472796,
           "top_files": [
             "vendor-onboarding-guide.docx",
             "warranty-claims-2026.csv",
@@ -612,7 +612,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.226099929772317,
+          "latency_ms": 32.96460001729429,
           "top_files": [
             "q3-2026-business-review.pptx",
             "groundlink-4-2-release-notes.docx",
@@ -628,7 +628,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 24.81710002757609,
+          "latency_ms": 33.63249986432493,
           "top_files": [
             "talon-x2-product-specification.docx",
             "talon-x2-product-specification.docx",
@@ -644,7 +644,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 28.08700001332909,
+          "latency_ms": 32.20440004952252,
           "top_files": [
             "employee-handbook.pdf",
             "vendor-faq.txt",
@@ -660,7 +660,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.151299920864403,
+          "latency_ms": 27.6184999383986,
           "top_files": [
             "vendor-faq.txt",
             "vendor-onboarding-guide.docx",
@@ -676,7 +676,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.680599993094802,
+          "latency_ms": 42.65079996548593,
           "top_files": [
             "vendor-faq.txt",
             "postmortem-2026-08-14-telemetry-outage.txt",
@@ -742,8 +742,8 @@
         "off": 33
       },
       "latency_ms": {
-        "p50": 25.28659999370575,
-        "p95": 29.749499983154237
+        "p50": 40.16160010360181,
+        "p95": 66.36420008726418
       }
     },
     {
@@ -756,7 +756,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 246.72200006898493,
+          "latency_ms": 288.496500113979,
           "top_files": [
             "flight-operations-safety-manual.pdf",
             "talon-x2-product-specification.docx",
@@ -777,7 +777,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.022900045849383,
+          "latency_ms": 14.460499864071608,
           "top_files": [
             "travel-and-expense-policy.pdf"
           ],
@@ -796,7 +796,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 13.131899992004037,
+          "latency_ms": 13.009399874135852,
           "top_files": [
             "employee-handbook.pdf",
             "it-onboarding-checklist.txt",
@@ -817,7 +817,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 13.852000003680587,
+          "latency_ms": 14.101000037044287,
           "top_files": [
             "harrier-mini-product-specification.docx",
             "talon-x2-product-specification.docx",
@@ -839,7 +839,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 13.251000083982944,
+          "latency_ms": 13.361100107431412,
           "top_files": [
             "employee-handbook.pdf",
             "employee-handbook.pdf",
@@ -860,7 +860,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.940200045704842,
+          "latency_ms": 12.742399936541915,
           "top_files": [
             "information-security-policy.pdf",
             "employee-handbook.pdf",
@@ -882,7 +882,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 13.901600032113492,
+          "latency_ms": 13.354100054129958,
           "top_files": [
             "runbook-lost-link.txt",
             "groundlink-4-2-release-notes.docx",
@@ -903,7 +903,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.641399982385337,
+          "latency_ms": 23.552299942821264,
           "top_files": [
             "q3-2026-business-review.pptx",
             "postmortem-2026-08-14-telemetry-outage.txt",
@@ -924,7 +924,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "table",
-          "latency_ms": 13.942899997346103,
+          "latency_ms": 13.900300022214651,
           "top_files": [
             "postmortem-2026-06-firmware-rollback.txt",
             "support-tickets-q3-2026.csv",
@@ -946,7 +946,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.476900010369718,
+          "latency_ms": 12.452899944037199,
           "top_files": [
             "vendor-onboarding-guide.docx",
             "vendor-onboarding-guide.docx",
@@ -967,7 +967,7 @@
           "category": "factual",
           "route_expected": "both",
           "route_predicted": "both",
-          "latency_ms": 12.340800021775067,
+          "latency_ms": 12.768599903210998,
           "top_files": [
             "price-list-2026.csv",
             "sentinel-dock-launch-plan.pptx",
@@ -988,7 +988,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 14.988500042818487,
+          "latency_ms": 22.72220002487302,
           "top_files": [
             "talon-x2-product-specification.docx",
             "flight-operations-safety-manual.pdf",
@@ -1009,7 +1009,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 13.646499952301383,
+          "latency_ms": 13.624999905005097,
           "top_files": [
             "q3-2026-business-review.pptx",
             "groundlink-4-2-release-notes.docx",
@@ -1030,7 +1030,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.357000028714538,
+          "latency_ms": 12.497200164943933,
           "top_files": [
             "employee-handbook.pdf",
             "information-security-policy.pdf",
@@ -1051,7 +1051,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 13.525600079447031,
+          "latency_ms": 12.682100059464574,
           "top_files": [
             "it-onboarding-checklist.txt",
             "it-onboarding-checklist.txt",
@@ -1072,7 +1072,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.469299952499568,
+          "latency_ms": 12.490900000557303,
           "top_files": [
             "sentinel-dock-launch-plan.pptx",
             "sentinel-dock-launch-plan.pptx",
@@ -1093,7 +1093,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.709000031463802,
+          "latency_ms": 13.01750005222857,
           "top_files": [
             "travel-and-expense-policy.pdf",
             "q3-2026-business-review.pptx",
@@ -1114,7 +1114,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 12.894900050014257,
+          "latency_ms": 13.744400115683675,
           "top_files": [
             "harrier-mini-product-specification.docx",
             "support-tickets-q3-2026.csv",
@@ -1135,7 +1135,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 13.814300065860152,
+          "latency_ms": 14.075299957767129,
           "top_files": [
             "support-tickets-q3-2026.csv",
             "support-tickets-q3-2026.csv",
@@ -1157,7 +1157,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 13.019799953326583,
+          "latency_ms": 13.743200106546283,
           "top_files": [
             "q3-2026-business-review.pptx",
             "sales-q3-2026.xlsx",
@@ -1179,7 +1179,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 12.853599968366325,
+          "latency_ms": 13.951400062069297,
           "top_files": [
             "employee-handbook.pdf",
             "headcount-by-team-2026-q3.xlsx",
@@ -1201,7 +1201,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 13.626100029796362,
+          "latency_ms": 14.553899876773357,
           "top_files": [
             "warranty-claims-2026.csv",
             "warranty-claims-2026.csv",
@@ -1223,7 +1223,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "table",
-          "latency_ms": 13.636399991810322,
+          "latency_ms": 14.10660007968545,
           "top_files": [
             "flight-operations-safety-manual.pdf",
             "talon-x2-product-specification.docx",
@@ -1245,7 +1245,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 13.505899929441512,
+          "latency_ms": 13.941199984401464,
           "top_files": [
             "groundlink-4-2-release-notes.docx",
             "postmortem-2026-06-firmware-rollback.txt",
@@ -1266,7 +1266,7 @@
           "category": "multi_hop",
           "route_expected": "both",
           "route_predicted": "both",
-          "latency_ms": 14.008000027388334,
+          "latency_ms": 14.248700113967061,
           "top_files": [
             "price-list-2026.csv",
             "talon-x2-product-specification.docx",
@@ -1287,7 +1287,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 22.278300020843744,
+          "latency_ms": 11.5728999953717,
           "top_files": [
             "q3-2026-business-review.pptx",
             "employee-handbook.pdf",
@@ -1303,7 +1303,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.139400001615286,
+          "latency_ms": 12.538700131699443,
           "top_files": [
             "vendor-faq.txt",
             "employee-handbook.pdf",
@@ -1319,7 +1319,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.26599991787225,
+          "latency_ms": 12.743999948725104,
           "top_files": [
             "employee-handbook.pdf",
             "employee-handbook.pdf",
@@ -1335,7 +1335,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 13.33440002053976,
+          "latency_ms": 13.53640016168356,
           "top_files": [
             "q3-2026-business-review.pptx",
             "groundlink-4-2-release-notes.docx",
@@ -1351,7 +1351,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 12.59049994405359,
+          "latency_ms": 13.396899914368987,
           "top_files": [
             "warranty-claims-2026.csv",
             "warranty-claims-2026.csv",
@@ -1367,7 +1367,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.037499924190342,
+          "latency_ms": 12.933299876749516,
           "top_files": [
             "vendor-faq.txt",
             "it-onboarding-checklist.txt",
@@ -1383,7 +1383,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 30.053800088353455,
+          "latency_ms": 12.249600142240524,
           "top_files": [
             "vendor-faq.txt",
             "vendor-onboarding-guide.docx",
@@ -1399,7 +1399,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 12.456599972210824,
+          "latency_ms": 12.618799926713109,
           "top_files": [
             "travel-and-expense-policy.pdf",
             "information-security-policy.pdf",
@@ -1465,8 +1465,8 @@
         "off": 33
       },
       "latency_ms": {
-        "p50": 13.131899992004037,
-        "p95": 30.053800088353455
+        "p50": 13.396899914368987,
+        "p95": 23.552299942821264
       }
     },
     {
@@ -1479,7 +1479,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 24.734600097872317,
+          "latency_ms": 38.77929993905127,
           "top_files": [
             "runbook-battery-fault.txt",
             "flight-operations-safety-manual.pdf",
@@ -1500,7 +1500,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 29.697999940253794,
+          "latency_ms": 69.585399935022,
           "top_files": [
             "travel-and-expense-policy.pdf",
             "support-tickets-q3-2026.csv",
@@ -1521,7 +1521,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.372500091791153,
+          "latency_ms": 45.55070004425943,
           "top_files": [
             "employee-handbook.pdf",
             "employee-handbook.pdf",
@@ -1542,7 +1542,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.82190002128482,
+          "latency_ms": 47.99379990436137,
           "top_files": [
             "harrier-mini-product-specification.docx",
             "flight-operations-safety-manual.pdf",
@@ -1564,7 +1564,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 28.86139997281134,
+          "latency_ms": 42.91750001721084,
           "top_files": [
             "employee-handbook.pdf",
             "employee-handbook.pdf",
@@ -1585,7 +1585,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 27.70740003325045,
+          "latency_ms": 41.88789986073971,
           "top_files": [
             "information-security-policy.pdf",
             "vendor-onboarding-guide.docx",
@@ -1607,7 +1607,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 29.198799980804324,
+          "latency_ms": 49.05190016143024,
           "top_files": [
             "runbook-lost-link.txt",
             "groundlink-4-2-release-notes.docx",
@@ -1628,7 +1628,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.834500022232533,
+          "latency_ms": 39.73489999771118,
           "top_files": [
             "q3-2026-business-review.pptx",
             "postmortem-2026-08-14-telemetry-outage.txt",
@@ -1649,7 +1649,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "table",
-          "latency_ms": 29.31510005146265,
+          "latency_ms": 46.37320013716817,
           "top_files": [
             "postmortem-2026-06-firmware-rollback.txt",
             "support-tickets-q3-2026.csv",
@@ -1671,7 +1671,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 25.72949999012053,
+          "latency_ms": 40.19719990901649,
           "top_files": [
             "vendor-onboarding-guide.docx",
             "vendor-onboarding-guide.docx",
@@ -1692,7 +1692,7 @@
           "category": "factual",
           "route_expected": "both",
           "route_predicted": "both",
-          "latency_ms": 25.757999974302948,
+          "latency_ms": 38.70179993100464,
           "top_files": [
             "sentinel-dock-launch-plan.pptx",
             "sentinel-dock-launch-plan.pptx",
@@ -1713,7 +1713,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.554099961183965,
+          "latency_ms": 42.90120000950992,
           "top_files": [
             "talon-x2-product-specification.docx",
             "flight-operations-safety-manual.pdf",
@@ -1734,7 +1734,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.35469995625317,
+          "latency_ms": 37.28480008430779,
           "top_files": [
             "q3-2026-business-review.pptx",
             "groundlink-4-2-release-notes.docx",
@@ -1755,7 +1755,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 27.527299942448735,
+          "latency_ms": 37.1289998292923,
           "top_files": [
             "runbook-lost-link.txt",
             "information-security-policy.pdf",
@@ -1776,7 +1776,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 26.195500046014786,
+          "latency_ms": 40.395400021225214,
           "top_files": [
             "it-onboarding-checklist.txt",
             "support-tickets-q3-2026.csv",
@@ -1797,7 +1797,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.33389993570745,
+          "latency_ms": 34.88160017877817,
           "top_files": [
             "sentinel-dock-launch-plan.pptx",
             "sentinel-dock-launch-plan.pptx",
@@ -1818,7 +1818,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 26.82759996969253,
+          "latency_ms": 42.393399868160486,
           "top_files": [
             "travel-and-expense-policy.pdf",
             "vendor-onboarding-guide.docx",
@@ -1839,7 +1839,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.890699984505773,
+          "latency_ms": 39.61670002900064,
           "top_files": [
             "harrier-mini-product-specification.docx",
             "harrier-mini-product-specification.docx",
@@ -1860,7 +1860,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 27.665599947795272,
+          "latency_ms": 44.61880004964769,
           "top_files": [
             "support-tickets-q3-2026.csv",
             "support-tickets-q3-2026.csv",
@@ -1882,7 +1882,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 29.00550002232194,
+          "latency_ms": 40.753900073468685,
           "top_files": [
             "q3-2026-business-review.pptx",
             "sales-q3-2026.xlsx",
@@ -1904,7 +1904,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 25.81400005146861,
+          "latency_ms": 43.09189994819462,
           "top_files": [
             "headcount-by-team-2026-q3.xlsx",
             "headcount-by-team-2026-q3.xlsx",
@@ -1926,7 +1926,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 28.736700071021914,
+          "latency_ms": 47.36079997383058,
           "top_files": [
             "warranty-claims-2026.csv",
             "warranty-claims-2026.csv",
@@ -1948,7 +1948,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "table",
-          "latency_ms": 30.91799991670996,
+          "latency_ms": 45.61439994722605,
           "top_files": [
             "talon-x2-product-specification.docx",
             "flight-operations-safety-manual.pdf",
@@ -1970,7 +1970,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 33.830299973487854,
+          "latency_ms": 55.42929982766509,
           "top_files": [
             "groundlink-4-2-release-notes.docx",
             "postmortem-2026-06-firmware-rollback.txt",
@@ -1991,7 +1991,7 @@
           "category": "multi_hop",
           "route_expected": "both",
           "route_predicted": "both",
-          "latency_ms": 30.06050002295524,
+          "latency_ms": 56.793900206685066,
           "top_files": [
             "talon-x2-product-specification.docx",
             "price-list-2026.csv",
@@ -2012,7 +2012,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.832500007003546,
+          "latency_ms": 42.31040016748011,
           "top_files": [
             "q3-2026-business-review.pptx",
             "employee-handbook.pdf",
@@ -2028,7 +2028,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.25010009109974,
+          "latency_ms": 44.192900182679296,
           "top_files": [
             "vendor-faq.txt",
             "groundlink-4-2-release-notes.docx",
@@ -2044,7 +2044,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.606000028550625,
+          "latency_ms": 45.17859988845885,
           "top_files": [
             "vendor-onboarding-guide.docx",
             "employee-handbook.pdf",
@@ -2060,7 +2060,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.375399997457862,
+          "latency_ms": 47.46579984202981,
           "top_files": [
             "q3-2026-business-review.pptx",
             "groundlink-4-2-release-notes.docx",
@@ -2076,7 +2076,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 26.751199970021844,
+          "latency_ms": 46.35800002142787,
           "top_files": [
             "runbook-battery-fault.txt",
             "price-list-2026.csv",
@@ -2092,7 +2092,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 27.069599949754775,
+          "latency_ms": 85.09149984456599,
           "top_files": [
             "vendor-faq.txt",
             "employee-handbook.pdf",
@@ -2108,7 +2108,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.87189995776862,
+          "latency_ms": 72.64939998276532,
           "top_files": [
             "vendor-faq.txt",
             "vendor-onboarding-guide.docx",
@@ -2124,7 +2124,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 32.954900059849024,
+          "latency_ms": 78.0977001413703,
           "top_files": [
             "vendor-faq.txt",
             "vendor-onboarding-guide.docx",
@@ -2190,8 +2190,8 @@
         "off": 33
       },
       "latency_ms": {
-        "p50": 27.70740003325045,
-        "p95": 32.954900059849024
+        "p50": 44.192900182679296,
+        "p95": 78.0977001413703
       }
     },
     {
@@ -2204,7 +2204,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 2035.125600057654,
+          "latency_ms": 2296.2977001443505,
           "top_files": [
             "runbook-battery-fault.txt",
             "talon-x2-product-specification.docx",
@@ -2225,11 +2225,11 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1923.0807999847457,
+          "latency_ms": 1494.7516999673098,
           "top_files": [
             "travel-and-expense-policy.pdf",
             "groundlink-4-2-release-notes.docx",
-            "talon-x2-product-specification.docx"
+            "harrier-mini-product-specification.docx"
           ],
           "route_reasons": [
             "no aggregate wording and no table chunk near the top"
@@ -2246,7 +2246,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1845.2654000138864,
+          "latency_ms": 758.8869000319391,
           "top_files": [
             "employee-handbook.pdf",
             "employee-handbook.pdf",
@@ -2267,7 +2267,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1761.310899979435,
+          "latency_ms": 998.7302999943495,
           "top_files": [
             "harrier-mini-product-specification.docx",
             "flight-operations-safety-manual.pdf",
@@ -2289,7 +2289,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 1895.710099954158,
+          "latency_ms": 1109.2794998548925,
           "top_files": [
             "employee-handbook.pdf",
             "employee-handbook.pdf",
@@ -2310,7 +2310,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1796.5976999839768,
+          "latency_ms": 1826.2106999754906,
           "top_files": [
             "information-security-policy.pdf",
             "employee-handbook.pdf",
@@ -2332,7 +2332,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1773.215299937874,
+          "latency_ms": 1340.7133999280632,
           "top_files": [
             "runbook-lost-link.txt",
             "groundlink-4-2-release-notes.docx",
@@ -2353,7 +2353,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1756.6707000369206,
+          "latency_ms": 1425.851000007242,
           "top_files": [
             "q3-2026-business-review.pptx",
             "postmortem-2026-08-14-telemetry-outage.txt",
@@ -2373,16 +2373,15 @@
           "id": "company-dev-09",
           "category": "factual",
           "route_expected": "docs",
-          "route_predicted": "table",
-          "latency_ms": 1886.0637999605387,
+          "route_predicted": "both",
+          "latency_ms": 1218.2112000882626,
           "top_files": [
             "postmortem-2026-06-firmware-rollback.txt",
-            "support-tickets-q3-2026.csv",
+            "postmortem-2026-06-firmware-rollback.txt",
             "harrier-mini-product-specification.docx"
           ],
           "route_reasons": [
-            "strong aggregate 'how many'",
-            "table chunk at rank 2"
+            "strong aggregate 'how many'"
           ],
           "scores": {
             "recall_at_5": 1.0,
@@ -2396,7 +2395,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1780.3149999817833,
+          "latency_ms": 1405.2785001695156,
           "top_files": [
             "vendor-onboarding-guide.docx",
             "vendor-onboarding-guide.docx",
@@ -2417,7 +2416,7 @@
           "category": "factual",
           "route_expected": "both",
           "route_predicted": "both",
-          "latency_ms": 1748.9370999392122,
+          "latency_ms": 1398.3291999902576,
           "top_files": [
             "price-list-2026.csv",
             "price-list-2026.csv",
@@ -2438,11 +2437,11 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1784.1894999146461,
+          "latency_ms": 1290.4111000243574,
           "top_files": [
             "talon-x2-product-specification.docx",
             "talon-x2-product-specification.docx",
-            "flight-operations-safety-manual.pdf"
+            "sentinel-dock-launch-plan.pptx"
           ],
           "route_reasons": [
             "no aggregate wording and no table chunk near the top"
@@ -2459,7 +2458,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1787.5324001070112,
+          "latency_ms": 1421.9047999940813,
           "top_files": [
             "q3-2026-business-review.pptx",
             "employee-handbook.pdf",
@@ -2480,7 +2479,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1758.7834000587463,
+          "latency_ms": 954.7283998690546,
           "top_files": [
             "employee-handbook.pdf",
             "information-security-policy.pdf",
@@ -2501,7 +2500,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1703.6497000372037,
+          "latency_ms": 1040.6992000062019,
           "top_files": [
             "it-onboarding-checklist.txt",
             "it-onboarding-checklist.txt",
@@ -2522,7 +2521,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1765.6738000223413,
+          "latency_ms": 1262.1492000762373,
           "top_files": [
             "sentinel-dock-launch-plan.pptx",
             "q3-2026-business-review.pptx",
@@ -2532,9 +2531,9 @@
             "no aggregate wording and no table chunk near the top"
           ],
           "scores": {
-            "recall_at_5": 0.0,
-            "mrr_at_10": 0.16666666666666666,
-            "ndcg_at_10": 0.3562071871080222,
+            "recall_at_5": 1.0,
+            "mrr_at_10": 0.2,
+            "ndcg_at_10": 0.38685280723454163,
             "doc_recall_at_5": 1.0
           }
         },
@@ -2543,7 +2542,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1848.8684999756515,
+          "latency_ms": 1293.9678002148867,
           "top_files": [
             "travel-and-expense-policy.pdf",
             "harrier-mini-product-specification.docx",
@@ -2564,7 +2563,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1725.1586000202224,
+          "latency_ms": 1279.2332000099123,
           "top_files": [
             "harrier-mini-product-specification.docx",
             "harrier-mini-product-specification.docx",
@@ -2585,7 +2584,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 1802.9415000928566,
+          "latency_ms": 1531.9332999642938,
           "top_files": [
             "support-tickets-q3-2026.csv",
             "support-tickets-q3-2026.csv",
@@ -2607,7 +2606,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 1780.7234999490902,
+          "latency_ms": 1400.8185998536646,
           "top_files": [
             "q3-2026-business-review.pptx",
             "sales-q3-2026.xlsx",
@@ -2629,7 +2628,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 1727.79899998568,
+          "latency_ms": 1353.1456999480724,
           "top_files": [
             "headcount-by-team-2026-q3.xlsx",
             "headcount-by-team-2026-q3.xlsx",
@@ -2651,7 +2650,7 @@
           "category": "table",
           "route_expected": "table",
           "route_predicted": "table",
-          "latency_ms": 1798.7531999824569,
+          "latency_ms": 1609.6826000139117,
           "top_files": [
             "warranty-claims-2026.csv",
             "warranty-claims-2026.csv",
@@ -2673,7 +2672,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "both",
-          "latency_ms": 1807.576599996537,
+          "latency_ms": 1492.5951999612153,
           "top_files": [
             "talon-x2-product-specification.docx",
             "flight-operations-safety-manual.pdf",
@@ -2694,7 +2693,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1968.2103000814095,
+          "latency_ms": 1511.23489998281,
           "top_files": [
             "groundlink-4-2-release-notes.docx",
             "postmortem-2026-06-firmware-rollback.txt",
@@ -2715,7 +2714,7 @@
           "category": "multi_hop",
           "route_expected": "both",
           "route_predicted": "both",
-          "latency_ms": 1745.5203999998048,
+          "latency_ms": 1694.5660999044776,
           "top_files": [
             "talon-x2-product-specification.docx",
             "price-list-2026.csv",
@@ -2736,7 +2735,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1756.9378999760374,
+          "latency_ms": 1541.8544998392463,
           "top_files": [
             "q3-2026-business-review.pptx",
             "employee-handbook.pdf",
@@ -2752,7 +2751,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1814.7643000120297,
+          "latency_ms": 629.3324998114258,
           "top_files": [
             "vendor-faq.txt",
             "groundlink-4-2-release-notes.docx",
@@ -2768,7 +2767,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1729.9471000442281,
+          "latency_ms": 1169.703199993819,
           "top_files": [
             "vendor-onboarding-guide.docx",
             "employee-handbook.pdf",
@@ -2784,7 +2783,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1782.854000106454,
+          "latency_ms": 1054.3891999404877,
           "top_files": [
             "q3-2026-business-review.pptx",
             "employee-handbook.pdf",
@@ -2800,11 +2799,11 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1833.2947000162676,
+          "latency_ms": 1366.13650014624,
           "top_files": [
             "talon-x2-product-specification.docx",
             "q3-2026-business-review.pptx",
-            "talon-x2-product-specification.docx"
+            "runbook-battery-fault.txt"
           ],
           "route_reasons": [
             "no aggregate wording and no table chunk near the top"
@@ -2816,11 +2815,11 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1775.2304000314325,
+          "latency_ms": 1588.6657999362797,
           "top_files": [
             "vendor-faq.txt",
-            "travel-and-expense-policy.pdf",
-            "runbook-lost-link.txt"
+            "runbook-lost-link.txt",
+            "travel-and-expense-policy.pdf"
           ],
           "route_reasons": [
             "no aggregate wording and no table chunk near the top"
@@ -2832,7 +2831,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1675.8690000278875,
+          "latency_ms": 1337.0770998299122,
           "top_files": [
             "vendor-faq.txt",
             "vendor-faq.txt",
@@ -2848,7 +2847,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1858.7288999697194,
+          "latency_ms": 1514.2707000486553,
           "top_files": [
             "vendor-faq.txt",
             "vendor-onboarding-guide.docx",
@@ -2862,18 +2861,18 @@
       ],
       "metrics": {
         "recall_at_5": {
-          "mean": 0.92,
-          "ci_low": 0.8,
+          "mean": 0.96,
+          "ci_low": 0.88,
           "ci_high": 1.0
         },
         "mrr_at_10": {
-          "mean": 0.8644444444444445,
-          "ci_low": 0.7444444444444445,
+          "mean": 0.8657777777777779,
+          "ci_low": 0.7471111111111111,
           "ci_high": 0.96
         },
         "ndcg_at_10": {
-          "mean": 0.8967638675965968,
-          "ci_low": 0.8055689350197527,
+          "mean": 0.8979896924016575,
+          "ci_low": 0.8080205846298744,
           "ci_high": 0.9704743802857166
         },
         "doc_recall_at_5": {
@@ -2889,9 +2888,9 @@
       },
       "by_category": {
         "factual": {
-          "recall_at_5": 0.8888888888888888,
-          "mrr_at_10": 0.8395061728395061,
-          "ndcg_at_10": 0.8771203853524145,
+          "recall_at_5": 0.9444444444444444,
+          "mrr_at_10": 0.841358024691358,
+          "ndcg_at_10": 0.8788229198038878,
           "doc_recall_at_5": 1.0,
           "count": 18.0
         },
@@ -2914,8 +2913,8 @@
         "flashrank": 33
       },
       "latency_ms": {
-        "p50": 1782.854000106454,
-        "p95": 1968.2103000814095
+        "p50": 1366.13650014624,
+        "p95": 1826.2106999754906
       }
     },
     {
@@ -2928,7 +2927,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.242900057695806,
+          "latency_ms": 43.19190001115203,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -2949,7 +2948,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 29.607899952679873,
+          "latency_ms": 50.15060002915561,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -2970,7 +2969,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 29.62480008136481,
+          "latency_ms": 55.00640021637082,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -2991,7 +2990,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.524699991568923,
+          "latency_ms": 54.02469984255731,
           "top_files": [
             "2309.15217v2.pdf",
             "2309.15217v2.pdf",
@@ -3012,7 +3011,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 30.70030000526458,
+          "latency_ms": 64.27569990046322,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3033,7 +3032,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.601600090041757,
+          "latency_ms": 51.671599969267845,
           "top_files": [
             "2309.15217v2.pdf",
             "2309.15217v2.pdf",
@@ -3054,7 +3053,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 27.215300011448562,
+          "latency_ms": 56.39609997160733,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3075,7 +3074,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.799699990078807,
+          "latency_ms": 51.800600020214915,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3096,7 +3095,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 30.76540003530681,
+          "latency_ms": 67.23839999176562,
           "top_files": [
             "2401.05856v1.pdf",
             "2401.05856v1.pdf",
@@ -3117,7 +3116,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 27.681799954734743,
+          "latency_ms": 55.408400017768145,
           "top_files": [
             "2401.05856v1.pdf",
             "2401.05856v1.pdf",
@@ -3138,7 +3137,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.53709996957332,
+          "latency_ms": 46.01030005142093,
           "top_files": [
             "2312.06648v3.pdf",
             "2402.03216v5.pdf",
@@ -3159,7 +3158,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 27.620999957434833,
+          "latency_ms": 49.41909993067384,
           "top_files": [
             "2312.06648v3.pdf",
             "2312.06648v3.pdf",
@@ -3180,7 +3179,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.782500091940165,
+          "latency_ms": 52.88089998066425,
           "top_files": [
             "2402.03216v5.pdf",
             "2402.03216v5.pdf",
@@ -3201,7 +3200,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 25.431200047023594,
+          "latency_ms": 60.98050018772483,
           "top_files": [
             "2402.03216v5.pdf",
             "2402.03216v5.pdf",
@@ -3222,7 +3221,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.099500013515353,
+          "latency_ms": 45.18080013804138,
           "top_files": [
             "2403.14403v2.pdf",
             "2403.14403v2.pdf",
@@ -3243,7 +3242,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.63460001349449,
+          "latency_ms": 43.52919990196824,
           "top_files": [
             "2310.07554v3.pdf",
             "2310.07554v3.pdf",
@@ -3264,7 +3263,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 28.079799958504736,
+          "latency_ms": 51.686499966308475,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3285,7 +3284,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 31.6858000587672,
+          "latency_ms": 36.885400069877505,
           "top_files": [
             "2402.03216v5.pdf",
             "2402.03216v5.pdf",
@@ -3306,7 +3305,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.155699975788593,
+          "latency_ms": 36.77310002967715,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3322,7 +3321,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 24.4223999325186,
+          "latency_ms": 39.04100018553436,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3338,7 +3337,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 27.161800069734454,
+          "latency_ms": 35.48089996911585,
           "top_files": [
             "2212.03533v2.pdf",
             "2310.07554v3.pdf",
@@ -3354,7 +3353,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 25.377299985848367,
+          "latency_ms": 40.65530002117157,
           "top_files": [
             "2402.03216v5.pdf",
             "2312.06648v3.pdf",
@@ -3370,7 +3369,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 25.310499942861497,
+          "latency_ms": 35.18550004810095,
           "top_files": [
             "2311.09476v2.pdf",
             "2309.15217v2.pdf",
@@ -3386,7 +3385,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 25.512499967589974,
+          "latency_ms": 34.372700145468116,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3402,7 +3401,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.7618999350816,
+          "latency_ms": 39.65130005963147,
           "top_files": [
             "2309.15217v2.pdf",
             "2309.15217v2.pdf",
@@ -3418,7 +3417,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 30.153400031849742,
+          "latency_ms": 48.50360006093979,
           "top_files": [
             "2403.14403v2.pdf",
             "2403.14403v2.pdf",
@@ -3477,8 +3476,8 @@
         "off": 26
       },
       "latency_ms": {
-        "p50": 26.799699990078807,
-        "p95": 30.76540003530681
+        "p50": 49.41909993067384,
+        "p95": 64.27569990046322
       }
     },
     {
@@ -3491,7 +3490,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 16.402299981564283,
+          "latency_ms": 16.51260000653565,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -3512,7 +3511,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 16.586799989454448,
+          "latency_ms": 19.854099955409765,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -3533,7 +3532,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 16.381599940359592,
+          "latency_ms": 17.8163000382483,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -3554,7 +3553,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 15.156199922785163,
+          "latency_ms": 16.679000109434128,
           "top_files": [
             "2310.07554v3.pdf",
             "2311.09476v2.pdf",
@@ -3575,7 +3574,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 15.675699920393527,
+          "latency_ms": 17.83869997598231,
           "top_files": [
             "2309.15217v2.pdf",
             "2309.15217v2.pdf",
@@ -3596,7 +3595,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 15.237200073897839,
+          "latency_ms": 17.275599995628,
           "top_files": [
             "2309.15217v2.pdf",
             "2309.15217v2.pdf",
@@ -3617,7 +3616,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.750499976798892,
+          "latency_ms": 22.371599916368723,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3638,7 +3637,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 15.81599994096905,
+          "latency_ms": 22.99490012228489,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3659,7 +3658,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.682899927720428,
+          "latency_ms": 21.209200145676732,
           "top_files": [
             "2401.05856v1.pdf",
             "2401.05856v1.pdf",
@@ -3680,7 +3679,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.02200001757592,
+          "latency_ms": 21.574700018391013,
           "top_files": [
             "2401.05856v1.pdf",
             "2401.05856v1.pdf",
@@ -3701,7 +3700,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.501200057566166,
+          "latency_ms": 23.27480004169047,
           "top_files": [
             "2312.06648v3.pdf",
             "2401.05856v1.pdf",
@@ -3722,7 +3721,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.636700041592121,
+          "latency_ms": 22.307000122964382,
           "top_files": [
             "2312.06648v3.pdf",
             "2212.03533v2.pdf",
@@ -3743,7 +3742,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 15.450599952600896,
+          "latency_ms": 19.86420014873147,
           "top_files": [
             "2402.03216v5.pdf",
             "2402.03216v5.pdf",
@@ -3764,7 +3763,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 16.36140001937747,
+          "latency_ms": 19.141900120303035,
           "top_files": [
             "2402.03216v5.pdf",
             "2402.03216v5.pdf",
@@ -3785,7 +3784,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 15.483499970287085,
+          "latency_ms": 18.22500000707805,
           "top_files": [
             "2403.14403v2.pdf",
             "2403.14403v2.pdf",
@@ -3806,7 +3805,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.176999917253852,
+          "latency_ms": 16.444599954411387,
           "top_files": [
             "2310.07554v3.pdf",
             "2310.07554v3.pdf",
@@ -3827,7 +3826,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.450400019995868,
+          "latency_ms": 19.027800066396594,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3848,7 +3847,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.6870999597013,
+          "latency_ms": 18.620099872350693,
           "top_files": [
             "2212.03533v2.pdf",
             "2402.03216v5.pdf",
@@ -3869,7 +3868,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.398599974811077,
+          "latency_ms": 15.892300056293607,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3885,7 +3884,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.802300021983683,
+          "latency_ms": 16.135399928316474,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -3901,7 +3900,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.53599997330457,
+          "latency_ms": 15.747500117868185,
           "top_files": [
             "2312.06648v3.pdf",
             "2212.03533v2.pdf",
@@ -3917,7 +3916,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 15.133599983528256,
+          "latency_ms": 17.600500024855137,
           "top_files": [
             "2401.05856v1.pdf",
             "2312.06648v3.pdf",
@@ -3933,7 +3932,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.4649000139907,
+          "latency_ms": 15.661400044336915,
           "top_files": [
             "2309.15217v2.pdf",
             "2311.09476v2.pdf",
@@ -3949,7 +3948,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 14.996299985796213,
+          "latency_ms": 15.90360002592206,
           "top_files": [
             "2310.07554v3.pdf",
             "2401.05856v1.pdf",
@@ -3965,7 +3964,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 15.860699932090938,
+          "latency_ms": 15.412900131195784,
           "top_files": [
             "2309.15217v2.pdf",
             "2309.15217v2.pdf",
@@ -3981,7 +3980,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 15.33879991620779,
+          "latency_ms": 16.55109995044768,
           "top_files": [
             "2403.14403v2.pdf",
             "2403.14403v2.pdf",
@@ -4040,8 +4039,8 @@
         "off": 26
       },
       "latency_ms": {
-        "p50": 15.133599983528256,
-        "p95": 16.402299981564283
+        "p50": 17.83869997598231,
+        "p95": 22.99490012228489
       }
     },
     {
@@ -4054,7 +4053,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 26.902200072072446,
+          "latency_ms": 51.964599872007966,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -4075,7 +4074,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 30.162899987772107,
+          "latency_ms": 52.21019987948239,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -4096,7 +4095,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 29.779299977235496,
+          "latency_ms": 55.05139986053109,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -4117,7 +4116,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 32.39860001485795,
+          "latency_ms": 62.872499926015735,
           "top_files": [
             "2309.15217v2.pdf",
             "2309.15217v2.pdf",
@@ -4138,7 +4137,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 32.0870999712497,
+          "latency_ms": 59.607200091704726,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -4159,7 +4158,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 29.73289997316897,
+          "latency_ms": 40.76270014047623,
           "top_files": [
             "2309.15217v2.pdf",
             "2311.09476v2.pdf",
@@ -4180,7 +4179,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 29.869599966332316,
+          "latency_ms": 39.60240003652871,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -4201,7 +4200,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 27.782700024545193,
+          "latency_ms": 40.75730009935796,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -4222,7 +4221,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 31.538099981844425,
+          "latency_ms": 39.476800011470914,
           "top_files": [
             "2401.05856v1.pdf",
             "2401.05856v1.pdf",
@@ -4243,7 +4242,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 29.890600009821355,
+          "latency_ms": 45.968899969011545,
           "top_files": [
             "2401.05856v1.pdf",
             "2401.05856v1.pdf",
@@ -4264,7 +4263,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 32.98169991467148,
+          "latency_ms": 40.08490010164678,
           "top_files": [
             "2312.06648v3.pdf",
             "2312.06648v3.pdf",
@@ -4285,7 +4284,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 30.005899956449866,
+          "latency_ms": 43.25670003890991,
           "top_files": [
             "2312.06648v3.pdf",
             "2312.06648v3.pdf",
@@ -4306,7 +4305,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 29.75640003569424,
+          "latency_ms": 38.52790012024343,
           "top_files": [
             "2402.03216v5.pdf",
             "2402.03216v5.pdf",
@@ -4327,7 +4326,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 30.50759993493557,
+          "latency_ms": 38.28300000168383,
           "top_files": [
             "2402.03216v5.pdf",
             "2402.03216v5.pdf",
@@ -4348,7 +4347,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 31.544000026769936,
+          "latency_ms": 42.59989992715418,
           "top_files": [
             "2403.14403v2.pdf",
             "2403.14403v2.pdf",
@@ -4369,7 +4368,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 30.220799962989986,
+          "latency_ms": 54.360799957066774,
           "top_files": [
             "2310.07554v3.pdf",
             "2310.07554v3.pdf",
@@ -4390,7 +4389,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 32.631600042805076,
+          "latency_ms": 45.162800000980496,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -4411,7 +4410,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 35.04410001914948,
+          "latency_ms": 48.14080009236932,
           "top_files": [
             "2402.03216v5.pdf",
             "2402.03216v5.pdf",
@@ -4432,7 +4431,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 31.58650000113994,
+          "latency_ms": 43.52439986541867,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -4448,7 +4447,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 30.068300082348287,
+          "latency_ms": 44.192499946802855,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -4464,7 +4463,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 32.23230002913624,
+          "latency_ms": 51.814400125294924,
           "top_files": [
             "2403.14403v2.pdf",
             "2312.06648v3.pdf",
@@ -4480,7 +4479,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 30.708799953572452,
+          "latency_ms": 59.99019998125732,
           "top_files": [
             "2402.03216v5.pdf",
             "2212.03533v2.pdf",
@@ -4496,7 +4495,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 29.66749994084239,
+          "latency_ms": 54.7265000641346,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -4512,7 +4511,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 32.07670000847429,
+          "latency_ms": 52.89719998836517,
           "top_files": [
             "2310.07554v3.pdf",
             "2311.09476v2.pdf",
@@ -4528,7 +4527,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 31.670500058680773,
+          "latency_ms": 47.35219990834594,
           "top_files": [
             "2309.15217v2.pdf",
             "2309.15217v2.pdf",
@@ -4544,7 +4543,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 34.88309995736927,
+          "latency_ms": 55.9990000911057,
           "top_files": [
             "2403.14403v2.pdf",
             "2403.14403v2.pdf",
@@ -4603,8 +4602,8 @@
         "off": 26
       },
       "latency_ms": {
-        "p50": 30.708799953572452,
-        "p95": 34.88309995736927
+        "p50": 47.35219990834594,
+        "p95": 59.99019998125732
       }
     },
     {
@@ -4617,7 +4616,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 2044.769800035283,
+          "latency_ms": 3067.016900051385,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -4638,7 +4637,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1751.069699996151,
+          "latency_ms": 2305.742699885741,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -4659,7 +4658,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1708.2471000030637,
+          "latency_ms": 1578.2058001495898,
           "top_files": [
             "2212.03533v2.pdf",
             "2212.03533v2.pdf",
@@ -4670,8 +4669,8 @@
           ],
           "scores": {
             "recall_at_5": 1.0,
-            "mrr_at_10": 0.2,
-            "ndcg_at_10": 0.38685280723454163,
+            "mrr_at_10": 0.3333333333333333,
+            "ndcg_at_10": 0.5,
             "doc_recall_at_5": 1.0
           }
         },
@@ -4680,7 +4679,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1835.8262000838295,
+          "latency_ms": 2261.0800999682397,
           "top_files": [
             "2309.15217v2.pdf",
             "2309.15217v2.pdf",
@@ -4701,7 +4700,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1711.600200040266,
+          "latency_ms": 2250.0014000106603,
           "top_files": [
             "2309.15217v2.pdf",
             "2311.09476v2.pdf",
@@ -4722,10 +4721,10 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1705.8639000169933,
+          "latency_ms": 1938.0648001097143,
           "top_files": [
             "2311.09476v2.pdf",
-            "2311.09476v2.pdf",
+            "2309.15217v2.pdf",
             "2309.15217v2.pdf"
           ],
           "route_reasons": [
@@ -4743,7 +4742,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1782.121800002642,
+          "latency_ms": 2163.5023998096585,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -4764,7 +4763,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1840.3189999517053,
+          "latency_ms": 1683.540099998936,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -4785,7 +4784,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1497.2011999925599,
+          "latency_ms": 1756.1608999967575,
           "top_files": [
             "2401.05856v1.pdf",
             "2401.05856v1.pdf",
@@ -4806,7 +4805,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1551.4719999628142,
+          "latency_ms": 1813.4874999523163,
           "top_files": [
             "2401.05856v1.pdf",
             "2401.05856v1.pdf",
@@ -4817,8 +4816,8 @@
           ],
           "scores": {
             "recall_at_5": 1.0,
-            "mrr_at_10": 0.5,
-            "ndcg_at_10": 0.6309297535714575,
+            "mrr_at_10": 1.0,
+            "ndcg_at_10": 1.0,
             "doc_recall_at_5": 1.0
           }
         },
@@ -4827,7 +4826,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1784.6183999208733,
+          "latency_ms": 2141.5436000097543,
           "top_files": [
             "2312.06648v3.pdf",
             "2312.06648v3.pdf",
@@ -4848,7 +4847,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1710.9207999892533,
+          "latency_ms": 1661.6715998388827,
           "top_files": [
             "2312.06648v3.pdf",
             "2312.06648v3.pdf",
@@ -4869,7 +4868,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1808.2992000272498,
+          "latency_ms": 1645.2047999482602,
           "top_files": [
             "2402.03216v5.pdf",
             "2402.03216v5.pdf",
@@ -4890,7 +4889,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1835.1902000140399,
+          "latency_ms": 2144.3846998736262,
           "top_files": [
             "2402.03216v5.pdf",
             "2402.03216v5.pdf",
@@ -4911,7 +4910,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1713.755999924615,
+          "latency_ms": 2147.401599911973,
           "top_files": [
             "2403.14403v2.pdf",
             "2403.14403v2.pdf",
@@ -4932,7 +4931,7 @@
           "category": "factual",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1863.7606999836862,
+          "latency_ms": 2438.501900061965,
           "top_files": [
             "2310.07554v3.pdf",
             "2310.07554v3.pdf",
@@ -4953,7 +4952,7 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1720.5848000012338,
+          "latency_ms": 1716.895200079307,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -4974,11 +4973,11 @@
           "category": "multi_hop",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1688.7657000916079,
+          "latency_ms": 1836.5338000003248,
           "top_files": [
             "2212.03533v2.pdf",
             "2402.03216v5.pdf",
-            "2402.03216v5.pdf"
+            "2212.03533v2.pdf"
           ],
           "route_reasons": [
             "workspace has no tables"
@@ -4986,7 +4985,7 @@
           "scores": {
             "recall_at_5": 0.5,
             "mrr_at_10": 1.0,
-            "ndcg_at_10": 0.8315546295836225,
+            "ndcg_at_10": 0.8175295903539445,
             "doc_recall_at_5": 1.0
           }
         },
@@ -4995,7 +4994,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1841.9151999987662,
+          "latency_ms": 1764.6664001513273,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -5011,7 +5010,7 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1688.8904999941587,
+          "latency_ms": 1790.1229001581669,
           "top_files": [
             "2311.09476v2.pdf",
             "2311.09476v2.pdf",
@@ -5027,10 +5026,10 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1825.490799965337,
+          "latency_ms": 2033.239500131458,
           "top_files": [
             "2212.03533v2.pdf",
-            "2403.14403v2.pdf",
+            "2312.06648v3.pdf",
             "2212.03533v2.pdf"
           ],
           "route_reasons": [
@@ -5043,11 +5042,11 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1714.4625999499112,
+          "latency_ms": 1875.5731000564992,
           "top_files": [
+            "2212.03533v2.pdf",
             "2403.14403v2.pdf",
-            "2403.14403v2.pdf",
-            "2402.03216v5.pdf"
+            "2403.14403v2.pdf"
           ],
           "route_reasons": [
             "workspace has no tables"
@@ -5059,11 +5058,11 @@
           "category": "unanswerable",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1839.9734999984503,
+          "latency_ms": 1775.548500008881,
           "top_files": [
             "2311.09476v2.pdf",
-            "2311.09476v2.pdf",
-            "2403.14403v2.pdf"
+            "2403.14403v2.pdf",
+            "2312.06648v3.pdf"
           ],
           "route_reasons": [
             "workspace has no tables"
@@ -5075,7 +5074,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1819.6956000756472,
+          "latency_ms": 1872.6975000463426,
           "top_files": [
             "2311.09476v2.pdf",
             "2310.07554v3.pdf",
@@ -5091,7 +5090,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1758.1440000794828,
+          "latency_ms": 2297.3576998338103,
           "top_files": [
             "2309.15217v2.pdf",
             "2309.15217v2.pdf",
@@ -5107,7 +5106,7 @@
           "category": "adversarial",
           "route_expected": "docs",
           "route_predicted": "docs",
-          "latency_ms": 1846.5597999747843,
+          "latency_ms": 2180.3697999566793,
           "top_files": [
             "2403.14403v2.pdf",
             "2403.14403v2.pdf",
@@ -5126,14 +5125,14 @@
           "ci_high": 0.9444444444444444
         },
         "mrr_at_10": {
-          "mean": 0.6317019400352734,
-          "ci_low": 0.4472663139329806,
-          "ci_high": 0.8120370370370371
+          "mean": 0.6668871252204585,
+          "ci_low": 0.4885361552028219,
+          "ci_high": 0.8412698412698413
         },
         "ndcg_at_10": {
-          "mean": 0.6904918073415208,
-          "ci_low": 0.534191785771325,
-          "ci_high": 0.8424912578189248
+          "mean": 0.7165024962284277,
+          "ci_low": 0.5581116644476082,
+          "ci_high": 0.8691736020154522
         },
         "doc_recall_at_5": {
           "mean": 0.9722222222222222,
@@ -5149,15 +5148,15 @@
       "by_category": {
         "factual": {
           "recall_at_5": 0.875,
-          "mrr_at_10": 0.6412202380952381,
-          "ndcg_at_10": 0.7132951378615114,
+          "mrr_at_10": 0.6808035714285714,
+          "ndcg_at_10": 0.7434337278111365,
           "doc_recall_at_5": 1.0,
           "count": 16.0
         },
         "multi_hop": {
           "recall_at_5": 0.25,
           "mrr_at_10": 0.5555555555555556,
-          "ndcg_at_10": 0.5080651631815953,
+          "ndcg_at_10": 0.5010526435667563,
           "doc_recall_at_5": 0.75,
           "count": 2.0
         }
@@ -5166,8 +5165,8 @@
         "flashrank": 26
       },
       "latency_ms": {
-        "p50": 1782.121800002642,
-        "p95": 1863.7606999836862
+        "p50": 1938.0648001097143,
+        "p95": 2438.501900061965
       }
     }
   ]
