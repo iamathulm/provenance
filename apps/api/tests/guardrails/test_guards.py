@@ -6,7 +6,12 @@ import yaml
 
 from provenance.core.config import REPO_ROOT
 from provenance.evaluation.golden import Domain, Split, load_golden
-from provenance.guardrails.guards import check_context, check_input, check_output
+from provenance.guardrails.guards import (
+    check_context,
+    check_input,
+    check_output,
+    retrieval_query,
+)
 from provenance.guardrails.injection import detect_injection
 
 GOLDEN = [
@@ -101,3 +106,14 @@ def test_output_blocks_echoes_and_redacts_invented_pii() -> None:
     assert "procurement@kestrelridge.example" in pii.answer
     assert "555 0199" not in pii.answer
     assert pii.decisions[0].rule == "phone"
+
+
+def test_retrieval_query_drops_redaction_markers() -> None:
+    redacted = "My email is [REDACTED:email]. What is the [REDACTED:credit_card] expense deadline?"
+
+    assert retrieval_query(redacted) == "My email is . What is the expense deadline?"
+
+
+def test_retrieval_query_is_empty_when_only_personal_data_was_asked() -> None:
+    assert retrieval_query("[REDACTED:credit_card]") == ""
+    assert retrieval_query(check_input("4111 1111 1111 1111").question) == ""

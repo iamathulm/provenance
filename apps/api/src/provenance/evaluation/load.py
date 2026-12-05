@@ -201,6 +201,7 @@ async def _phase(
     workspace_id: str,
     questions: Sequence[str],
     count: int,
+    think_s: float,
 ) -> list[Sample]:
     work = deque(questions[i % len(questions)] for i in range(count))
     samples: list[Sample] = []
@@ -210,6 +211,8 @@ async def _phase(
             question = work.popleft()
             once = _search_once if kind == "search" else _answer_once
             samples.append(await once(client, workspace_id, question))
+            if work and think_s:
+                await asyncio.sleep(think_s)
 
     await asyncio.gather(*(user(client) for client in clients))
     return samples
@@ -223,9 +226,13 @@ async def run_load(
     answers: int,
     workspace_name: str,
     questions: Sequence[str],
+    think_s: float = 0.0,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> list[Sample]:
-    """Each virtual user signs in on its own client; searches run first, then answers."""
+    """Each virtual user signs in on its own client; searches run first, then answers.
+
+    `think_s` is the pause a user takes between requests (0 is a closed loop, the harshest case).
+    """
     clients = [
         httpx.AsyncClient(base_url=base_url, transport=transport, timeout=_TIMEOUT_S)
         for _ in range(users)
@@ -235,8 +242,8 @@ async def run_load(
             signed_in = await client.post("/v1/auth/demo-login", json={"account": "primary"})
             signed_in.raise_for_status()
         workspace_id = await _find_workspace(clients[0], workspace_name)
-        samples = await _phase("search", clients, workspace_id, questions, searches)
-        samples += await _phase("answer", clients, workspace_id, questions, answers)
+        samples = await _phase("search", clients, workspace_id, questions, searches, think_s)
+        samples += await _phase("answer", clients, workspace_id, questions, answers, think_s)
         return samples
     finally:
         await asyncio.gather(*(client.aclose() for client in clients))

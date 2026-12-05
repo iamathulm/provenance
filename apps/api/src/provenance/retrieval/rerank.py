@@ -13,6 +13,9 @@ if TYPE_CHECKING:
     from flashrank import Ranker
 
 
+_BATCH = 5  # passages scored per model call
+
+
 class Reranker(Protocol):
     def score(self, query: str, passages: list[str]) -> list[float]:
         """Relevance of each passage to the query, in input order (higher is better)."""
@@ -52,8 +55,18 @@ class FlashRanker:
         with self._load_lock:
             if self._ranker is None:
                 self._ranker = self._load(Ranker)
-        request = RerankRequest(
-            query=query, passages=[{"id": i, "text": p} for i, p in enumerate(passages)]
-        )
-        scores = {result["id"]: float(result["score"]) for result in self._ranker.rerank(request)}
+        # A batch is padded to its longest passage, so mixing a 60-token chunk with a 320-token one
+        # pays for 320 tokens twice. Short batches of similar length score the same for less CPU.
+        by_length = sorted(range(len(passages)), key=lambda i: len(passages[i]))
+        scores: dict[int, float] = {}
+        for start in range(0, len(by_length), _BATCH):
+            request = RerankRequest(
+                query=query,
+                passages=[
+                    {"id": i, "text": passages[i]} for i in by_length[start : start + _BATCH]
+                ],
+            )
+            scores.update(
+                {result["id"]: float(result["score"]) for result in self._ranker.rerank(request)}
+            )
         return [scores[i] for i in range(len(passages))]

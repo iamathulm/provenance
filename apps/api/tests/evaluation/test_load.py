@@ -1,3 +1,6 @@
+import time
+
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport
 
@@ -91,3 +94,22 @@ async def test_run_load_drives_the_real_app(app: FastAPI, harness: Harness) -> N
     assert all(s.status == "ok" and s.rerank_mode == "flashrank" for s in searches)
     assert len(answers) == 2
     assert all(s.status == "ok" and s.first_token_ms is not None for s in answers)
+
+
+@pytest.mark.usefixtures("harness")
+async def test_think_time_separates_one_users_requests(app: FastAPI) -> None:
+    started = time.perf_counter()
+
+    samples = await run_load(
+        "http://test",
+        users=1,
+        searches=3,
+        answers=0,
+        workspace_name="Company KB",
+        questions=["battery fault"],
+        think_s=0.3,
+        transport=ASGITransport(app=app),
+    )
+
+    assert len(samples) == 3
+    assert time.perf_counter() - started >= 0.6  # two pauses, none after the last request

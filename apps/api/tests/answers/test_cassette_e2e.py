@@ -44,6 +44,8 @@ pytestmark = pytest.mark.slow
 
 @pytest.fixture
 async def answerer(harness: Harness, settings: Settings) -> AsyncIterator[Answerer]:
+    # The recordings were made with 20 reranked candidates: a different pool changes the prompt.
+    settings = settings.model_copy(update={"rerank_candidates": 20, "rerank_max_tokens": 384})
     for name in ("runbook-battery-fault.txt", "vendor-faq.txt", "runbook-lost-link.txt"):
         await harness.upload(name, (COMPANY_FILES / name).read_bytes())
     await harness.upload("ragas.txt", RAGAS_ABSTRACT)

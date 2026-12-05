@@ -299,6 +299,7 @@ async def _load(args: argparse.Namespace) -> None:
         users=args.users,
         searches=args.searches,
         answers=args.answers,
+        think_s=args.think_s,
         workspace_name=workspace,
         questions=questions,
     )
@@ -461,6 +462,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     loader.add_argument("--users", type=int, default=5)
     loader.add_argument("--searches", type=int, default=100)
     loader.add_argument("--answers", type=int, default=0, help="answers need a key or cassettes")
+    loader.add_argument(
+        "--think-s", type=float, default=0.0, help="pause between a user's requests"
+    )
     loader.add_argument("--domain", choices=get_args(Domain), default="company")
     loader.add_argument("--workspace", help="default: the demo workspace of the domain")
     loader.add_argument("--label", help="heading of the report section")

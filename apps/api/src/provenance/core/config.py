@@ -75,14 +75,17 @@ class Settings(BaseSettings):
     reranker_model: str = "ms-marco-MiniLM-L-12-v2"
     flashrank_cache_dir: Path = REPO_ROOT / ".cache" / "flashrank"
     search_candidates: int = 40
+    # Reranked per search. Fewer than 20 costs research recall on the held-out split (8 gave 0.61
+    # against 0.81; docs/load-report.md has the grid), so the pool stays wide, the passages short.
     rerank_candidates: int = 20
-    # Truncation per passage. 384 (not 256) so research chunks (up to 320 tokens) are scored whole;
-    # latency grows faster than linearly (dev grid in docs/eval-report.md).
-    rerank_max_tokens: int = 384
-    rerank_timeout_s: float = 3.0
+    # Truncation per pair. 320 scores research chunks (up to 320 tokens) nearly whole; 256 sits on
+    # the recall floor. One vCPU scores 20 pairs at 320 in about 2-2.8 s.
+    rerank_max_tokens: int = 320
+    rerank_timeout_s: float = 4.0
     # Rerank calls allowed in the worker at once (running plus waiting, timed-out ones included).
-    # Beyond this a search skips reranking and says so, instead of queueing behind CPU-bound work.
-    rerank_max_pending: int = 2
+    # Beyond this a search skips reranking and says so, instead of queueing behind CPU-bound work:
+    # one call at a time keeps a search's worst case near one rerank, not a queue of them.
+    rerank_max_pending: int = 1
     # Load the models in the background at startup so the first search is fast. Tests turn it off.
     warm_models_on_start: bool = True
     # Run the ingestion worker inside the API process (the cloud's single container).

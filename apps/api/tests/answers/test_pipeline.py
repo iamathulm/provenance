@@ -18,7 +18,7 @@ from provenance.generation.client import LLMClient
 from provenance.generation.limiter import ModelLimits, TokenLimiter
 from provenance.generation.prompts import load_prompt
 from provenance.generation.providers import LLMUnavailableError
-from provenance.retrieval.search import Searcher
+from provenance.retrieval.search import Searcher, SearchRequest, SearchResult
 from tests.generation.fakes import ScriptedProvider, rate_limited_once
 from tests.ingest.harness import Harness
 from tests.ingest.samples import xlsx_bytes
@@ -226,3 +226,43 @@ async def test_history_is_context_not_a_source(harness: Harness, db: AsyncSessio
     prompt = provider.prompts("answer")[0]
     assert "Q: When to land?" in prompt
     assert "A: Within 90 seconds ." in prompt  # stale [S1] marker stripped
+
+
+async def test_search_uses_the_question_without_redaction_markers(
+    harness: Harness, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await indexed(harness, ("runbook.txt", RUNBOOK))
+    queries: list[str] = []
+    original = Searcher.search
+
+    async def spy(self: Searcher, *args: object, **kwargs: object) -> SearchResult:
+        request = args[3]
+        assert isinstance(request, SearchRequest)
+        queries.append(request.query)
+        return await original(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Searcher, "search", spy)
+    provider = ScriptedProvider(answer="Land within 90 seconds and swap the pack [S1].")
+
+    answer = answer_of(await run(harness, db, provider, f"{LAND} card 4111 1111 1111 1111")).answer
+
+    assert answer.status == "answered"
+    assert len(queries) == 1
+    assert "REDACTED" not in queries[0]
+    assert "credit_card" not in queries[0]
+    assert "[REDACTED:credit_card]" in provider.prompts("answer")[0]
+
+
+async def test_a_question_that_is_only_personal_data_asks_for_a_rephrase(
+    harness: Harness, db: AsyncSession
+) -> None:
+    await indexed(harness, ("runbook.txt", RUNBOOK))
+    provider = ScriptedProvider(answer="unused")
+
+    events = await run(harness, db, provider, "4111 1111 1111 1111")
+    answer = answer_of(events).answer
+
+    assert answer.status == "abstained"
+    assert any("personal details" in notice for notice in answer.notices)
+    assert [e.stage for e in events if isinstance(e, StageEvent)] == ["checking"]
+    assert provider.requests == []
