@@ -12,6 +12,7 @@ import asyncio
 import threading
 import time
 import uuid
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Literal, override
@@ -24,10 +25,12 @@ from provenance.core.context import RequestContext
 from provenance.core.errors import ServiceUnavailableError
 from provenance.core.pipeline import Pipeline, SpanRecorder, Stage
 from provenance.documents.models import Chunk, Document
+from provenance.profiles.loader import DomainProfile
 from provenance.retrieval.embeddings import Embedder, SparseEmbedding
 from provenance.retrieval.fusion import rrf
 from provenance.retrieval.index import ChunkIndex, ScoredPoint
 from provenance.retrieval.rerank import Reranker
+from provenance.workspaces.models import Workspace
 
 SearchMode = Literal["dense", "sparse", "hybrid", "hybrid_rerank"]
 RerankMode = Literal["flashrank", "rrf_fallback", "off"]
@@ -81,6 +84,7 @@ class _Work:
     authorized: list[tuple[Candidate, Chunk, Document]] = field(default_factory=list)
     reranked: list[tuple[Candidate, Chunk, Document, float | None]] = field(default_factory=list)
     rerank_mode: RerankMode = "off"
+    rerank_candidates: int | None = None  # the workspace profile's pool, when it sets one
 
 
 def _uses_dense(mode: SearchMode) -> bool:
@@ -224,7 +228,7 @@ class RerankStage(Stage[_Work, _Work]):
         if self.in_flight() >= self._max_pending:
             msg = "the reranker is busy"
             raise RerankBusyError(msg)
-        pool = data.authorized[: self._candidates]
+        pool = data.authorized[: data.rerank_candidates or self._candidates]
         with RerankStage._in_flight_lock:
             RerankStage._in_flight += 1
         job = self._executor.submit(
@@ -252,7 +256,9 @@ class Searcher:
         reranker: Reranker,
         recorder: SpanRecorder,
         settings: Settings,
+        profiles: Mapping[str, DomainProfile] | None = None,
     ) -> None:
+        self._profiles = profiles or {}
         self._embed = EmbedQueryStage(embedder)
         self._retrieve = RetrieveStage(index, settings.search_candidates)
         self._authorize = AuthorizeStage()
@@ -272,6 +278,11 @@ class Searcher:
         request: SearchRequest,
     ) -> SearchResult:
         work = _Work(db, workspace_id, request)
+        if request.mode == "hybrid_rerank" and self._profiles:
+            profile = self._profiles.get(
+                await db.scalar(select(Workspace.profile).where(Workspace.id == workspace_id)) or ""
+            )
+            work.rerank_candidates = profile.retrieval.rerank_candidates if profile else None
         timings: dict[str, float] = {}
         stages: list[Stage[_Work, _Work]] = [self._embed, self._retrieve, self._authorize]
         if request.mode == "hybrid_rerank":

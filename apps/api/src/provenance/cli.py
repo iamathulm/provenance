@@ -67,6 +67,7 @@ from provenance.evaluation.sql_eval import evaluate_sql
 from provenance.generation.prompts import Prompt
 from provenance.ingest.runtime import build_worker
 from provenance.observability.logging import configure_logging
+from provenance.profiles.loader import load_profiles
 from provenance.retrieval.embeddings import FastEmbedder
 from provenance.retrieval.index import ChunkIndex, connect_qdrant
 from provenance.retrieval.rerank import FlashRanker
@@ -189,7 +190,12 @@ async def _eval(
     qdrant = connect_qdrant(settings)
     index = ChunkIndex(qdrant, settings.qdrant_collection, settings.embedding_dimension)
     searcher = Searcher(
-        FastEmbedder(settings), index, FlashRanker(settings), NullRecorder(), settings
+        FastEmbedder(settings),
+        index,
+        FlashRanker(settings),
+        NullRecorder(),
+        settings,
+        load_profiles(settings.profiles_dir),
     )
     golden_sets = [load_golden(domain, split) for domain in domains]
     reports: list[RetrievalReport] = []

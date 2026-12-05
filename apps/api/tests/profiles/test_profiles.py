@@ -71,3 +71,24 @@ async def test_workspace_profile_must_be_loaded(client: AsyncClient) -> None:
     assert unknown.status_code == 422
     assert unknown.json()["error"]["code"] == "unknown_profile"
     assert known.status_code == 201
+
+
+def test_company_reranks_a_short_pool_and_research_keeps_the_wide_default(
+    settings: Settings,
+) -> None:
+    profiles = load_profiles(settings.profiles_dir)
+
+    assert profiles["company"].retrieval.rerank_candidates == 8
+    assert profiles["research"].retrieval.rerank_candidates is None
+
+
+def test_a_rerank_pool_of_zero_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "legal.yaml").write_text(
+        "name: legal\ndisplay_name: Legal\ndescription: Contracts.\n"
+        "chunking: {target_tokens: 300, overlap_tokens: 40, max_tokens: 400,"
+        " table_rows_per_chunk: 10}\nretrieval: {rerank_candidates: 0}\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ProfileConfigError, match="rerank_candidates"):
+        load_profiles(tmp_path)

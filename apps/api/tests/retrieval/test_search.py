@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from provenance.core.context import RequestContext
 from provenance.documents.models import Document
 from provenance.observability.models import StageSpan
+from provenance.profiles.loader import RetrievalConfig, load_profiles
 from provenance.retrieval.rerank import Reranker
 from provenance.retrieval.search import (
     RerankStage,
@@ -198,3 +199,30 @@ async def test_a_busy_reranker_sheds_extra_searches_instead_of_queueing_them(
     assert served.rerank_mode == "flashrank"
     while RerankStage.in_flight():
         await asyncio.sleep(0.01)
+
+
+class CountingReranker:
+    def __init__(self) -> None:
+        self.batch_sizes: list[int] = []
+
+    def score(self, query: str, passages: list[str]) -> list[float]:  # noqa: ARG002 - protocol
+        self.batch_sizes.append(len(passages))
+        return [1.0] * len(passages)
+
+
+async def test_the_workspace_profile_sets_how_many_candidates_are_reranked(
+    harness: Harness, db: AsyncSession
+) -> None:
+    await indexed(harness)
+    deps = harness.deps
+    company = load_profiles(deps.settings.profiles_dir)["company"]
+    pool = company.model_copy(update={"retrieval": RetrievalConfig(rerank_candidates=2)})
+    reranker = CountingReranker()
+    scoped = Searcher(
+        deps.embedder, deps.index, reranker, deps.recorder, deps.settings, {"company": pool}
+    )
+    ctx = RequestContext(correlation_id="rerank-pool", workspace_id=harness.workspace_id)
+
+    await scoped.search(db, ctx, harness.workspace_id, SearchRequest("swap the battery pack"))
+
+    assert reranker.batch_sizes == [2]

@@ -25,6 +25,7 @@ from provenance.generation.client import LLMClient
 from provenance.generation.limiter import ModelLimits, TokenLimiter
 from provenance.generation.prompts import Prompt, load_prompt
 from provenance.generation.providers import GroqProvider
+from provenance.profiles.loader import load_profiles
 from provenance.retrieval.embeddings import FastEmbedder
 from provenance.retrieval.index import ChunkIndex, connect_qdrant
 from provenance.retrieval.rerank import FlashRanker
@@ -94,7 +95,14 @@ async def eval_runtime(settings: Settings, *, use_judge: bool) -> AsyncIterator[
             settings=settings,
             sessions=session_factory(engine),
             llm=LLMClient(provider, TokenLimiter(limits, EVAL_MAX_WAIT_S), NullRecorder()),
-            searcher=Searcher(embedder, index, reranker, NullRecorder(), settings),
+            searcher=Searcher(
+                embedder,
+                index,
+                reranker,
+                NullRecorder(),
+                settings,
+                load_profiles(settings.profiles_dir),
+            ),
             reranker=reranker,
             judge=judge,
             recording=key is not None,

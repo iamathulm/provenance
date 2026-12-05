@@ -71,7 +71,12 @@ async def search(
 ) -> SearchOut:
     state = request.app.state
     searcher = Searcher(
-        state.embedder, state.chunk_index, state.reranker, state.telemetry, settings
+        state.embedder,
+        state.chunk_index,
+        state.reranker,
+        state.telemetry,
+        settings,
+        state.profiles,
     )
     ctx = RequestContext(correlation_id_var.get(), user_id=user.id, workspace_id=workspace.id)
     result = await searcher.search(
