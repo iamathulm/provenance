@@ -226,3 +226,27 @@ async def test_the_workspace_profile_sets_how_many_candidates_are_reranked(
     await scoped.search(db, ctx, harness.workspace_id, SearchRequest("swap the battery pack"))
 
     assert reranker.batch_sizes == [2]
+
+
+async def test_the_workspace_profile_can_allow_a_slower_rerank(
+    harness: Harness, db: AsyncSession
+) -> None:
+    await indexed(harness)
+    deps = harness.deps
+    company = load_profiles(deps.settings.profiles_dir)["company"]
+    patient = company.model_copy(update={"retrieval": RetrievalConfig(rerank_timeout_s=5.0)})
+    settings = deps.settings.model_copy(update={"rerank_timeout_s": 0.05})
+    ctx = RequestContext(correlation_id="rerank-patient", workspace_id=harness.workspace_id)
+    request = SearchRequest("swap the battery pack")
+
+    default = Searcher(deps.embedder, deps.index, SlowReranker(), deps.recorder, settings)
+    scoped = Searcher(
+        deps.embedder, deps.index, SlowReranker(), deps.recorder, settings, {"company": patient}
+    )
+    impatient = await default.search(db, ctx, harness.workspace_id, request)
+    while RerankStage.in_flight():  # the timed-out call is still running in the worker
+        await asyncio.sleep(0.01)
+    allowed = await scoped.search(db, ctx, harness.workspace_id, request)
+
+    assert impatient.rerank_mode == "rrf_fallback"
+    assert allowed.rerank_mode == "flashrank"

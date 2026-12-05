@@ -212,6 +212,9 @@ class RerankStage(Stage[_Work, _Work]):
         self.timeout_s = timeout_s
         self._max_pending = max_pending
 
+    def with_timeout(self, timeout_s: float) -> "RerankStage":
+        return RerankStage(self._reranker, self._candidates, timeout_s, self._max_pending)
+
     @classmethod
     def in_flight(cls) -> int:
         return cls._in_flight
@@ -278,15 +281,19 @@ class Searcher:
         request: SearchRequest,
     ) -> SearchResult:
         work = _Work(db, workspace_id, request)
+        rerank = self._rerank
         if request.mode == "hybrid_rerank" and self._profiles:
             profile = self._profiles.get(
                 await db.scalar(select(Workspace.profile).where(Workspace.id == workspace_id)) or ""
             )
-            work.rerank_candidates = profile.retrieval.rerank_candidates if profile else None
+            if profile:
+                work.rerank_candidates = profile.retrieval.rerank_candidates
+                if profile.retrieval.rerank_timeout_s:
+                    rerank = rerank.with_timeout(profile.retrieval.rerank_timeout_s)
         timings: dict[str, float] = {}
         stages: list[Stage[_Work, _Work]] = [self._embed, self._retrieve, self._authorize]
         if request.mode == "hybrid_rerank":
-            stages.append(self._rerank)
+            stages.append(rerank)
         for stage in stages:
             started = time.perf_counter()
             work = await self._pipeline.run_stage(ctx, stage, work)

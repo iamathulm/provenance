@@ -92,3 +92,10 @@ def test_a_rerank_pool_of_zero_is_refused(tmp_path: Path) -> None:
 
     with pytest.raises(ProfileConfigError, match="rerank_candidates"):
         load_profiles(tmp_path)
+
+
+def test_research_allows_a_slower_rerank_than_the_global_timeout(settings: Settings) -> None:
+    profiles = load_profiles(settings.profiles_dir)
+
+    assert profiles["research"].retrieval.rerank_timeout_s == 8.0
+    assert profiles["company"].retrieval.rerank_timeout_s is None
