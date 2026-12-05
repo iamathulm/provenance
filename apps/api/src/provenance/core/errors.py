@@ -81,6 +81,13 @@ class RateLimitedError(AppError):
     code = "rate_limited"
 
 
+class ServiceUnavailableError(AppError):
+    """A dependency the request needs (vector store, embedding model) is down; retry later."""
+
+    status_code = 503
+    code = "service_unavailable"
+
+
 async def _handle_app_error(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, AppError)  # noqa: S101 - registered only for AppError
     return error_response(exc.status_code, exc.code, exc.message)

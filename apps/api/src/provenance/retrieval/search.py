@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from provenance.core.config import Settings
 from provenance.core.context import RequestContext
+from provenance.core.errors import ServiceUnavailableError
 from provenance.core.pipeline import Pipeline, SpanRecorder, Stage
 from provenance.documents.models import Chunk, Document
 from provenance.retrieval.embeddings import Embedder, SparseEmbedding
@@ -100,10 +101,14 @@ class EmbedQueryStage(Stage[_Work, _Work]):
     @override
     async def run(self, ctx: RequestContext, data: _Work) -> _Work:
         mode, query = data.request.mode, data.request.query
-        if _uses_dense(mode):
-            data.dense = await asyncio.to_thread(self._embedder.embed_query_dense, query)
-        if _uses_sparse(mode):
-            data.sparse = await asyncio.to_thread(self._embedder.embed_query_sparse, query)
+        try:
+            if _uses_dense(mode):
+                data.dense = await asyncio.to_thread(self._embedder.embed_query_dense, query)
+            if _uses_sparse(mode):
+                data.sparse = await asyncio.to_thread(self._embedder.embed_query_sparse, query)
+        except Exception as error:
+            msg = "The embedding model is unavailable. Try again in a minute."
+            raise ServiceUnavailableError(msg) from error
         return data
 
 
@@ -118,14 +123,18 @@ class RetrieveStage(Stage[_Work, _Work]):
     @override
     async def run(self, ctx: RequestContext, data: _Work) -> _Work:
         documents = data.request.document_ids or None
-        dense_hits, sparse_hits = await asyncio.gather(
-            self._index.search_dense(data.workspace_id, data.dense, self._limit, documents)
-            if data.dense is not None
-            else _no_hits(),
-            self._index.search_sparse(data.workspace_id, data.sparse, self._limit, documents)
-            if data.sparse is not None
-            else _no_hits(),
-        )
+        try:
+            dense_hits, sparse_hits = await asyncio.gather(
+                self._index.search_dense(data.workspace_id, data.dense, self._limit, documents)
+                if data.dense is not None
+                else _no_hits(),
+                self._index.search_sparse(data.workspace_id, data.sparse, self._limit, documents)
+                if data.sparse is not None
+                else _no_hits(),
+            )
+        except Exception as error:
+            msg = "The vector store is unreachable. Try again in a minute."
+            raise ServiceUnavailableError(msg) from error
         data.candidates = _fuse(dense_hits, sparse_hits)
         return data
 
