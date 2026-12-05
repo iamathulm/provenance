@@ -36,6 +36,11 @@ from provenance.evaluation.guardrail_eval import (
     labeled_questions,
     local_classifier,
 )
+from provenance.evaluation.ingest_bench import (
+    render_ingest_report,
+    run_ingest_bench,
+    summarize_ingest,
+)
 from provenance.evaluation.load import ReportMeta, render_report, run_load, summarize
 from provenance.evaluation.optimize import (
     objective,
@@ -288,6 +293,15 @@ async def _eval_guardrails(out: Path | None) -> int:
 DEFAULT_WORKSPACES: dict[str, str] = {"company": "Company KB", "research": "Research Papers"}
 
 
+async def _bench_ingest(args: argparse.Namespace) -> None:
+    timings = await run_ingest_bench(args.base_url, count=args.count)
+    label = args.label or f"{args.count} generated files against {args.base_url}"
+    report = render_ingest_report(summarize_ingest(timings), label)
+    if args.out:
+        args.out.write_text(report, encoding="utf-8")
+    _print_report(report)
+
+
 async def _load(args: argparse.Namespace) -> None:
     domain: Domain = args.domain
     questions = [
@@ -469,6 +483,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     loader.add_argument("--workspace", help="default: the demo workspace of the domain")
     loader.add_argument("--label", help="heading of the report section")
     loader.add_argument("--out", type=Path, help="also write the markdown report here")
+    bench = commands.add_parser(
+        "bench-ingest",
+        help="upload generated files to a running API and time each until searchable",
+    )
+    bench.add_argument("--base-url", default="http://127.0.0.1:8000")
+    bench.add_argument("--count", type=int, default=20)
+    bench.add_argument("--label", help="heading of the report section")
+    bench.add_argument("--out", type=Path, help="also write the markdown report here")
     args = parser.parse_args(argv)
     configure_logging(get_settings())
 
@@ -509,6 +531,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             export_openapi(args.out)
         case "load":
             _run(_load(args))
+        case "bench-ingest":
+            _run(_bench_ingest(args))
         case "optimize":
             judged = not args.no_judge
             return _run(
