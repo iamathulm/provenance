@@ -6,7 +6,7 @@ What the system does when one dependency breaks, and the test that shows it. Not
 |---|---|---|
 | Reranker raises | Fusion-order results, `rerank_mode: rrf_fallback`, the request marked degraded | `retrieval/test_search.py::test_rerank_failure_falls_back_to_rrf` |
 | Reranker slower than `RERANK_TIMEOUT_S` | The same fallback | `retrieval/test_search.py::test_rerank_timeout_falls_back` |
-| Reranker busy with an earlier call (`RERANK_MAX_PENDING`) | The same fallback at once, instead of queueing behind CPU-bound work | `retrieval/test_search.py::test_a_busy_reranker_sheds_extra_searches_instead_of_queueing_them` |
+| Reranker busy: waiting behind the calls in the worker would pass 3/4 of the timeout, judged by the measured cost of a call (at most `RERANK_MAX_PENDING`) | The same fallback at once, instead of queueing behind CPU-bound work | `retrieval/test_search.py::test_a_busy_reranker_sheds_extra_searches_instead_of_queueing_them` |
 | Embedding model fails at search | 503 `service_unavailable`, message names the embedding model | `resilience/test_failure_injection.py::test_search_with_the_embedder_failing_is_a_503_that_names_it` |
 | Vector store down at search | 503 `service_unavailable`, message names the vector store | `resilience/test_failure_injection.py::test_search_with_the_vector_store_down_is_a_503_that_names_it` |
 | Vector store down while answering | An `error` event (`service_unavailable`), no tokens, no model call, an assistant message stored with status `error` | `resilience/test_failure_injection.py::test_an_answer_with_the_vector_store_down_streams_an_error_and_invents_nothing` |
