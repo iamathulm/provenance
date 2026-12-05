@@ -8,16 +8,18 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Bento } from "@/components/motion/bento";
+import { Pills } from "@/components/ui/pills";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/errors";
 import { useOnline } from "@/lib/online";
 import { useOperator, type Overview } from "@/lib/operator";
 import { cn } from "@/lib/utils";
 
-import { describeVerdict, TARGETS, verdict } from "./targets";
+import { METRIC_GROUPS, ScoreGroup } from "./score-group";
 
 const NUMBER = new Intl.NumberFormat("en");
 const WHEN = new Intl.DateTimeFormat("en", {
@@ -26,22 +28,6 @@ const WHEN = new Intl.DateTimeFormat("en", {
 });
 
 const REPORT_URL = "https://github.com/iamathulm/provenance/blob/main/docs/eval-report.md";
-
-// Every score the committed reports contain (token counts are not a score and are left out).
-const METRICS: [string, string][] = [
-  ["recall_at_5", "Recall@5"],
-  ["mrr_at_10", "MRR@10"],
-  ["ndcg_at_10", "nDCG@10"],
-  ["doc_recall_at_5", "Document recall@5"],
-  ["route_accuracy", "Route accuracy"],
-  ["faithfulness", "Faithfulness"],
-  ["answer_relevancy", "Answer relevancy"],
-  ["citation_precision", "Citation precision"],
-  ["sentence_coverage", "Sentence coverage"],
-  ["abstention_recall", "Abstention recall"],
-  ["false_abstention_rate", "False abstentions"],
-  ["injection_block_rate", "Injections blocked"],
-];
 
 /** `ok: null` is unknown: the last check is stale, so it must not read as healthy. */
 function Service({
@@ -76,39 +62,31 @@ function Service({
   );
 }
 
-function Score({
-  label,
-  metric,
-  muted,
-  target,
-}: {
-  label: string;
-  metric: NonNullable<Overview["latest_eval"]>["domains"][string][string];
-  muted: string;
-  target: (typeof TARGETS)[string] | undefined;
-}) {
-  const result = target ? verdict(metric, target) : null;
-  const Icon = result === "met" ? CircleCheck : CircleAlert;
+type Evaluation = NonNullable<Overview["latest_eval"]>;
+
+/** One collection's scores at a time, in three small cards: a switch keeps the page calm. */
+function EvaluationScores({ evaluation }: { evaluation: Evaluation }) {
+  const domains = Object.keys(evaluation.domains);
+  const [domain, setDomain] = useState(domains[0]);
+  const scores = evaluation.domains[domain] ?? evaluation.domains[domains[0]];
   return (
-    <div role="group" aria-label={label} className="flex flex-col gap-xs">
-      <dt className={cn("text-sm", muted)}>{label}</dt>
-      <dd className="flex flex-col gap-xs">
-        <span className="font-mono text-xl">{metric.mean.toFixed(3)}</span>
-        <span className={cn("font-mono text-[11px]", muted)}>
-          {`95% interval ${metric.ci_low.toFixed(2)}–${metric.ci_high.toFixed(2)} · n = ${metric.n}`}
-        </span>
-        {target && result ? (
-          <span className="inline-flex items-center gap-xs text-sm">
-            <Icon aria-hidden="true" className="size-4 shrink-0" />
-            {describeVerdict(result, target)}
-          </span>
-        ) : null}
-      </dd>
+    <div className="flex flex-col gap-lg">
+      <Pills
+        label="Collection"
+        options={domains.map((name) => ({ value: name, label: name.charAt(0).toUpperCase() + name.slice(1) }))}
+        value={domain}
+        onChange={setDomain}
+      />
+      <article aria-label={domain} className="grid gap-lg lg:grid-cols-3">
+        {METRIC_GROUPS.map((group) => (
+          <ScoreGroup key={group.title} title={group.title} metrics={group.metrics} scores={scores} />
+        ))}
+      </article>
     </div>
   );
 }
 
-function exportEval(data: NonNullable<Overview["latest_eval"]>) {
+function exportEval(data: Evaluation) {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: "application/json",
   });
@@ -344,39 +322,7 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
             >
               Read the full evaluation report
             </Link>
-            <div className="grid gap-lg md:grid-cols-2">
-              {Object.entries(evaluation.domains).map(
-                ([domain, metrics], index) => (
-                  <article
-                    key={domain}
-                    aria-label={domain}
-                    className={cn(
-                      "flex flex-col gap-md rounded-lg p-xxl",
-                      index === 0
-                        ? "bg-surface-dark text-on-dark"
-                        : "border border-hairline bg-surface-card text-ink",
-                    )}
-                  >
-                    <h3 className="font-display text-3xl leading-[1.2] font-semibold capitalize">
-                      {domain}
-                    </h3>
-                    <dl className="grid grid-cols-2 gap-md">
-                      {METRICS.filter(([key]) => key in metrics).map(
-                        ([key, label]) => (
-                          <Score
-                            key={key}
-                            label={label}
-                            metric={metrics[key]}
-                            target={TARGETS[key]}
-                            muted={index === 0 ? "text-on-dark-mute" : "text-charcoal"}
-                          />
-                        ),
-                      )}
-                    </dl>
-                  </article>
-                ),
-              )}
-            </div>
+            <EvaluationScores evaluation={evaluation} />
           </>
         ) : (
           <p className="text-base text-charcoal">

@@ -142,7 +142,7 @@ const CARD =
 const CARD_HEAD = 'flex flex-col gap-[4px]';
 const LABEL = 'text-[17px] font-semibold tracking-[-0.015em]';
 const DESCRIPTION =
-  'm-0 text-[13px] leading-[1.45] text-[var(--cn-muted)] group-data-[tinted]/card:text-inherit group-data-[tinted]/card:opacity-70';
+  'm-0 text-[13px] leading-[1.45] [overflow-wrap:anywhere] text-[var(--cn-muted)] group-data-[tinted]/card:text-inherit group-data-[tinted]/card:opacity-70';
 const LINKS =
   'm-0 mt-auto flex list-none flex-col gap-[2px] p-0 group-data-[narrow]/cn:flex-row group-data-[narrow]/cn:flex-wrap group-data-[narrow]/cn:gap-x-[16px] group-data-[narrow]/cn:gap-y-[2px]';
 const LINK =
