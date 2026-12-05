@@ -36,6 +36,12 @@ from provenance.evaluation.guardrail_eval import (
     labeled_questions,
     local_classifier,
 )
+from provenance.evaluation.ingest_bench import (
+    render_ingest_report,
+    run_ingest_bench,
+    summarize_ingest,
+)
+from provenance.evaluation.load import ReportMeta, render_report, run_load, summarize
 from provenance.evaluation.optimize import (
     objective,
     optimization_json,
@@ -61,6 +67,7 @@ from provenance.evaluation.sql_eval import evaluate_sql
 from provenance.generation.prompts import Prompt
 from provenance.ingest.runtime import build_worker
 from provenance.observability.logging import configure_logging
+from provenance.profiles.loader import load_profiles
 from provenance.retrieval.embeddings import FastEmbedder
 from provenance.retrieval.index import ChunkIndex, connect_qdrant
 from provenance.retrieval.rerank import FlashRanker
@@ -183,7 +190,12 @@ async def _eval(
     qdrant = connect_qdrant(settings)
     index = ChunkIndex(qdrant, settings.qdrant_collection, settings.embedding_dimension)
     searcher = Searcher(
-        FastEmbedder(settings), index, FlashRanker(settings), NullRecorder(), settings
+        FastEmbedder(settings),
+        index,
+        FlashRanker(settings),
+        NullRecorder(),
+        settings,
+        load_profiles(settings.profiles_dir),
     )
     golden_sets = [load_golden(domain, split) for domain in domains]
     reports: list[RetrievalReport] = []
@@ -282,6 +294,41 @@ async def _eval_guardrails(out: Path | None) -> int:
     if out is not None:
         write_report(out, "guardrails", guardrails_json(report, metadata), markdown)
     return 0
+
+
+DEFAULT_WORKSPACES: dict[str, str] = {"company": "Company KB", "research": "Research Papers"}
+
+
+async def _bench_ingest(args: argparse.Namespace) -> None:
+    timings = await run_ingest_bench(args.base_url, count=args.count)
+    label = args.label or f"{args.count} generated files against {args.base_url}"
+    report = render_ingest_report(summarize_ingest(timings), label)
+    if args.out:
+        args.out.write_text(report, encoding="utf-8")
+    _print_report(report)
+
+
+async def _load(args: argparse.Namespace) -> None:
+    domain: Domain = args.domain
+    questions = [
+        item.question for split in get_args(Split) for item in load_golden(domain, split).items
+    ]
+    workspace = args.workspace or DEFAULT_WORKSPACES[domain]
+    samples = await run_load(
+        args.base_url,
+        users=args.users,
+        searches=args.searches,
+        answers=args.answers,
+        think_s=args.think_s,
+        workspace_name=workspace,
+        questions=questions,
+    )
+    label = args.label or f"{args.users} users against {args.base_url}"
+    meta = ReportMeta(args.base_url, args.users, workspace, label)
+    report = render_report(summarize(samples), meta)
+    if args.out:
+        args.out.write_text(report, encoding="utf-8")
+    _print_report(report)
 
 
 async def _optimize(
@@ -428,6 +475,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--no-judge", action="store_true", help="skip RAGAS (record answers now, judge later)"
     )
     optimizer.add_argument("--out", type=Path, default=REPO_ROOT / "eval" / "reports")
+    loader = commands.add_parser(
+        "load", help="N virtual users search and ask a running API, then print a latency report"
+    )
+    loader.add_argument("--base-url", default="http://127.0.0.1:8000")
+    loader.add_argument("--users", type=int, default=5)
+    loader.add_argument("--searches", type=int, default=100)
+    loader.add_argument("--answers", type=int, default=0, help="answers need a key or cassettes")
+    loader.add_argument(
+        "--think-s", type=float, default=0.0, help="pause between a user's requests"
+    )
+    loader.add_argument("--domain", choices=get_args(Domain), default="company")
+    loader.add_argument("--workspace", help="default: the demo workspace of the domain")
+    loader.add_argument("--label", help="heading of the report section")
+    loader.add_argument("--out", type=Path, help="also write the markdown report here")
+    bench = commands.add_parser(
+        "bench-ingest",
+        help="upload generated files to a running API and time each until searchable",
+    )
+    bench.add_argument("--base-url", default="http://127.0.0.1:8000")
+    bench.add_argument("--count", type=int, default=20)
+    bench.add_argument("--label", help="heading of the report section")
+    bench.add_argument("--out", type=Path, help="also write the markdown report here")
     args = parser.parse_args(argv)
     configure_logging(get_settings())
 
@@ -436,7 +505,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             _migrate()
         case "warm-models":
             settings = get_settings()
-            warm_models(FastEmbedder(settings), FlashRanker(settings))
+            warm_models(FastEmbedder(settings), FlashRanker(settings), settings.rerank_candidates)
         case "bootstrap":
             _bootstrap()
         case "snapshot-export":
@@ -466,6 +535,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 _say(f"openapi: {'out of date, run provenance openapi' if stale else 'up to date'}")
                 return 1 if stale else 0
             export_openapi(args.out)
+        case "load":
+            _run(_load(args))
+        case "bench-ingest":
+            _run(_bench_ingest(args))
         case "optimize":
             judged = not args.no_judge
             return _run(

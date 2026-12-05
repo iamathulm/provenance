@@ -139,3 +139,15 @@ def check_output(answer: str, sources: Sequence[str], forbidden: Sequence[str]) 
         "pii", "output", "redact", kinds, "Personal data not found in the sources was removed."
     )
     return OutputCheck("".join(parts), [decision])
+
+
+_MARKER = re.compile(r"\[REDACTED:[a-z_]+\]")
+
+
+def retrieval_query(redacted: str) -> str:
+    """The redacted question without its `[REDACTED:kind]` markers, for search and routing.
+
+    The markers name the kind of data ("credit_card"), and those words match unrelated documents
+    in both search branches. The model still sees the marker; retrieval should not.
+    """
+    return re.sub(r"\s+", " ", _MARKER.sub("", redacted)).strip()

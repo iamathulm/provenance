@@ -35,6 +35,15 @@ class ChunkingConfig(BaseModel):
         return self
 
 
+class RetrievalConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Candidates the cross-encoder scores per search; unset means the global RERANK_CANDIDATES.
+    rerank_candidates: int | None = Field(default=None, gt=0)
+    # Seconds a rerank may take before the search falls back; unset means RERANK_TIMEOUT_S.
+    rerank_timeout_s: float | None = Field(default=None, gt=0)
+
+
 class DomainProfile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -42,6 +51,7 @@ class DomainProfile(BaseModel):
     display_name: str
     description: str
     chunking: ChunkingConfig
+    retrieval: RetrievalConfig = RetrievalConfig()
 
 
 def load_profiles(directory: Path) -> dict[str, DomainProfile]:

@@ -42,6 +42,7 @@ class FastEmbedder:
         self._cache_dir = (
             str(settings.fastembed_cache_dir) if settings.fastembed_cache_dir else None
         )
+        self._threads = settings.inference_threads
         self._dense: object | None = None
         self._sparse: object | None = None
         self._load_lock = threading.Lock()  # concurrent first calls must not load twice
@@ -51,7 +52,9 @@ class FastEmbedder:
 
         with self._load_lock:
             if self._dense is None:
-                self._dense = TextEmbedding(self._dense_model_name, cache_dir=self._cache_dir)
+                self._dense = TextEmbedding(
+                    self._dense_model_name, cache_dir=self._cache_dir, threads=self._threads
+                )
         model: TextEmbedding = self._dense  # type: ignore[assignment]
         return model
 

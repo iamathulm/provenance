@@ -7,6 +7,8 @@ from typing import Literal, Self
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from provenance.core.cpu import available_cpus
+
 REPO_ROOT = Path(__file__).resolve().parents[5]
 DEV_SESSION_SECRET = "dev-only-insecure-session-secret-change-me"  # noqa: S105 - placeholder, rejected in production
 
@@ -73,11 +75,18 @@ class Settings(BaseSettings):
     reranker_model: str = "ms-marco-MiniLM-L-12-v2"
     flashrank_cache_dir: Path = REPO_ROOT / ".cache" / "flashrank"
     search_candidates: int = 40
+    # Reranked per search. Fewer than 20 costs research recall on the held-out split (8 gave 0.61
+    # against 0.81; docs/load-report.md has the grid), so the pool stays wide, the passages short.
     rerank_candidates: int = 20
-    # Truncation per passage. 384 (not 256) so research chunks (up to 320 tokens) are scored whole;
-    # latency grows faster than linearly (dev grid in docs/eval-report.md).
-    rerank_max_tokens: int = 384
-    rerank_timeout_s: float = 3.0
+    # Truncation per pair. 320 scores research chunks (up to 320 tokens) nearly whole; 256 sits on
+    # the recall floor. One vCPU scores 20 company-length pairs at 320 in about 2-2.8 s (research:
+    # about 4 s).
+    rerank_max_tokens: int = 320
+    rerank_timeout_s: float = 4.0
+    # Most rerank calls in the worker at once (running plus waiting, timed-out ones included). A
+    # search that would wait past 3/4 of the timeout behind them, judged by the measured cost of a
+    # call, skips reranking and says so instead of queueing behind CPU-bound work.
+    rerank_max_pending: int = 3
     # Load the models in the background at startup so the first search is fast. Tests turn it off.
     warm_models_on_start: bool = True
     # Run the ingestion worker inside the API process (the cloud's single container).
@@ -101,6 +110,15 @@ class Settings(BaseSettings):
     profiles_dir: Path = REPO_ROOT / "profiles"
     # Send OpenTelemetry spans to this OTLP/HTTP collector (e.g. http://collector:4318).
     otel_exporter_otlp_endpoint: str | None = None
+    # ONNX threads for the embedder and reranker. Unset means the CPUs this process may use, at
+    # most four: these small models stop scaling there, and several searches at once each running
+    # a full-width pool oversubscribe a big machine as badly as the host-core default does a small
+    # container.
+    onnx_threads: int | None = None
+
+    @property
+    def inference_threads(self) -> int:
+        return self.onnx_threads or min(available_cpus(), 4)
 
     @model_validator(mode="after")
     def _require_real_secret_in_production(self) -> Self:

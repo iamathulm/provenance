@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from pathlib import Path
@@ -22,6 +23,7 @@ from provenance.ingest.handlers import build_handlers
 from provenance.ingest.indexing import IndexingDeps
 from provenance.ingest.worker import Worker
 from provenance.retrieval.index import ChunkIndex
+from provenance.retrieval.search import RerankStage
 from provenance.seed import seed_demo
 from provenance.workspaces.models import Workspace
 from tests.ingest.harness import Harness
@@ -149,3 +151,14 @@ async def harness(app: FastAPI, chunk_index: ChunkIndex, settings: Settings) -> 
     )
     worker = Worker(app.state.session_factory, build_handlers(app.state.session_factory, deps))
     return Harness(app.state.session_factory, deps, worker, workspace_id)
+
+
+@pytest.fixture(autouse=True)
+def _rerank_state_is_per_test() -> Iterator[None]:
+    """The rerank worker, its in-flight count and its cost average are shared by every Searcher;
+    a test that leaves a slow call running must not make the next one shed or queue."""
+    yield
+    deadline = time.monotonic() + 5
+    while RerankStage.in_flight() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    RerankStage._avg_s = None

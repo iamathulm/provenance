@@ -30,7 +30,7 @@ The **Under the hood** page (in the sidebar) shows service health, free-tier usa
 
 ## Free-tier trade-offs and what changes at scale
 
-The live demo runs on free tiers, which shapes it. Measured numbers are in [docs/progress.md](docs/progress.md).
+The live demo runs on free tiers, which shapes it. Measured numbers are in [docs/progress.md](docs/progress.md); speed and failure behaviour are in [load-report.md](docs/load-report.md), [ingest-report.md](docs/ingest-report.md) and [resilience.md](docs/resilience.md).
 
 | Trade-off | What you see | What changes at scale |
 |---|---|---|

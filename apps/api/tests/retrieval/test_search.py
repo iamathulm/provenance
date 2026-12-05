@@ -1,3 +1,5 @@
+import asyncio
+import threading
 import time
 import uuid
 from datetime import UTC, datetime
@@ -8,8 +10,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from provenance.core.context import RequestContext
 from provenance.documents.models import Document
 from provenance.observability.models import StageSpan
+from provenance.profiles.loader import RetrievalConfig, load_profiles
 from provenance.retrieval.rerank import Reranker
-from provenance.retrieval.search import Searcher, SearchMode, SearchRequest, SearchResult
+from provenance.retrieval.search import (
+    RerankStage,
+    Searcher,
+    SearchMode,
+    SearchRequest,
+    SearchResult,
+)
 from tests.ingest.harness import Harness
 from tests.retrieval.fakes import FailingReranker, FakeReranker
 
@@ -152,3 +161,140 @@ async def test_document_filter_and_empty_workspace(harness: Harness, db: AsyncSe
 
     assert empty.hits == []
     assert {hit.document.id for hit in narrowed.hits} == {lost_link}
+
+
+class GatedReranker:
+    """Blocks inside `score` until released, like a rerank that is hogging the one CPU worker."""
+
+    def __init__(self) -> None:
+        self.release = threading.Event()
+        self.entered = threading.Event()
+
+    def score(self, query: str, passages: list[str]) -> list[float]:  # noqa: ARG002 - protocol
+        self.entered.set()
+        assert self.release.wait(timeout=10)
+        return [1.0] * len(passages)
+
+
+async def test_a_busy_reranker_sheds_extra_searches_instead_of_queueing_them(
+    harness: Harness, db: AsyncSession
+) -> None:
+    await indexed(harness)
+    reranker = GatedReranker()
+    busy = searcher(harness, reranker, rerank_timeout_s=5.0, rerank_max_pending=1)
+    ctx = RequestContext(correlation_id="rerank-busy", workspace_id=harness.workspace_id)
+    request = SearchRequest("swap the battery pack")
+
+    holder = asyncio.create_task(busy.search(db, ctx, harness.workspace_id, request))
+    await asyncio.to_thread(reranker.entered.wait, 5)
+    started = time.perf_counter()
+    shed = await busy.search(db, ctx, harness.workspace_id, request)
+    waited = time.perf_counter() - started
+    reranker.release.set()
+    served = await holder
+
+    assert shed.rerank_mode == "rrf_fallback"
+    assert shed.hits
+    assert waited < 2.0  # not the 5 s timeout
+    assert served.rerank_mode == "flashrank"
+    while RerankStage.in_flight():
+        await asyncio.sleep(0.01)
+
+
+class CountingReranker:
+    def __init__(self) -> None:
+        self.batch_sizes: list[int] = []
+
+    def score(self, query: str, passages: list[str]) -> list[float]:  # noqa: ARG002 - protocol
+        self.batch_sizes.append(len(passages))
+        return [1.0] * len(passages)
+
+
+async def test_the_workspace_profile_sets_how_many_candidates_are_reranked(
+    harness: Harness, db: AsyncSession
+) -> None:
+    await indexed(harness)
+    deps = harness.deps
+    company = load_profiles(deps.settings.profiles_dir)["company"]
+    pool = company.model_copy(update={"retrieval": RetrievalConfig(rerank_candidates=2)})
+    reranker = CountingReranker()
+    scoped = Searcher(
+        deps.embedder, deps.index, reranker, deps.recorder, deps.settings, {"company": pool}
+    )
+    ctx = RequestContext(correlation_id="rerank-pool", workspace_id=harness.workspace_id)
+
+    await scoped.search(db, ctx, harness.workspace_id, SearchRequest("swap the battery pack"))
+
+    assert reranker.batch_sizes == [2]
+
+
+async def test_the_workspace_profile_can_allow_a_slower_rerank(
+    harness: Harness, db: AsyncSession
+) -> None:
+    await indexed(harness)
+    deps = harness.deps
+    company = load_profiles(deps.settings.profiles_dir)["company"]
+    patient = company.model_copy(update={"retrieval": RetrievalConfig(rerank_timeout_s=5.0)})
+    settings = deps.settings.model_copy(update={"rerank_timeout_s": 0.05})
+    ctx = RequestContext(correlation_id="rerank-patient", workspace_id=harness.workspace_id)
+    request = SearchRequest("swap the battery pack")
+
+    default = Searcher(deps.embedder, deps.index, SlowReranker(), deps.recorder, settings)
+    scoped = Searcher(
+        deps.embedder, deps.index, SlowReranker(), deps.recorder, settings, {"company": patient}
+    )
+    impatient = await default.search(db, ctx, harness.workspace_id, request)
+    while RerankStage.in_flight():  # the timed-out call is still running in the worker
+        await asyncio.sleep(0.01)
+    allowed = await scoped.search(db, ctx, harness.workspace_id, request)
+
+    assert impatient.rerank_mode == "rrf_fallback"
+    assert allowed.rerank_mode == "flashrank"
+
+
+async def test_a_fast_reranker_lets_a_second_search_wait_its_turn(
+    harness: Harness, db: AsyncSession
+) -> None:
+    await indexed(harness)
+    quick = searcher(harness, FakeReranker(), rerank_max_pending=3, rerank_timeout_s=5.0)
+    ctx = RequestContext(correlation_id="rerank-queue", workspace_id=harness.workspace_id)
+    request = SearchRequest("swap the battery pack")
+    await quick.search(db, ctx, harness.workspace_id, request)  # teaches the stage the cost
+    gated = GatedReranker()
+    queued = searcher(harness, gated, rerank_max_pending=3, rerank_timeout_s=5.0)
+
+    holder = asyncio.create_task(queued.search(db, ctx, harness.workspace_id, request))
+    await asyncio.to_thread(gated.entered.wait, 5)
+    second = asyncio.create_task(queued.search(db, ctx, harness.workspace_id, request))
+    await asyncio.sleep(0.2)
+    gated.release.set()
+    results = [await holder, await second]
+
+    assert [r.rerank_mode for r in results] == ["flashrank", "flashrank"]
+    while RerankStage.in_flight():
+        await asyncio.sleep(0.01)
+
+
+async def test_a_slow_reranker_sheds_a_second_search_even_under_the_cap(
+    harness: Harness, db: AsyncSession
+) -> None:
+    await indexed(harness)
+    slow = searcher(harness, SlowReranker(), rerank_max_pending=3, rerank_timeout_s=0.6)
+    ctx = RequestContext(correlation_id="rerank-slow-queue", workspace_id=harness.workspace_id)
+    request = SearchRequest("swap the battery pack")
+    await slow.search(db, ctx, harness.workspace_id, request)  # takes 0.5 s: the stage learns it
+    gated = GatedReranker()
+    held = searcher(harness, gated, rerank_max_pending=3, rerank_timeout_s=0.6)
+
+    holder = asyncio.create_task(held.search(db, ctx, harness.workspace_id, request))
+    await asyncio.to_thread(gated.entered.wait, 5)
+    started = time.perf_counter()
+    second = await held.search(db, ctx, harness.workspace_id, request)
+    waited = time.perf_counter() - started
+    gated.release.set()
+    await holder
+
+    assert second.rerank_mode == "rrf_fallback"
+    assert waited < 0.5
+    while RerankStage.in_flight():
+        await asyncio.sleep(0.01)

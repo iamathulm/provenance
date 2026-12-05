@@ -10,8 +10,15 @@ from provenance.retrieval.rerank import Reranker
 _PROBE = "warm up"
 
 
-def warm_models(embedder: Embedder, reranker: Reranker) -> None:
-    """Run one tiny call through each model. CPU-bound: run it off the event loop."""
+_LONG_PASSAGE = (_PROBE + " ") * 200  # long enough to fill the reranker's token window
+
+
+def warm_models(embedder: Embedder, reranker: Reranker, passages: int = 1) -> None:
+    """Run one call through each model; the reranker gets `passages` full-length passages.
+
+    A one-passage warm-up leaves the first real search to size the ONNX buffers for a full batch,
+    which on one CPU is slow enough to hit the rerank timeout. CPU-bound: run off the event loop.
+    """
     embedder.embed_query_dense(_PROBE)
     embedder.embed_query_sparse(_PROBE)
-    reranker.score(_PROBE, [_PROBE])
+    reranker.score(_PROBE, [_LONG_PASSAGE] * passages if passages > 1 else [_PROBE])

@@ -41,6 +41,7 @@ from provenance.guardrails.guards import (
     check_context,
     check_input,
     check_output,
+    retrieval_query,
 )
 from provenance.observability.tracing import stage_span
 from provenance.retrieval.rerank import Reranker
@@ -153,16 +154,34 @@ class Answerer:
             )
             return
 
+        query = retrieval_query(checked.question)
+        if not query:
+            yield FinalEvent(
+                Answer(
+                    "abstained",
+                    ABSTENTION,
+                    checked.question,
+                    Route("docs", ["nothing left to search after removing personal details"]),
+                    guardrails=guardrails,
+                    notices=[
+                        "The question held only personal details, which were removed. "
+                        "Ask it again in words."
+                    ],
+                    prompt_version=version,
+                )
+            )
+            return
+
         yield StageEvent("searching")
         async with self._span(ctx, "answer_search"):
             result = await self._deps.searcher.search(
                 db,
                 ctx,
                 workspace_id,
-                SearchRequest(checked.question, "hybrid_rerank", settings.context_max_sources * 2),
+                SearchRequest(query, "hybrid_rerank", settings.context_max_sources * 2),
             )
             tables = await load_catalog(db, workspace_id)
-        route = route_query(checked.question, result.ranked_chunks, bool(tables))
+        route = route_query(query, result.ranked_chunks, bool(tables))
 
         def abstain(reason: str) -> FinalEvent:
             return FinalEvent(

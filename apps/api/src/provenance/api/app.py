@@ -42,7 +42,12 @@ log = structlog.get_logger()
 
 async def _warm(app: FastAPI) -> None:
     try:
-        await asyncio.to_thread(warm_models, app.state.embedder, app.state.reranker)
+        await asyncio.to_thread(
+            warm_models,
+            app.state.embedder,
+            app.state.reranker,
+            app.state.settings.rerank_candidates,
+        )
     except Exception as error:
         # Ready anyway: searches load the models lazily (or degrade to RRF), and an API that never
         # turns healthy would keep the whole stack down.

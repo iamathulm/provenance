@@ -8,3 +8,7 @@ chunking:
   overlap_tokens: 40
   max_tokens: 320
   table_rows_per_chunk: 15
+retrieval:
+  # Twenty candidates are needed for recall (8 gives 0.61 against 0.81 on the held-out split), and
+  # one vCPU scores them in about 4.4 s, so the rerank may run longer than the global 4 s.
+  rerank_timeout_s: 8

@@ -429,3 +429,21 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 - **The API trusts the forwarded client address the proxy sends.** A caller that reaches the API directly can forge it and sidestep the per-address sign-up limit; the overall cap bounds the damage. Closing it needs a shared secret between Vercel and the API.
 - **The answer cache is shared across demo visits:** the same question in the same workspace can return another visit's cached answer (the question text is not shown, only the answer). Pre-existing.
 - **The site bar ignores the session until hydrated:** a deferred Suspense boundary can hydrate after the session has loaded, and the mismatch used to discard the bar's tree.
+
+## P7b (A): speed and failure handling
+
+**Done:** the load, ingestion and failure gates, and the fixes they exposed. Numbers and method are in [load-report.md](load-report.md), [ingest-report.md](ingest-report.md) and [resilience.md](resilience.md).
+- **`provenance load` and `provenance bench-ingest`:** dependency-free drivers (httpx, asyncio) that run the same against localhost and the live site. Quota refusals are counted apart from failures and left out of the percentiles.
+- **The real cause of "Degraded: rerank" and slow search:** ONNX Runtime sized its thread pool from the host's core count, so on a 1-vCPU container the reranker ran 16 threads on one core (15 s for a 2 s job) and starved embedding and Qdrant too. Threads now follow the cgroup quota (at most four); the reranker scores in length-sorted batches; a search skips reranking at once, labelled, when the worker is too busy to finish in time.
+- **Per-profile retrieval:** `retrieval:` in `profiles/*.yaml` sets the rerank pool and timeout. Company reranks 8 candidates (held-out recall@5 1.00, MRR 0.85, search about a second on one vCPU); research keeps 20 and may take 8 s, because below 20 its recall falls under the floor.
+- **Card numbers in a question:** the search and router now use the question without `[REDACTED:kind]` markers; the marker words ("credit_card") had been pulling unrelated chunks. A question that is only personal data asks to be rephrased instead of searching.
+- **Failure injection:** vector store or embedder down returns a 503 `service_unavailable` naming the component; an answer stream gets an `error` event and an `error` message, with no model call.
+
+**Measured (1-vCPU container, 5 users):** company search p95 1.7 s alone and 2.4 s with five users pausing 10 s (target 3 s, met); research 4.0 s alone (missed: one vCPU needs about 4 s to score 20 research passages). Ingestion: 20 of 20 files searchable within 2 minutes, p95 111 s (target met, little margin). Live first answer token: p95 1.5 s over 8 answers.
+
+**Gotchas for later phases:**
+- **The relevance floor now bites live.** While the reranker fell back, the floor (0.05 on the top rerank score) never applied. With reranking working it does; 85 of 86 answerable golden questions clear it.
+- **Changing the rerank pool invalidates answer cassettes** (the prompt carries the sources). `test_cassette_e2e` pins 20 candidates at 384 tokens so its recordings stay valid; re-record with a key if that pin is removed. The Playwright E2E in PR B cannot replay cassettes against the real retrieval for the same reason.
+- **Do not rank rerank settings on the dev split.** It put 8 candidates first for both domains; the held-out split showed research recall falling from 0.81 to 0.61.
+- **A stage timeout without a fallback** (embedding 60 s, retrieval 10 s) still surfaces as an internal error, not `service_unavailable`.
+- **Docker here is Kiri** (`docker context kiri`), not Docker Desktop; starting Desktop fails on the shared engine pipe.

@@ -17,6 +17,35 @@ def test_warm_models_touches_each_model_once() -> None:
     assert (embedder.dense_calls, reranker.calls) == (1, 1)
 
 
+class BatchRecordingReranker(FakeReranker):
+    def __init__(self) -> None:
+        super().__init__()
+        self.batches: list[int] = []
+
+    def score(self, query: str, passages: list[str]) -> list[float]:
+        self.batches.append(len(passages))
+        return super().score(query, passages)
+
+
+def test_warm_models_scores_a_batch_of_the_requested_size() -> None:
+    reranker = BatchRecordingReranker()
+
+    warm_models(FakeEmbedder(), reranker, passages=20)
+
+    assert reranker.batches == [20]
+
+
+async def test_startup_warms_the_reranker_at_the_search_batch_size(settings: Settings) -> None:
+    app = create_app(settings.model_copy(update={"warm_models_on_start": True}))
+    reranker = BatchRecordingReranker()
+    app.state.embedder, app.state.reranker = FakeEmbedder(), reranker
+
+    async with app.router.lifespan_context(app):
+        await asyncio.wait_for(app.state.models_ready.wait(), timeout=5)
+
+    assert reranker.batches == [settings.rerank_candidates]
+
+
 async def test_startup_warms_the_models_in_the_background(settings: Settings) -> None:
     app = create_app(settings.model_copy(update={"warm_models_on_start": True}))
     app.state.embedder, app.state.reranker = FakeEmbedder(), FakeReranker()

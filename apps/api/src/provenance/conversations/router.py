@@ -203,7 +203,12 @@ def _answerer(request: Request, settings: Settings) -> Answerer:
         AnswerDeps(
             settings=settings,
             searcher=Searcher(
-                state.embedder, state.chunk_index, state.reranker, state.telemetry, settings
+                state.embedder,
+                state.chunk_index,
+                state.reranker,
+                state.telemetry,
+                settings,
+                state.profiles,
             ),
             llm=state.llm,
             reranker=state.reranker,

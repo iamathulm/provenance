@@ -52,7 +52,7 @@ mypy_path = "apps/api/src"
 untyped_calls_exclude = ["pymupdf"]  # PyMuPDF ships no type hints
 
 [[tool.mypy.overrides]]
-module = ["flashrank"]  # ships no type hints
+module = ["flashrank", "flashrank.*", "onnxruntime"]  # ship no type hints
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
