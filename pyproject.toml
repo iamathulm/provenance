@@ -17,7 +17,7 @@ dev = [
   "provenance-api",
   "pytest>=8",
   "pytest-cov>=6",
-  "httpx>=0.28",
+  "httpx>=0.29.0",
   "ruff>=0.8",
   "mypy>=1.13",
   "vulture>=2.13",
