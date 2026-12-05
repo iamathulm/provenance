@@ -36,6 +36,7 @@ from provenance.evaluation.guardrail_eval import (
     labeled_questions,
     local_classifier,
 )
+from provenance.evaluation.load import ReportMeta, render_report, run_load, summarize
 from provenance.evaluation.optimize import (
     objective,
     optimization_json,
@@ -284,6 +285,31 @@ async def _eval_guardrails(out: Path | None) -> int:
     return 0
 
 
+DEFAULT_WORKSPACES: dict[str, str] = {"company": "Company KB", "research": "Research Papers"}
+
+
+async def _load(args: argparse.Namespace) -> None:
+    domain: Domain = args.domain
+    questions = [
+        item.question for split in get_args(Split) for item in load_golden(domain, split).items
+    ]
+    workspace = args.workspace or DEFAULT_WORKSPACES[domain]
+    samples = await run_load(
+        args.base_url,
+        users=args.users,
+        searches=args.searches,
+        answers=args.answers,
+        workspace_name=workspace,
+        questions=questions,
+    )
+    label = args.label or f"{args.users} users against {args.base_url}"
+    meta = ReportMeta(args.base_url, args.users, workspace, label)
+    report = render_report(summarize(samples), meta)
+    if args.out:
+        args.out.write_text(report, encoding="utf-8")
+    _print_report(report)
+
+
 async def _optimize(
     dev_limit: int, test_limit: int, pin: bool, out: Path, *, use_judge: bool
 ) -> int:
@@ -428,6 +454,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--no-judge", action="store_true", help="skip RAGAS (record answers now, judge later)"
     )
     optimizer.add_argument("--out", type=Path, default=REPO_ROOT / "eval" / "reports")
+    loader = commands.add_parser(
+        "load", help="N virtual users search and ask a running API, then print a latency report"
+    )
+    loader.add_argument("--base-url", default="http://127.0.0.1:8000")
+    loader.add_argument("--users", type=int, default=5)
+    loader.add_argument("--searches", type=int, default=100)
+    loader.add_argument("--answers", type=int, default=0, help="answers need a key or cassettes")
+    loader.add_argument("--domain", choices=get_args(Domain), default="company")
+    loader.add_argument("--workspace", help="default: the demo workspace of the domain")
+    loader.add_argument("--label", help="heading of the report section")
+    loader.add_argument("--out", type=Path, help="also write the markdown report here")
     args = parser.parse_args(argv)
     configure_logging(get_settings())
 
@@ -466,6 +503,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 _say(f"openapi: {'out of date, run provenance openapi' if stale else 'up to date'}")
                 return 1 if stale else 0
             export_openapi(args.out)
+        case "load":
+            _run(_load(args))
         case "optimize":
             judged = not args.no_judge
             return _run(
