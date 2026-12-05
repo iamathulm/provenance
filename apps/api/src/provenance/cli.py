@@ -473,7 +473,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             _migrate()
         case "warm-models":
             settings = get_settings()
-            warm_models(FastEmbedder(settings), FlashRanker(settings))
+            warm_models(FastEmbedder(settings), FlashRanker(settings), settings.rerank_candidates)
         case "bootstrap":
             _bootstrap()
         case "snapshot-export":
