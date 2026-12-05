@@ -4,6 +4,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport
 
+from provenance.conversations.limits import QuestionRateLimiter
 from provenance.evaluation.load import (
     ReportMeta,
     Sample,
@@ -14,6 +15,7 @@ from provenance.evaluation.load import (
 )
 from provenance.generation.client import LLMClient
 from provenance.generation.limiter import ModelLimits, TokenLimiter
+from provenance.generation.providers import LLMRateLimitedError
 from tests.generation.fakes import ScriptedProvider
 from tests.ingest.harness import Harness
 
@@ -120,3 +122,52 @@ def test_a_phase_with_no_streamed_answer_is_not_called_met() -> None:
 
     assert "not measured" in report
     assert "**met**" not in report
+
+
+def test_the_apps_own_limit_and_the_model_quota_are_counted_separately() -> None:
+    samples = [answer(1.0, 1.0), answer(0.0, None, "rate_limited"), answer(0.0, None, "quota")]
+
+    summary = summarize(samples)["answer"]
+
+    assert (summary.ok, summary.rate_limited, summary.quota) == (1, 1, 1)
+    assert "Model quota" in render_report({"answer": summary}, META)
+
+
+def test_a_search_phase_where_nothing_succeeded_is_not_called_met() -> None:
+    report = render_report(summarize([search(10.0, status="failed")]), META)
+
+    assert "Search p95: **not measured**" in report
+    assert "**met**" not in report
+
+
+def test_failed_searches_are_named_beside_the_verdict() -> None:
+    samples = [search(100.0), search(120.0), search(9_000.0, status="failed")]
+
+    report = render_report(summarize(samples), META)
+
+    assert "**met**" in report
+    assert "1 failed request is not in this figure" in report
+
+
+async def test_a_refusal_from_the_model_is_quota_and_one_from_the_app_is_not(
+    app: FastAPI, harness: Harness
+) -> None:
+    await harness.upload("runbook.txt", RUNBOOK)
+    await harness.worker.run_until_idle()
+    provider = ScriptedProvider(answer=LLMRateLimitedError("busy", 30))
+    limiter = TokenLimiter(ModelLimits(30, 8_000), 0)
+    app.state.llm = LLMClient(provider, limiter, app.state.telemetry)  # type: ignore[arg-type]
+    app.state.settings = harness.deps.settings.model_copy(update={"answer_models": ["m-1"]})
+    app.state.question_limiter = QuestionRateLimiter(1, 100)
+
+    samples = await run_load(
+        "http://test",
+        users=1,
+        searches=0,
+        answers=2,
+        workspace_name="Company KB",
+        questions=["battery fault swap the pack"],
+        transport=ASGITransport(app=app),
+    )
+
+    assert [s.status for s in samples] == ["quota", "rate_limited"]

@@ -17,6 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Literal, override
 
+import httpx
+import structlog
+from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +34,10 @@ from provenance.retrieval.fusion import rrf
 from provenance.retrieval.index import ChunkIndex, ScoredPoint
 from provenance.retrieval.rerank import Reranker
 from provenance.workspaces.models import Workspace
+
+log = structlog.get_logger()
+# What a vector store outage looks like from the client: transport errors, not HTTP rejections.
+_VECTOR_STORE_DOWN = (httpx.TransportError, ResponseHandlingException, OSError)
 
 SearchMode = Literal["dense", "sparse", "hybrid", "hybrid_rerank"]
 RerankMode = Literal["flashrank", "rrf_fallback", "off"]
@@ -110,7 +117,12 @@ class EmbedQueryStage(Stage[_Work, _Work]):
                 data.dense = await asyncio.to_thread(self._embedder.embed_query_dense, query)
             if _uses_sparse(mode):
                 data.sparse = await asyncio.to_thread(self._embedder.embed_query_sparse, query)
-        except Exception as error:
+        except (OSError, RuntimeError) as error:  # a model that will not load or run
+            log.warning(
+                "dependency_unavailable",
+                component="embedding_model",
+                error_class=type(error).__name__,
+            )
             msg = "The embedding model is unavailable. Try again in a minute."
             raise ServiceUnavailableError(msg) from error
         return data
@@ -136,7 +148,19 @@ class RetrieveStage(Stage[_Work, _Work]):
                 if data.sparse is not None
                 else _no_hits(),
             )
-        except Exception as error:
+        except _VECTOR_STORE_DOWN as error:
+            log.warning(
+                "dependency_unavailable", component="vector_store", error_class=type(error).__name__
+            )
+            msg = "The vector store is unreachable. Try again in a minute."
+            raise ServiceUnavailableError(msg) from error
+        except UnexpectedResponse as error:
+            # A rejected key or a missing collection is our misconfiguration, not an outage.
+            if (error.status_code or 0) < 500:
+                raise
+            log.warning(
+                "dependency_unavailable", component="vector_store", error_class=type(error).__name__
+            )
             msg = "The vector store is unreachable. Try again in a minute."
             raise ServiceUnavailableError(msg) from error
         data.candidates = _fuse(dense_hits, sparse_hits)

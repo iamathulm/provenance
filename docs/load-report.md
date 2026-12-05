@@ -40,7 +40,7 @@ Before this change, with 5 users on the 1-CPU container, search p95 was **18.1 s
 - **Company: met** at 1 user and at 5 users, with or without a pause. Under 5 users with a 10 s pause, 27% of searches skip the reranker (labelled); in a closed loop nearly all do, because the single reranker worker is saturated. That is the intended trade: a bounded, labelled degrade instead of a queue.
 - **Research: missed.** One vCPU needs about 4 s to score 20 research passages, so a single user's p95 is 4.0 s. Research needs the wide pool (grid below), so the profile allows an 8 s rerank rather than failing over every time. Options if this matters: a faster CPU, a smaller reranker (TinyBERT scores 20 passages in 81 ms but its scores are not calibrated to the abstention and citation thresholds), or accepting RRF for research.
 
-**First answer token (live Groq, container, company):** with 5 users and 12 answers, 8 completed (p50 first token 987 ms, p95 1,512 ms against 8,000 ms: **met**) and 4 were refused by the free tier's quota. A second burst of 4 answers right after were all quota refusals. Groq's free tier allows about 2 answers a minute per model, so a 100-answer run with 5 users cannot be served; this is the limit the design plans around, not a failure of the system.
+**First answer token (live Groq, container, company):** the five virtual users share one demo account, so the app's own question limit (5 a minute) would be shared too; it was raised to 1,000 a minute for these runs, which makes the refusals below Groq's. With 5 users and 12 answers, 8 completed (p50 first token 987 ms, p95 1,512 ms against 8,000 ms: **met**) and 4 were refused by the model quota. Research first-token time was not measured; its 8 s rerank allowance can by itself use the whole 8 s budget. A second burst of 4 answers right after was refused entirely. Groq's free tier allows about 2 answers a minute per model, so a 100-answer run with 5 users cannot be served; this is the limit the design plans around, not a failure of the system.
 
 ## Rerank cost and quality grid
 
@@ -59,7 +59,7 @@ Held-out test split, recall@5 / MRR@10 (floors in `eval/thresholds.yaml`: compan
 | Candidates × tokens | Company | Research |
 |---|---|---|
 | 20 × 384 (before) | 0.92 / 0.85 | 0.81 / 0.58 |
-| 8 × 320 | 1.00 / 0.87 | 0.61 / 0.50 |
+| 8 × 320 (not batched) | 1.00 / 0.87 | 0.61 / 0.50 |
 | 10 × 320 | 0.96 / 0.85 | 0.61 / 0.51 |
 | 12 × 320 | 0.92 / 0.85 | 0.61 / 0.49 |
 | 16 × 320 | 0.96 / 0.85 | 0.69 / 0.54 |
@@ -68,8 +68,10 @@ Held-out test split, recall@5 / MRR@10 (floors in `eval/thresholds.yaml`: compan
 | **20 × 320, batched (research now)** | 1.00 / 0.85 | **0.81 / 0.59** |
 | **8 × 320, batched (company now)** | **1.00 / 0.85** | n/a |
 
+The 20 × 320 cost is about 2–2.8 s on one vCPU for company passages and about 4 s for research passages, which run longer (up to 320 tokens against 200–250 for a typical company chunk).
+
 A pool smaller than 20 costs research recall below its floor: its multi-hop items need two papers in the top five, and the second often sits at fusion rank 9–20. Company loses nothing at 8. The dev split ranked 8 × 320 first for both domains, and the held-out split showed that was noise: the dev set is too small to rank settings. The final choice rests on the held-out floors.
 
 ## Ingestion and the answer path
 
-See [ingest-report.md](ingest-report.md). The relevance floor (0.05 on the top rerank score) now applies on every answer. Before, a failed rerank skipped it. Of 86 answerable golden questions, 85 clear the floor (the other is a table question, which the floor does not apply to).
+See [ingest-report.md](ingest-report.md). The relevance floor (0.05 on the top rerank score) now applies whenever the reranker ran; before, a reranker that fell back on every search meant it almost never did. It is still skipped for a search that fell back, so under heavy load (the fallback rates above) answers skip it. Of 86 answerable golden questions, 85 clear the floor when reranked (the other is a table question, which the floor does not apply to).

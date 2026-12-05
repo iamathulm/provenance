@@ -8,6 +8,6 @@ chunking:
   max_tokens: 500
   table_rows_per_chunk: 20
 retrieval:
-  # Eight is enough here (held-out recall@5 1.00, MRR 0.87 against 0.92 / 0.85 at 20) and keeps a
+  # Eight is enough here (held-out recall@5 1.00, MRR 0.85 against 0.92 / 0.85 at 20) and keeps a
   # one-vCPU search near a second. Research needs the wide pool; see config.py.
   rerank_candidates: 8

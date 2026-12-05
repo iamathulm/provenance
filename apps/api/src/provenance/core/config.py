@@ -79,7 +79,8 @@ class Settings(BaseSettings):
     # against 0.81; docs/load-report.md has the grid), so the pool stays wide, the passages short.
     rerank_candidates: int = 20
     # Truncation per pair. 320 scores research chunks (up to 320 tokens) nearly whole; 256 sits on
-    # the recall floor. One vCPU scores 20 pairs at 320 in about 2-2.8 s.
+    # the recall floor. One vCPU scores 20 company-length pairs at 320 in about 2-2.8 s (research:
+    # about 4 s).
     rerank_max_tokens: int = 320
     rerank_timeout_s: float = 4.0
     # Most rerank calls in the worker at once (running plus waiting, timed-out ones included). A

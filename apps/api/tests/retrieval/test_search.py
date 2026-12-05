@@ -4,7 +4,6 @@ import time
 import uuid
 from datetime import UTC, datetime
 
-import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -253,12 +252,6 @@ async def test_the_workspace_profile_can_allow_a_slower_rerank(
     assert allowed.rerank_mode == "flashrank"
 
 
-@pytest.fixture
-def fresh_rerank_stats() -> None:
-    RerankStage._avg_s = None
-
-
-@pytest.mark.usefixtures("fresh_rerank_stats")
 async def test_a_fast_reranker_lets_a_second_search_wait_its_turn(
     harness: Harness, db: AsyncSession
 ) -> None:
@@ -282,7 +275,6 @@ async def test_a_fast_reranker_lets_a_second_search_wait_its_turn(
         await asyncio.sleep(0.01)
 
 
-@pytest.mark.usefixtures("fresh_rerank_stats")
 async def test_a_slow_reranker_sheds_a_second_search_even_under_the_cap(
     harness: Harness, db: AsyncSession
 ) -> None:

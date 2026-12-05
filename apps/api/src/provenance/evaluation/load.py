@@ -1,9 +1,11 @@
 """Load driver: N virtual users search and ask against a running API, then a latency report.
 
 Dependency-free (httpx and asyncio), so it runs the same against localhost and the live site. Each
-virtual user signs in on its own client. Questions come from the golden sets and are never written
-to the report. Quota and rate-limit answers (HTTP 429, `llm_rate_limited`) are counted apart from
-real failures and stay out of the latency percentiles, because they measure the free tier, not us.
+virtual user signs in on its own client, but all of them as the same demo account, so the app's own
+per-user question limit (HTTP 429) is shared between them. Questions come from the golden sets and
+are never written to the report. Refusals by that limit (`rate_limited`) and by the model's free
+quota (`quota`, the `llm_rate_limited` event) are counted apart from real failures and stay out of
+the latency percentiles, because they measure a limit, not the system's speed.
 """
 
 import asyncio
@@ -18,7 +20,7 @@ from typing import Literal
 import httpx
 
 Kind = Literal["search", "answer"]
-Status = Literal["ok", "rate_limited", "failed"]
+Status = Literal["ok", "rate_limited", "quota", "failed"]
 
 SEARCH_P95_TARGET_MS = 3_000.0
 FIRST_TOKEN_P95_TARGET_MS = 8_000.0
@@ -41,6 +43,7 @@ class LoadSummary:
     count: int
     ok: int
     rate_limited: int
+    quota: int
     failed: int
     p50_ms: float
     p95_ms: float
@@ -78,6 +81,7 @@ def _summarize_kind(kind: Kind, samples: Sequence[Sample]) -> LoadSummary:
         count=len(samples),
         ok=len(ok),
         rate_limited=sum(1 for s in samples if s.status == "rate_limited"),
+        quota=sum(1 for s in samples if s.status == "quota"),
         failed=sum(1 for s in samples if s.status == "failed"),
         p50_ms=percentile(totals, 0.5),
         p95_ms=percentile(totals, 0.95),
@@ -107,19 +111,27 @@ def render_report(summaries: dict[Kind, LoadSummary], meta: ReportMeta) -> str:
         "",
         f"`{meta.base_url}`, {meta.users} concurrent users, workspace {meta.workspace}.",
         "",
-        "| Phase | Requests | OK | Rate-limited | Failed | p50 | p95 | Rerank fallbacks |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Phase | Requests | OK | App limit | Model quota | Failed | p50 | p95 "
+        "| Rerank fallbacks |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for kind, s in summaries.items():
         fallbacks = f"{s.rerank_fallback_rate:.0%}" if kind == "search" else "n/a"
         lines.append(
-            f"| {kind} | {s.count} | {s.ok} | {s.rate_limited} | {s.failed} "
+            f"| {kind} | {s.count} | {s.ok} | {s.rate_limited} | {s.quota} | {s.failed} "
             f"| {s.p50_ms:,.0f} ms | {s.p95_ms:,.0f} ms | {fallbacks} |"
         )
     lines.append("")
     if (found := summaries.get("search")) is not None:
-        verdict = _verdict(found.p95_ms, SEARCH_P95_TARGET_MS)
-        lines.append(f"- Search p95 {found.p95_ms:,.0f} ms against 3,000 ms: **{verdict}**.")
+        if found.ok == 0:
+            lines.append("- Search p95: **not measured**, no search succeeded.")
+        else:
+            verdict = _verdict(found.p95_ms, SEARCH_P95_TARGET_MS)
+            line = f"- Search p95 {found.p95_ms:,.0f} ms against 3,000 ms: **{verdict}**."
+            if found.failed:
+                plural = "" if found.failed == 1 else "s"
+                line += f" {found.failed} failed request{plural} is not in this figure."
+            lines.append(line)
     if (a := summaries.get("answer")) is not None:
         if a.ttft_n == 0:
             lines.append("- First answer token: **not measured**, no answer streamed.")
@@ -182,7 +194,7 @@ async def _answer_once(client: httpx.AsyncClient, workspace_id: str, question: s
         return Sample("answer", "failed", _milliseconds(started), None, None, None)
     total = _milliseconds(started)
     if failure == "llm_rate_limited":
-        return Sample("answer", "rate_limited", total, None, None, None)
+        return Sample("answer", "quota", total, None, None, None)
     if failure is not None:
         return Sample("answer", "failed", total, first_token, None, None)
     return Sample("answer", "ok", total, first_token, None, None)
