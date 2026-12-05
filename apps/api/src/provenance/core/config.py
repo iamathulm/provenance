@@ -82,10 +82,10 @@ class Settings(BaseSettings):
     # the recall floor. One vCPU scores 20 pairs at 320 in about 2-2.8 s.
     rerank_max_tokens: int = 320
     rerank_timeout_s: float = 4.0
-    # Rerank calls allowed in the worker at once (running plus waiting, timed-out ones included).
-    # Beyond this a search skips reranking and says so, instead of queueing behind CPU-bound work:
-    # one call at a time keeps a search's worst case near one rerank, not a queue of them.
-    rerank_max_pending: int = 1
+    # Most rerank calls in the worker at once (running plus waiting, timed-out ones included). A
+    # search that would wait past 3/4 of the timeout behind them, judged by the measured cost of a
+    # call, skips reranking and says so instead of queueing behind CPU-bound work.
+    rerank_max_pending: int = 3
     # Load the models in the background at startup so the first search is fast. Tests turn it off.
     warm_models_on_start: bool = True
     # Run the ingestion worker inside the API process (the cloud's single container).

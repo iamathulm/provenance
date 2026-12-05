@@ -203,6 +203,7 @@ class RerankStage(Stage[_Work, _Work]):
     # Calls handed to the worker and not finished, timed-out ones included: they still use the CPU.
     _in_flight = 0
     _in_flight_lock = threading.Lock()
+    _avg_s: float | None = None  # moving average of how long one call takes, from real calls
 
     def __init__(
         self, reranker: Reranker, candidates: int, timeout_s: float, max_pending: int
@@ -224,18 +225,40 @@ class RerankStage(Stage[_Work, _Work]):
         with cls._in_flight_lock:
             cls._in_flight -= 1
 
+    def _score(self, query: str, passages: list[str]) -> list[float]:
+        started = time.perf_counter()
+        try:
+            return self._reranker.score(query, passages)
+        finally:
+            seconds = time.perf_counter() - started
+            with RerankStage._in_flight_lock:
+                previous = RerankStage._avg_s
+                RerankStage._avg_s = seconds if previous is None else 0.7 * previous + 0.3 * seconds
+
+    def _busy(self) -> bool:
+        """Whether a new call would wait too long behind the ones already in the worker."""
+        waiting = self.in_flight()
+        if waiting >= self._max_pending:
+            return True
+        average = RerankStage._avg_s
+        # The new call finishes after everything ahead of it; past 3/4 of the timeout it would
+        # probably time out anyway and add CPU load while doing so.
+        return (
+            waiting > 0 and average is not None and (waiting + 1) * average > 0.75 * self.timeout_s
+        )
+
     @override
     async def run(self, ctx: RequestContext, data: _Work) -> _Work:
         # Behind a busy worker a search would wait out its timeout and still fall back, while the
         # abandoned work piled up and starved everything else on one CPU. Fall back at once.
-        if self.in_flight() >= self._max_pending:
+        if self._busy():
             msg = "the reranker is busy"
             raise RerankBusyError(msg)
         pool = data.authorized[: data.rerank_candidates or self._candidates]
         with RerankStage._in_flight_lock:
             RerankStage._in_flight += 1
         job = self._executor.submit(
-            self._reranker.score, data.request.query, [chunk.text for _, chunk, _ in pool]
+            self._score, data.request.query, [chunk.text for _, chunk, _ in pool]
         )
         job.add_done_callback(self._finished)
         scores = await asyncio.wrap_future(job)
