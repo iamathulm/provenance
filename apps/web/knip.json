@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/app/**/{page,layout,route}.{ts,tsx}"
+    "src/app/**/{page,layout}.tsx"
   ],
   "project": [
     "src/**/*.{ts,tsx}"

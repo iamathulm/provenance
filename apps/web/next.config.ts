@@ -19,21 +19,7 @@ const nextConfig: NextConfig = {
     proxyTimeout: 120_000,
   },
   async rewrites() {
-    // Everything under /api goes through the route handler at src/app/api/[...path], which opens a
-    // fresh connection per request (see lib/proxy.ts). File uploads are the exception: a Vercel
-    // function takes request bodies up to 4.5 MB, the API takes 10 MB, so multipart requests keep
-    // the rewrite.
-    return {
-      beforeFiles: [
-        {
-          source: "/api/:path*",
-          has: [{ type: "header", key: "content-type", value: "multipart/form-data.*" }],
-          destination: `${API_ORIGIN}/:path*`,
-        },
-      ],
-      afterFiles: [],
-      fallback: [],
-    };
+    return [{ source: "/api/:path*", destination: `${API_ORIGIN}/:path*` }];
   },
   turbopack: {
     rules: {

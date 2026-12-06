@@ -344,7 +344,7 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 
 **Gotchas for later phases:**
 - **P8 must publish images built with the snapshot.** A bare clone has only `snapshot/README.md`, so its first start seeds and indexes (minutes). Switch the quickstart from `up --build` to pulling once GHCR images exist.
-- **`API_ORIGIN` is read twice:** at build time for the upload rewrite (Next resolves rewrites during `next build`), and when the server runs for the `/api` route handler (the Docker image sets it in its final stage too). Vercel sets it as an environment variable.
+- **`API_ORIGIN` is fixed at build time** (Next resolves rewrites during `next build`); Vercel sets it as a build env var.
 - **Rebuild the snapshot after any migration or embedding-model change.** Restore refuses a stale one and falls back to seeding.
 - **`documents.active_version_id` is now `DEFERRABLE`,** so bulk restores load documents and versions before the check. The restore needs no superuser, which matters on Neon.
 - **Blank `.env` values now mean unset** (`env_ignore_empty`). Before this, a copied `.env.example` claimed a Groq key and signed local sessions with an empty secret.
@@ -447,4 +447,4 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 - **Do not rank rerank settings on the dev split.** It put 8 candidates first for both domains; the held-out split showed research recall falling from 0.81 to 0.61.
 - **A stage timeout without a fallback** (embedding 60 s, retrieval 10 s) still surfaces as an internal error, not `service_unavailable`.
 - **Docker here is Kiri** (`docker context kiri`), not Docker Desktop; starting Desktop fails on the shared engine pipe.
-- **The `/api` hop on Vercel stalled 12 s after any pause of 5 s or more.** Vercel's rewrite to Azure reused a connection that had been dropped on the way, so the next request waited for TCP retries. `/api/*` now goes through a route handler (`apps/web/src/lib/proxy.ts`) that opens a connection per request; multipart uploads keep the rewrite because a Vercel function takes bodies only up to 4.5 MB. Verify any change to this hop by sending requests 6 s apart through the live site, not back to back (`scripts/smoke.sh` is back to back).
+- **Live latency probes from the user's laptop need IPv4.** Its resolver takes 12 s on AAAA lookups for `vercel.app` and `github.com`, so a Python client pays 12 s on every new connection (any request after 5 s idle). It looked like a stall in Vercel's `/api` hop, and a route-handler proxy built for it (PR #30) was reverted: it fixed nothing and added about 0.5 s. Use `httpx.AsyncHTTPTransport(local_address="0.0.0.0")` or curl, and time `socket.getaddrinfo` before blaming the network path.
