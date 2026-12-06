@@ -5,6 +5,7 @@ import contextlib
 import uuid
 from collections import deque
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -155,6 +156,8 @@ class TelemetryRecorder(SpanRecorder):
         if self._flush_interval_s <= 0:
             await self._commit([row])
             return
+        # The table's default is the time of the insert; a queued row keeps the time it happened.
+        row.created_at = datetime.now(UTC)  # type: ignore[attr-defined]
         if len(self._queue) >= self._max_buffered:
             self._queue.popleft()
             metrics.TELEMETRY_ROWS_DROPPED.inc()

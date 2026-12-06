@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from datetime import timedelta
 
 import pytest
 import structlog
@@ -128,3 +129,23 @@ async def test_zero_interval_writes_through(
     await recorder.record(ctx(), "embed_query", "ok", 1.0, None)
 
     assert await span_count(db) == 1
+
+
+async def test_buffered_rows_keep_the_time_they_were_recorded(
+    factory: async_sessionmaker[AsyncSession], db: AsyncSession
+) -> None:
+    recorder = TelemetryRecorder(factory, flush_interval_s=60)
+
+    await recorder.record(ctx(), "first", "ok", 1.0, None)
+    await asyncio.sleep(0.2)
+    await recorder.record(ctx(), "second", "ok", 1.0, None)
+    await asyncio.sleep(0.2)
+    await recorder.flush()
+
+    first, second = (
+        await db.scalars(select(StageSpan).order_by(StageSpan.created_at, StageSpan.stage))
+    ).all()
+    flushed_at = await db.scalar(select(func.now()))
+    assert second.created_at - first.created_at >= timedelta(milliseconds=150)
+    assert flushed_at is not None
+    assert flushed_at - second.created_at >= timedelta(milliseconds=150)
