@@ -44,3 +44,7 @@ next-env.d.ts
 
 # design-taste skill run state (gate history, screenshots)
 .taste-skill/
+
+# Playwright
+/playwright-report/
+/test-results/
