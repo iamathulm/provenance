@@ -18,7 +18,7 @@ from tests.ingest.harness import Harness
 RUNBOOK = b"# Drone recovery\n\n## Battery fault\nLand within 90 seconds and swap the pack.\n"
 
 # Statements plus commits sent to the database while one warm, signed-in search is served.
-INLINE_BUDGET = 7  # baseline was 17: 10 of them were five telemetry rows, each its own commit
+INLINE_BUDGET = 6  # baseline 17: 10 were telemetry rows (each a commit), 1 a last-seen UPDATE
 
 
 @dataclass
