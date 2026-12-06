@@ -24,6 +24,7 @@ from provenance.generation.runtime import build_llm_client
 from provenance.ingest.handlers import build_handlers
 from provenance.ingest.indexing import IndexingDeps
 from provenance.ingest.worker import Worker
+from provenance.observability.boot import boot_phase
 from provenance.observability.logging import configure_logging
 from provenance.observability.metrics import REGISTRY
 from provenance.observability.middleware import CorrelationIdMiddleware
@@ -42,12 +43,13 @@ log = structlog.get_logger()
 
 async def _warm(app: FastAPI) -> None:
     try:
-        await asyncio.to_thread(
-            warm_models,
-            app.state.embedder,
-            app.state.reranker,
-            app.state.settings.rerank_candidates,
-        )
+        with boot_phase("warm_models"):
+            await asyncio.to_thread(
+                warm_models,
+                app.state.embedder,
+                app.state.reranker,
+                app.state.settings.rerank_candidates,
+            )
     except Exception as error:
         # Ready anyway: searches load the models lazily (or degrade to RRF), and an API that never
         # turns healthy would keep the whole stack down.
@@ -91,7 +93,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.llm = build_llm_client(resolved, llm_http, app.state.telemetry)
         app.state.qdrant = qdrant
         try:
-            await app.state.chunk_index.ensure_collection()
+            with boot_phase("vector_store"):
+                await app.state.chunk_index.ensure_collection()
         except Exception as error:
             log.warning("vector_store_unavailable", error_class=type(error).__name__)
         app.state.models_ready = asyncio.Event()
