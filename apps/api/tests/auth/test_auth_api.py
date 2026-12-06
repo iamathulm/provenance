@@ -111,6 +111,37 @@ async def test_idle_session_rejected(client: AsyncClient, db: AsyncSession) -> N
     assert (await client.get("/v1/auth/me")).status_code == 401
 
 
+async def last_seen_age_seconds(db: AsyncSession) -> float:
+    result = await db.execute(
+        text("SELECT extract(epoch FROM now() - last_seen_at) FROM auth_sessions")
+    )
+    return float(result.scalar_one())
+
+
+async def test_session_seen_59_seconds_ago_is_not_rewritten(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    await register(client)
+    await db.execute(text("UPDATE auth_sessions SET last_seen_at = now() - interval '59 seconds'"))
+    await db.commit()
+
+    assert (await client.get("/v1/auth/me")).status_code == 200
+
+    assert await last_seen_age_seconds(db) >= 59
+
+
+async def test_session_seen_61_seconds_ago_is_refreshed(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    await register(client)
+    await db.execute(text("UPDATE auth_sessions SET last_seen_at = now() - interval '61 seconds'"))
+    await db.commit()
+
+    assert (await client.get("/v1/auth/me")).status_code == 200
+
+    assert await last_seen_age_seconds(db) < 5
+
+
 async def test_session_cookie_flags(client: AsyncClient) -> None:
     response = await register(client)
     cookie = response.headers["set-cookie"].lower()

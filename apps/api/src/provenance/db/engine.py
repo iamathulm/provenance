@@ -1,21 +1,63 @@
 """Async engine, session factory and the per-request session dependency."""
 
-from collections.abc import AsyncIterator
+import time
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 
 from fastapi import Depends, Request
+from sqlalchemy import event
+from sqlalchemy.engine.interfaces import DBAPIConnection
+from sqlalchemy.exc import DisconnectionError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import ConnectionPoolEntry
 
 from provenance.core.config import Settings
 
+# The database is in another region, so a ping on every checkout (what `pool_pre_ping` does) costs
+# a round trip per request. A connection used moments ago is alive; one that sat idle may have been
+# closed by the server (Neon suspends idle compute), so only that one is tested.
+IDLE_PING_AFTER_S = 30.0
+POOL_RECYCLE_S = 240
+
+
+def install_idle_ping(engine: AsyncEngine, now: Callable[[], float] = time.monotonic) -> None:
+    """Ping a pooled connection on checkout only if it was idle longer than `IDLE_PING_AFTER_S`;
+    a dead one is dropped and the pool opens another."""
+    pool_engine = engine.sync_engine
+    checked_in_key = "checked_in_at"
+
+    @event.listens_for(pool_engine, "checkin")
+    def _remember(_dbapi_connection: object, connection_record: ConnectionPoolEntry) -> None:
+        connection_record.info[checked_in_key] = now()
+
+    @event.listens_for(pool_engine, "checkout")
+    def _ping_if_idle(
+        dbapi_connection: DBAPIConnection,
+        connection_record: ConnectionPoolEntry,
+        _proxy: object,
+    ) -> None:
+        checked_in = connection_record.info.get(checked_in_key)
+        if checked_in is None or now() - checked_in <= IDLE_PING_AFTER_S:
+            return
+        try:
+            alive = pool_engine.dialect.do_ping(dbapi_connection)
+        except Exception as error:
+            msg = "connection did not answer a ping"
+            raise DisconnectionError(msg) from error
+        if not alive:
+            msg = "connection did not answer a ping"
+            raise DisconnectionError(msg)
+
 
 def create_engine_from_settings(settings: Settings) -> AsyncEngine:
-    return create_async_engine(settings.database_url, pool_pre_ping=True)
+    engine = create_async_engine(settings.database_url, pool_recycle=POOL_RECYCLE_S)
+    install_idle_ping(engine)
+    return engine
 
 
 def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

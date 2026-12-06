@@ -17,6 +17,10 @@ from provenance.core.errors import ConflictError, InvalidCredentialsError
 # Verified against when the email is unknown so both failure paths cost the same time.
 _TIMING_DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
+# A session's last-seen time is rewritten at most this often: every request used to cost an UPDATE
+# and a commit. The idle limit is therefore honoured to within this interval.
+LAST_SEEN_WRITE_INTERVAL = timedelta(seconds=60)
+
 
 def normalize_email(email: str) -> str:
     return email.strip().lower()
@@ -90,7 +94,8 @@ async def resolve_session(db: AsyncSession, token: str, settings: Settings) -> U
     idle_limit = timedelta(minutes=settings.session_idle_minutes)
     if now >= session.expires_at or now - session.last_seen_at > idle_limit:
         return None
-    session.last_seen_at = now
+    if now - session.last_seen_at >= LAST_SEEN_WRITE_INTERVAL:
+        session.last_seen_at = now
     return user
 
 

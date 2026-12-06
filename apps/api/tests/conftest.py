@@ -70,6 +70,8 @@ def settings() -> Settings:
         qdrant_url=TEST_QDRANT_URL,
         demo_mode=True,
         warm_models_on_start=False,
+        # Rows are written at once so a test can read them back; `buffered_telemetry` tests opt in.
+        telemetry_flush_interval_s=0,
     )
 
 
@@ -97,7 +99,9 @@ def _truncate_tables() -> Iterator[None]:
 
 
 @pytest.fixture
-async def app(settings: Settings) -> AsyncIterator[FastAPI]:
+async def app(settings: Settings, request: pytest.FixtureRequest) -> AsyncIterator[FastAPI]:
+    if request.node.get_closest_marker("buffered_telemetry"):
+        settings = settings.model_copy(update={"telemetry_flush_interval_s": 60.0})
     application = create_app(settings)
     async with application.router.lifespan_context(application):
         yield application
