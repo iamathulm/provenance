@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Playwright output (the HTML report ships bundled scripts).
+    "playwright-report/**",
+    "test-results/**",
     // Vendored React Bits components (shadcn registry): kept close to upstream so they can be
     // updated; typechecked, but not held to the React compiler lint rules. Our wrappers in
     // src/components/motion are linted as usual.

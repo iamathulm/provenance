@@ -67,7 +67,8 @@ jobs:
         run: uv run vulture
       - name: Known vulnerabilities in dependencies
         # diskcache (PYSEC-2026-2447) has no fixed release and comes only through ragas, which is in
-        # the eval group: not installed in the runtime image, no request path reaches it.
+        # the eval group: not installed in the runtime image, no request path reaches it. This job
+        # installs the dev group only, so the ignore matters for a local run with every group.
         run: uv run pip-audit --progress-spinner off --ignore-vuln PYSEC-2026-2447
       - name: OpenAPI contract is current
         run: uv run provenance openapi --check
@@ -172,6 +173,13 @@ jobs:
         run: npm test
       - name: Dead code
         run: npm run knip
+      - name: Sentinel values for the secret scan
+        # Not real values: the scan below looks for them, so a build that inlined one of these
+        # variables into its output is caught. The web app is meant to hold none of them.
+        run: |
+          for name in SESSION_SECRET DATABASE_URL QDRANT_API_KEY GROQ_API_KEY; do
+            echo "$name=ci-sentinel-$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+          done
       - name: Build
         run: npm run build
       - name: No secrets in the built app

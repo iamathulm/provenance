@@ -78,7 +78,7 @@ See [ingest-report.md](ingest-report.md). The relevance floor (0.05 on the top r
 
 ## Live site (after PR A deployed)
 
-Checked on 2026-12-05 against `https://provenance-gold.vercel.app` (Vercel, then Azure Container Apps in Korea Central, Neon, Qdrant Cloud), from a Windows laptop, with Python opening connections over IPv4 only. About 100 searches, no answer load; `scripts/smoke.sh` passed (search 8 hits, answer streamed, first byte 1.6 s).
+Checked on 2026-12-05 and, after the proxy change was reverted, 2026-12-06 against `https://provenance-gold.vercel.app` (Vercel, then Azure Container Apps in Korea Central, Neon, Qdrant Cloud), from a Windows laptop, with Python opening connections over IPv4 only. The two rows below are the 2026-12-06 rerun (12 and 30 searches); earlier passes and probes made about 100 searches in all. No answer load; `scripts/smoke.sh` passed (search 8 hits, answer streamed, first byte 1.75 s).
 
 | Load | Searches | p50 | p95 | Rerank fallbacks |
 |---|---|---|---|---|

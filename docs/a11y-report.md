@@ -4,9 +4,9 @@ Target: no critical WCAG 2.2 AA violations, no horizontal page scroll at 320, 76
 
 ## Method
 
-- **Layout** (`apps/web/e2e/layout.spec.ts`): every screen at 320, 768 and 1280 px in light and dark. Fails when `scrollWidth` exceeds the window or more than one element in view is filled with `--color-primary`.
-- **axe** (`e2e/a11y.spec.ts`): `@axe-core/playwright` with the `wcag2a`, `wcag2aa`, `wcag21aa` and `wcag22aa` tags, on every screen at 1280 and 320 px in light and dark, with and without reduced motion. Critical findings fail the run. Serious ones are written to `test-results/a11y-serious.json`, and so are the checks axe could not decide.
-- **Keyboard** (`e2e/keyboard.spec.ts`): after sign-in, driven only by `page.keyboard`: skip link into the main content; upload a file; run a search; ask a question (an answer recorded from Groq, replayed), Tab to the first citation chip, Enter to open the source drawer, axe on the open drawer, Escape, and focus returns to the chip. Choosing the file itself uses `setInputFiles`, because the operating system's file dialog cannot be driven by a script.
+- **Layout** (`apps/web/e2e/layout.spec.ts`): every screen at 320, 768 and 1280 px in light and dark. Fails when `scrollWidth` exceeds the window or, at any scroll position, more than one element in view is filled with `--color-primary` or `--color-brand`.
+- **axe** (`e2e/a11y.spec.ts`): `@axe-core/playwright` with the `wcag2a`, `wcag2aa`, `wcag21aa` and `wcag22aa` tags, on every screen at 1280 and 320 px in light and dark, with and without reduced motion. Critical findings fail the run. Serious ones do not fail the run; they are written to `test-results/a11y-serious-<project>.json`, and so are the checks axe could not decide.
+- **Keyboard** (`e2e/keyboard.spec.ts`): after sign-in, each control is reached with Tab and used with the keyboard: skip link into the main content; upload a file; run a search; ask a question (an answer recorded from Groq, replayed), Tab to the first citation chip, Enter to open the source drawer, axe on the open drawer, Escape, and focus returns to the chip. Not the keyboard: sign-in, one setup search that warms the retrieval models, and choosing the file (`setInputFiles`, because the operating system's file dialog cannot be driven by a script).
 - **Contrast review** (manual, below).
 
 Screens: `/`, `/sign-in`, `/workspaces`, and the workspace `chat`, `documents`, `search`, `analytics` and `settings` pages, `/account`, `/operator`.
@@ -16,7 +16,7 @@ Screens: `/`, `/sign-in`, `/workspaces`, and the workspace `chat`, `documents`, 
 | Check | Result |
 |---|---|
 | Horizontal scroll at 320 / 768 / 1280, light and dark | none on any screen |
-| Orange elements in view | at most one on any screen (the primary action) |
+| Orange elements in view | at most one at every scroll position on every screen (the primary action, or the hero band on `/`) |
 | axe critical | **0** on every screen, both widths, both themes |
 | axe serious | **0** after the fixes below |
 | axe on the open source drawer | 0 critical, 0 serious |

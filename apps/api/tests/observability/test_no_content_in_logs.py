@@ -21,7 +21,13 @@ QUESTION_SENTINEL = "SENTINEL-4f9c"
 CARD = "4111 1111 1111 1111"
 DOCUMENT_SENTENCE = "The orchid watering interval is SENTINEL-DOC-8d2e minutes."
 QUESTION = f"{QUESTION_SENTINEL} what is the orchid watering interval, charged to card {CARD}?"
-FORBIDDEN = (QUESTION_SENTINEL, "4111", "SENTINEL-DOC-8d2e", "orchid watering interval")
+FORBIDDEN = (
+    QUESTION_SENTINEL,
+    CARD,
+    CARD.replace(" ", ""),
+    "SENTINEL-DOC-8d2e",
+    "orchid watering interval",
+)
 TELEMETRY_TABLES = ("request_logs", "stage_spans", "provider_calls", "guardrail_events")
 
 
@@ -58,6 +64,7 @@ async def test_questions_and_documents_stay_out_of_logs_and_telemetry(
     # the question is where it belongs (the conversation), so a leak elsewhere would be real.
     assert any(QUESTION_SENTINEL in content for content in stored)
     assert answered[-1][0] == "final"
+    assert answered[-1][1]["status"] == "answered"
     assert events or caplog.records
     assert rows["request_logs"]
     assert rows["stage_spans"]

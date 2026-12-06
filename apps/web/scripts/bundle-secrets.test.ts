@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { findSecrets } from "./bundle-secrets.mjs";
 
-// Fake values, built from pieces so this file never holds a string a scanner would flag.
+// Fake values. The key-shaped ones are built from pieces so this file never holds a string a
+// scanner would flag.
 const groq = "gsk_" + "a1B2c3D4e5F6g7H8i9J0";
 const openai = "sk-" + "proj_a1B2c3D4e5F6g7H8i9J0k1";
 const github = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2";

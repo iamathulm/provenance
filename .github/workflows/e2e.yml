@@ -126,7 +126,7 @@ jobs:
           name: playwright-report
           path: |
             apps/web/playwright-report
-            apps/web/test-results/a11y-serious.json
+            apps/web/test-results/a11y-serious-*.json
           if-no-files-found: ignore
       - name: Compose logs
         if: failure()

@@ -57,24 +57,47 @@ export async function settle(page: Page, route: string): Promise<void> {
 }
 
 /**
- * How many elements in the current viewport are filled with the brand orange (`--color-primary`).
- * DESIGN.md allows one per viewport.
+ * The most elements filled with an orange token (`--color-primary` or the brighter `--color-brand`)
+ * in view at once, over every scroll position of the page. DESIGN.md allows one per viewport.
  */
 export async function visibleBrandOrange(page: Page): Promise<number> {
+  const stops = await page.evaluate(() =>
+    Math.max(1, Math.ceil(document.documentElement.scrollHeight / window.innerHeight)),
+  );
+  let most = 0;
+  for (let stop = 0; stop < stops; stop += 1) {
+    await page.evaluate((index) => window.scrollTo(0, index * window.innerHeight), stop);
+    await page.waitForTimeout(500); // reveal effects start when an element scrolls into view
+    most = Math.max(most, await orangeInView(page));
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  return most;
+}
+
+async function orangeInView(page: Page): Promise<number> {
   return page.evaluate(() => {
     const probe = document.createElement("span");
-    probe.style.backgroundColor = "var(--color-primary)";
+    const colours: string[] = [];
     document.body.append(probe);
-    const orange = getComputedStyle(probe).backgroundColor;
+    for (const token of ["--color-primary", "--color-brand"]) {
+      probe.style.backgroundColor = `var(${token})`;
+      colours.push(getComputedStyle(probe).backgroundColor);
+    }
     probe.remove();
+
+    const hidden = (element: Element): boolean => {
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) {
+          return true;
+        }
+      }
+      return false;
+    };
 
     let count = 0;
     for (const element of document.querySelectorAll("body *")) {
-      const style = getComputedStyle(element);
-      if (style.backgroundColor !== orange) continue;
-      if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) {
-        continue;
-      }
+      if (!colours.includes(getComputedStyle(element).backgroundColor)) continue;
       const box = element.getBoundingClientRect();
       const inView =
         box.width > 0 &&
@@ -83,7 +106,7 @@ export async function visibleBrandOrange(page: Page): Promise<number> {
         box.right > 0 &&
         box.top < window.innerHeight &&
         box.left < window.innerWidth;
-      if (inView) count += 1;
+      if (inView && !hidden(element)) count += 1;
     }
     return count;
   });

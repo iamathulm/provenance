@@ -14,7 +14,7 @@ import {
 } from "./fixtures";
 
 // NFR-06: no critical WCAG 2.2 AA violations. Critical ones fail the run; serious ones are listed
-// in test-results/a11y-serious.json for docs/a11y-report.md, with the checks axe could not decide
+// in test-results/a11y-serious-<project>.json for docs/a11y-report.md, with the checks axe could not decide
 // (it cannot read text over images or gradients) under `needsReview`.
 const AXE_WIDTHS = [1280, 320] as const;
 const TAGS = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
@@ -25,7 +25,9 @@ const needsReview: Finding[] = [];
 
 test.afterAll(() => {
   mkdirSync("test-results", { recursive: true });
-  writeFileSync("test-results/a11y-serious.json", JSON.stringify({ serious, needsReview }, null, 2));
+  // One file per project: each project loads this module on its own.
+  const file = `test-results/a11y-serious-${test.info().project.name}.json`;
+  writeFileSync(file, JSON.stringify({ serious, needsReview }, null, 2));
 });
 
 for (const theme of THEMES) {
