@@ -129,7 +129,8 @@ export default function Home() {
                 report shows every interval and every miss.
               </p>
             </div>
-            <Reveal className="overflow-x-auto rounded-md border border-hairline bg-surface-card">
+            <Reveal className="rounded-md border border-hairline bg-surface-card">
+              <div tabIndex={0} role="region" aria-label="Evaluation scores" className="overflow-x-auto outline-none focus-visible:ring-3 focus-visible:ring-ring">
               <table className="w-full min-w-[420px] text-left">
                 <thead>
                   <tr className="border-b border-hairline">
@@ -148,6 +149,7 @@ export default function Home() {
                   ))}
                 </tbody>
               </table>
+              </div>
             </Reveal>
             <a
               href={`${REPO}/blob/main/docs/eval-report.md`}

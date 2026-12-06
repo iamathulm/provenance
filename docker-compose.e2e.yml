@@ -1,0 +1,11 @@
+# Browser E2E: answers come from recorded Groq calls, so CI needs no key and the run is repeatable.
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait
+# To record a new answer (needs GROQ_API_KEY in .env), start the stack with E2E_CASSETTES=record,
+# ask the question once, and commit the new file under eval/cassettes/stack/.
+services:
+  api:
+    environment:
+      LLM_CASSETTES: ${E2E_CASSETTES:-replay}
+      LLM_CASSETTE_DIR: /cassettes
+    volumes:
+      - ./eval/cassettes/stack:/cassettes

@@ -58,7 +58,7 @@ function Score({ label, metric, target }: { label: string; metric: EvalMetric; t
   const status = target && result ? shortVerdict(result, target) : null;
   const Icon = result === "met" ? CircleCheck : CircleAlert;
   return (
-    <div role="group" aria-label={label} className="flex flex-col gap-xs">
+    <div className="flex flex-col gap-xs">
       <dt className="text-sm text-charcoal">{label}</dt>
       <dd className="flex flex-col gap-xs">
         <span className="font-mono text-xl text-ink">{metric.mean.toFixed(3)}</span>

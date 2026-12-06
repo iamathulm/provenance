@@ -226,7 +226,7 @@ function Dashboard({ data, stale }: { data: Overview; stale: boolean }) {
             No model calls in the last 24 hours.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Model usage table" className="overflow-x-auto outline-none focus-visible:ring-3 focus-visible:ring-ring">
             <table
               aria-label="Model usage"
               className="w-full min-w-[560px] text-left text-sm"
