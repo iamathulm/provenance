@@ -88,3 +88,17 @@ Checked on 2026-12-05 and, after the proxy change was reverted, 2026-12-06 again
 Both rows are the rerun after the proxy change was reverted, over IPv4 (the first pass, through the same rewrite, gave 2.4–2.9 s for one user and about 3.0–3.5 s for three). A warm search is 2.4–2.9 s: embed 0.28 s, vector query 0.27–0.35 s, authorize 0.46 s, rerank 0.6–1.4 s, and the rest is network. The reranker keeps up on the live container (0% fallbacks). Against the 3 s target, **one user meets it with little margin and three users miss it by about 0.3 s**. The `authorize` stage is the largest fixed cost: one Postgres round trip to Neon.
 
 **A measurement trap, not a site problem.** A first run of this check showed a p95 of 15 s: the first request of each client, or any request after 5 s idle, took 12 s longer. That was this laptop's resolver, which takes 12 s to answer AAAA (IPv6) lookups for `vercel.app` and `github.com`, so every new connection from Python paid it (the same stall hit a static file, and requests straight to Azure, which has no AAAA record, never stalled). curl and browsers do not wait on it. Probe live latency from here over IPv4 (`httpx.AsyncHTTPTransport(local_address="0.0.0.0")`) or with curl.
+
+## Round trips per search (P9)
+
+The live database (Neon) is in another region, so each statement or commit sent before a response leaves costs one network round trip (70–150 ms). `apps/api/tests/perf/test_search_roundtrips.py` counts them for one warm, signed-in search and fails when the count passes its budget.
+
+| Change | Statements and commits per search |
+|---|---|
+| Before (each pipeline stage and the request wrote its own telemetry row, with its own connection and commit; every request rewrote `last_seen_at`) | 17 |
+| Telemetry queued and written in one batch every second | 7 |
+| Session last-seen time rewritten at most once a minute | 6 |
+
+Two more savings the test cannot count: a connection is no longer pinged on every checkout (only after 30 s idle), and the five telemetry writes no longer each open a connection. The query-embedding cache removes the 0.28 s embed step for a repeated question.
+
+**Retrieval quality is unchanged.** The held-out retrieval evaluation (`uv run provenance eval --split test --ablation`) was run before and after the change: recall@5, MRR@10, nDCG@10, document recall and route accuracy are identical in all eight rows (company and research, dense, sparse, hybrid, hybrid with rerank). The cache key is the exact text embedded, so a hit returns the vector the model would have produced. Live latency is measured after deploy (below).
