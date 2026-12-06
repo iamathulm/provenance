@@ -82,9 +82,9 @@ Checked on 2026-12-05 against `https://provenance-gold.vercel.app` (Vercel, then
 
 | Load | Searches | p50 | p95 | Rerank fallbacks |
 |---|---|---|---|---|
-| 1 user, one after another | 6 | 2.4–2.9 s | max 2.9 s | 0% |
-| 3 users, 3 s between requests | 30 | 2.7 s | about 3.0–3.5 s | 0% |
+| 1 user, 6 s between requests | 12 | 2.5 s | 2.9 s (**met**) | 0% |
+| 3 users, 3 s between requests | 30 | 2.8 s | 3.3 s (**missed**, slowest 3.6 s) | 0% |
 
-A warm search is 2.4–2.9 s: embed 0.28 s, vector query 0.27–0.35 s, authorize 0.46 s, rerank 0.6–1.4 s, and the rest is network. The reranker keeps up on the live container (0% fallbacks). Against the 3 s target, **one user meets it with little margin and three users sit at its edge (marginally missed)**. The `authorize` stage is the largest fixed cost: one Postgres round trip to Neon.
+Both rows are the rerun after the proxy change was reverted, over IPv4 (the first pass, through the same rewrite, gave 2.4–2.9 s for one user and about 3.0–3.5 s for three). A warm search is 2.4–2.9 s: embed 0.28 s, vector query 0.27–0.35 s, authorize 0.46 s, rerank 0.6–1.4 s, and the rest is network. The reranker keeps up on the live container (0% fallbacks). Against the 3 s target, **one user meets it with little margin and three users miss it by about 0.3 s**. The `authorize` stage is the largest fixed cost: one Postgres round trip to Neon.
 
 **A measurement trap, not a site problem.** A first run of this check showed a p95 of 15 s: the first request of each client, or any request after 5 s idle, took 12 s longer. That was this laptop's resolver, which takes 12 s to answer AAAA (IPv6) lookups for `vercel.app` and `github.com`, so every new connection from Python paid it (the same stall hit a static file, and requests straight to Azure, which has no AAAA record, never stalled). curl and browsers do not wait on it. Probe live latency from here over IPv4 (`httpx.AsyncHTTPTransport(local_address="0.0.0.0")`) or with curl.
