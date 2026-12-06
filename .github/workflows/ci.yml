@@ -65,6 +65,10 @@ jobs:
         run: uv run mypy apps/api/src
       - name: Dead code
         run: uv run vulture
+      - name: Known vulnerabilities in dependencies
+        # diskcache (PYSEC-2026-2447) has no fixed release and comes only through ragas, which is in
+        # the eval group: not installed in the runtime image, no request path reaches it.
+        run: uv run pip-audit --progress-spinner off --ignore-vuln PYSEC-2026-2447
       - name: OpenAPI contract is current
         run: uv run provenance openapi --check
       - name: Test
@@ -170,6 +174,10 @@ jobs:
         run: npm run knip
       - name: Build
         run: npm run build
+      - name: No secrets in the built app
+        run: npm run check:bundle
+      - name: Known vulnerabilities in dependencies
+        run: npm audit --omit=dev --audit-level=high
 
   design:
     name: design

@@ -11,6 +11,7 @@
     "test": "vitest run",
     "knip": "knip",
     "e2e": "playwright test",
+    "check:bundle": "node scripts/check-bundle.mjs",
     "api:types": "openapi-typescript src/lib/api/openapi.json -o src/lib/api/schema.d.ts"
   },
   "dependencies": {
