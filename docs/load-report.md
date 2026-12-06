@@ -75,3 +75,17 @@ A pool smaller than 20 costs research recall below its floor: its multi-hop item
 ## Ingestion and the answer path
 
 See [ingest-report.md](ingest-report.md). The relevance floor (0.05 on the top rerank score) now applies whenever the reranker ran; before, a reranker that fell back on every search meant it almost never did. It is still skipped for a search that fell back, so under heavy load (the fallback rates above) answers skip it. Of 86 answerable golden questions, 85 clear the floor when reranked (the other is a table question, which the floor does not apply to).
+
+## Live site (after PR A deployed)
+
+Checked on 2026-12-05 against `https://provenance-gold.vercel.app` (Vercel, then Azure Container Apps in Korea Central, Neon, Qdrant Cloud), from a Windows laptop. About 100 searches in all, no answer load; `scripts/smoke.sh` passed (search 8 hits, answer streamed, first byte 1.6 s).
+
+| Load | Searches | p50 | p95 | Rerank fallbacks |
+|---|---|---|---|---|
+| 1 user, one after another, warm | 6 | 2,352–2,908 ms | max 2,908 ms | 0% |
+| 3 users, 3 s between requests, a user's first request after a pause | 30 | 2,688–2,702 ms | 14,768–15,070 ms | 0% |
+| The same run, leaving out each client's first request | 27 | 2,700 ms | about 3,000–3,500 ms | 0% |
+
+A warm search is 2.4–2.9 s: embed 0.28 s, vector query 0.27–0.35 s, authorize 0.46 s, rerank 0.6–1.4 s. The reranker keeps up on the live container (0% fallbacks), and the remainder is network from this laptop. Against the 3 s target, **a single warm user meets it with little margin; three users sit at its edge.** The `authorize` stage is the largest fixed cost, one Postgres round trip to Neon.
+
+**Finding: the first request after a pause of 5 s or more takes about 12 s longer.** Every one of the 15 s p95 samples is this. It is not the search: the stage timings of those requests are normal, `/healthz` shows it (12.3 s after 5, 6 and 7 s idle, 0.44 s after 3 s idle, regardless of whether the connection is reused), and the same requests sent straight to the Azure address have no stall at any idle time tried (up to 20 s). So it sits in Vercel's proxy hop to Azure, not in the API. A person who reads an answer for a few seconds and then clicks gets this on their next request. It was not found earlier because the smoke test sends its requests back to back.
