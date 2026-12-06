@@ -56,6 +56,11 @@ function overview(overrides: Record<string, unknown> = {}) {
   };
 }
 
+// A score is a dt/dd pair inside a dl, which takes no group role: find it by its term.
+function scoreOf(scope: HTMLElement, term: string): HTMLElement {
+  return within(scope).getByText(term, { selector: "dt" }).parentElement as HTMLElement;
+}
+
 describe("OperatorView", () => {
   it("reports each service with an icon and text, never healthy when a check failed", async () => {
     mockApi({ "GET /v1/operator/overview": () => json(200, overview()) });
@@ -117,24 +122,24 @@ describe("OperatorView", () => {
     renderWithQuery(<OperatorView />);
     const company = await screen.findByRole("article", { name: "company" });
 
-    const recall = within(company).getByRole("group", { name: "Recall@5" });
+    const recall = scoreOf(company, "Recall@5");
     expect(recall.textContent).toContain("0.920");
     expect(recall.textContent).toContain("0.80–1.00 · n = 33");
     expect(recall.textContent).toContain("Meets target · 0.80");
 
-    const faithfulness = within(company).getByRole("group", { name: "Faithfulness" });
+    const faithfulness = scoreOf(company, "Faithfulness");
     expect(faithfulness.textContent).toContain("Below target · 0.85 · within noise");
 
-    expect(within(company).getByRole("group", { name: "False abstentions" }).textContent).toContain(
+    expect(scoreOf(company, "False abstentions").textContent).toContain(
       "Meets target · at most 0.10",
     );
 
     fireEvent.click(screen.getByRole("radio", { name: "Research" }));
     const research = await screen.findByRole("article", { name: "research" });
-    const mrr = within(research).getByRole("group", { name: "MRR@10" });
+    const mrr = scoreOf(research, "MRR@10");
     expect(mrr.textContent).toContain("Below target · 0.65");
     expect(mrr.textContent).not.toContain("within noise");
-    expect(within(research).getByRole("group", { name: "Sentence coverage" }).textContent).toContain(
+    expect(scoreOf(research, "Sentence coverage").textContent).toContain(
       "Below target · 0.95",
     );
   });
@@ -146,12 +151,12 @@ describe("OperatorView", () => {
 
     const group = (title: string) => within(company).getByRole("region", { name: title });
 
-    expect(within(group("Retrieval")).getByRole("group", { name: "Recall@5" })).toBeDefined();
-    expect(within(group("Retrieval")).getByRole("group", { name: "nDCG@10" })).toBeDefined();
-    expect(within(group("Answers")).getByRole("group", { name: "Faithfulness" })).toBeDefined();
-    expect(within(group("Answers")).getByRole("group", { name: "Citation precision" })).toBeDefined();
-    expect(within(group("Safety")).getByRole("group", { name: "Abstention recall" })).toBeDefined();
-    expect(within(group("Safety")).getByRole("group", { name: "False abstentions" })).toBeDefined();
+    expect(scoreOf(group("Retrieval"), "Recall@5")).toBeDefined();
+    expect(scoreOf(group("Retrieval"), "nDCG@10")).toBeDefined();
+    expect(scoreOf(group("Answers"), "Faithfulness")).toBeDefined();
+    expect(scoreOf(group("Answers"), "Citation precision")).toBeDefined();
+    expect(scoreOf(group("Safety"), "Abstention recall")).toBeDefined();
+    expect(scoreOf(group("Safety"), "False abstentions")).toBeDefined();
   });
 
   it("shows one collection at a time, and no card for a group the report has no scores for", async () => {
@@ -172,7 +177,7 @@ describe("OperatorView", () => {
     renderWithQuery(<OperatorView />);
     const company = await screen.findByRole("article", { name: "company" });
 
-    const ndcg = within(company).getByRole("group", { name: "nDCG@10" });
+    const ndcg = scoreOf(company, "nDCG@10");
 
     expect(ndcg.textContent).toContain("0.880");
     expect(ndcg.textContent).not.toContain("target");

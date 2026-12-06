@@ -83,7 +83,8 @@ jobs:
           cp .env.example .env
           echo "SESSION_SECRET=$(openssl rand -base64 36 | tr '+/' '-_' | tr -d '=')" >> .env
           start=$(date +%s)
-          docker compose up -d --wait
+          # The e2e override replays recorded answers (eval/cassettes/stack): no model key needed.
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait
           echo "stack healthy after $(( $(date +%s) - start )) s"
           docker compose ps
       - name: Smoke test through the web proxy
@@ -105,6 +106,28 @@ jobs:
           # "Continue as demo user" is the one sign-in a reviewer can use. It renders client-side when
           # NEXT_PUBLIC_DEMO_MODE was inlined at build; a missing value leaves a process.env reference.
           docker compose exec -T web sh -c 'grep -rq "Continue as demo user" .next/static && ! grep -rq NEXT_PUBLIC_DEMO_MODE .next/static'
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/web/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install the browser test tools
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Browser tests (layout, axe, keyboard)
+        working-directory: apps/web
+        run: npm run e2e
+      - name: Upload the browser test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results/a11y-serious-*.json
+          if-no-files-found: ignore
       - name: Compose logs
         if: failure()
         run: docker compose logs --no-color

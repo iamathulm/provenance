@@ -26,6 +26,7 @@ dev = [
   "types-pyyaml>=6.0.12.20261122",
   "types-openpyxl>=3.1.5.20261122",
   "pyarrow-stubs>=20.0.0.20260819",
+  "pip-audit>=2.10.1",
 ]
 eval = [
     "ragas>=0.4.4",

@@ -443,8 +443,27 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 
 **Gotchas for later phases:**
 - **The relevance floor now bites live.** While the reranker fell back, the floor (0.05 on the top rerank score) never applied. With reranking working it does; 85 of 86 answerable golden questions clear it.
-- **Changing the rerank pool invalidates answer cassettes** (the prompt carries the sources). `test_cassette_e2e` pins 20 candidates at 384 tokens so its recordings stay valid; re-record with a key if that pin is removed. The Playwright E2E in PR B cannot replay cassettes against the real retrieval for the same reason.
+- **Changing the rerank pool invalidates answer cassettes** (the prompt carries the sources). `test_cassette_e2e` pins 20 candidates at 384 tokens so its recordings stay valid; re-record with a key if that pin is removed. The Playwright E2E in PR B replays its one answer from `eval/cassettes/stack` for the same reason: see its gotchas.
 - **Do not rank rerank settings on the dev split.** It put 8 candidates first for both domains; the held-out split showed research recall falling from 0.81 to 0.61.
 - **A stage timeout without a fallback** (embedding 60 s, retrieval 10 s) still surfaces as an internal error, not `service_unavailable`.
 - **Docker here is Kiri** (`docker context kiri`), not Docker Desktop; starting Desktop fails on the shared engine pipe.
 - **Live latency probes from the user's laptop need IPv4.** Its resolver takes 12 s on AAAA lookups for `vercel.app` and `github.com`, so a Python client pays 12 s on every new connection (any request after 5 s idle). It looked like a stall in Vercel's `/api` hop, and a route-handler proxy built for it (PR #30) was reverted: it fixed nothing and added about 0.5 s. Use `httpx.AsyncHTTPTransport(local_address="0.0.0.0")` or curl, and time `socket.getaddrinfo` before blaming the network path.
+
+## P7b (B): accessibility, E2E and security
+
+**Done:** browser gates for layout, accessibility and keyboard use, and the security scans and threat model. Details: [a11y-report.md](a11y-report.md), [threat-model.md](threat-model.md).
+- **Playwright** (`apps/web/e2e`, `npm run e2e`) against the Docker stack, with and without reduced motion:
+  - `layout.spec.ts`: every screen at 320, 768 and 1280 px in light and dark has no sideways scroll and, at every scroll position, at most one element filled with an orange token (`--color-primary` or `--color-brand`).
+  - `a11y.spec.ts`: axe (WCAG 2.2 AA tags) on every screen at 1280 and 320 px in both themes; critical findings fail the run, serious ones are written to `test-results/a11y-serious-<project>.json` (they do not fail it).
+  - `keyboard.spec.ts`: skip link, upload, search, and a question answered from a recorded Groq call, then Tab to a citation chip, Enter to open the source drawer (axe runs on it), Escape and focus back on the chip. Each control is reached with Tab; sign-in, one search that warms the models and choosing the file are not keyboard.
+- **Findings fixed:** two scroll containers without keyboard focus (`/` at 320, `/operator`), a `role="group"` inside the operator score lists that `dl` does not allow, and the dark-theme wordmark's orange stop at 2.9:1 (now `--color-link`, 8.0:1). Zero critical and zero serious remain.
+- **Security scans:** `scripts/check-bundle.mjs` fails the web CI job when a key shape or database URL is in `.next`, or any value of `SESSION_SECRET`, `DATABASE_URL`, `QDRANT_API_KEY` or `GROQ_API_KEY` set in the build environment (CI sets sentinel values, so an inlined variable is caught; Vercel's build holds none of them); `tests/observability/test_no_content_in_logs.py` shows a sentinel question, a card number and a document sentence reach no log line and no telemetry row; `pip-audit` and `npm audit` run in CI.
+- **E2E in CI:** `e2e.yml` starts the stack with `docker-compose.e2e.yml` (recorded answers, no key) and runs the Playwright suite, uploading its report.
+
+**Gotchas for later phases:**
+- **The recorded answer is tied to the retrieved passages** (`eval/cassettes/stack`). Changing the rerank pool, the demo documents or the answer prompt needs a new recording: start the stack with `E2E_CASSETTES=record` (key in `.env`), warm it with one search, ask the question, commit the new file and delete the stale one. Retrieval must be warm: a cold first search can fall back to fusion order and change the prompt.
+- **`npm run e2e` creates conversations in the demo account** (the chat route opens a fresh conversation) and uploads one file per project, which the upload test deletes again: the chat test's recorded answer depends on the workspace's contents, so a stray upload can miss it. If the chat test fails with "no recorded answer", the prompt changed: re-record as above.
+- **The vitest config includes only `src/` and `scripts/` tests;** `e2e/*.spec.ts` belongs to Playwright and fails if vitest loads it.
+- **`pip-audit` ignores `diskcache` (PYSEC-2026-2447)** by id: no fixed release, reached only through `ragas` in the eval group. Remove the `--ignore-vuln` when a fix ships.
+- **`.nvmrc` and CI's e2e job say Node 22; the Docker image and local installs run 26.** Aligned versions would make a CI pass mean the same thing as a local one.
+- **Not covered:** screen-reader testing, 200% zoom by hand, the empty, error and offline states under axe, and a dedicated cross-site request test.
