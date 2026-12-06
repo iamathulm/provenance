@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { hydrateRoot } from "react-dom/client";
+import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -39,13 +39,18 @@ describe("SiteNav hydration", () => {
     document.body.append(container);
     const mismatches: unknown[] = [];
 
+    let root: Root | undefined;
     await act(async () => {
-      hydrateRoot(container, page(clientWith({ id: "u1", email: "maya@example.com", display_name: "Maya" })), {
+      root = hydrateRoot(container, page(clientWith({ id: "u1", email: "maya@example.com", display_name: "Maya" })), {
         onRecoverableError: (error) => mismatches.push(error),
       });
     });
 
     expect(mismatches).toEqual([]);
+    // Unmount and let the query client's queued notifications run while jsdom still exists: a timer
+    // that fires after the test file's environment is torn down fails the whole run.
+    await act(async () => root?.unmount());
+    await new Promise((resolve) => setTimeout(resolve, 0));
     container.remove();
   });
 });
