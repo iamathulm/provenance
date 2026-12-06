@@ -18,7 +18,7 @@ from tests.ingest.harness import Harness
 RUNBOOK = b"# Drone recovery\n\n## Battery fault\nLand within 90 seconds and swap the pack.\n"
 
 # Statements plus commits sent to the database while one warm, signed-in search is served.
-INLINE_BUDGET = 17  # baseline: 6 reads and writes, 10 from five telemetry rows, 1 request commit
+INLINE_BUDGET = 7  # baseline was 17: 10 of them were five telemetry rows, each its own commit
 
 
 @dataclass
@@ -59,6 +59,7 @@ async def search_url(client: AsyncClient, harness: Harness) -> str:
     return f"/v1/workspaces/{harness.workspace_id}/search"
 
 
+@pytest.mark.buffered_telemetry
 async def test_signed_in_search_stays_within_round_trip_budget(
     app: FastAPI, client: AsyncClient, search_url: str
 ) -> None:

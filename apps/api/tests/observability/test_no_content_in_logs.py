@@ -40,6 +40,7 @@ async def conversation(client: AsyncClient, harness: Harness) -> str:
     return f"/v1/workspaces/{harness.workspace_id}/conversations/{created.json()['id']}"
 
 
+@pytest.mark.buffered_telemetry
 async def test_questions_and_documents_stay_out_of_logs_and_telemetry(
     app: FastAPI,
     client: AsyncClient,
@@ -53,6 +54,7 @@ async def test_questions_and_documents_stay_out_of_logs_and_telemetry(
     with structlog.testing.capture_logs() as events, caplog.at_level(logging.DEBUG):
         answered = await ask(client, conversation, QUESTION)
         await client.post(f"/v1/workspaces/{harness.workspace_id}/search", json={"query": QUESTION})
+    await app.state.telemetry.flush()
     rows = {
         table: [dict(row) for row in (await db.execute(text(f"SELECT * FROM {table}"))).mappings()]  # noqa: S608 - fixed table names
         for table in TELEMETRY_TABLES

@@ -77,7 +77,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_engine_from_settings(resolved)
         app.state.session_factory = session_factory(engine)
-        app.state.telemetry = TelemetryRecorder(app.state.session_factory)
+        app.state.telemetry = TelemetryRecorder(
+            app.state.session_factory,
+            resolved.telemetry_flush_interval_s,
+            resolved.telemetry_buffer_max,
+        )
+        app.state.telemetry.start()
         qdrant = connect_qdrant(resolved)
         app.state.chunk_index = ChunkIndex(
             qdrant, resolved.qdrant_collection, resolved.embedding_dimension
@@ -114,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             warmup.cancel()
         await llm_http.aclose()
         await qdrant.close()
+        await app.state.telemetry.stop()
         await engine.dispose()
 
     app = FastAPI(title="Provenance API", version=APP_VERSION, lifespan=lifespan)

@@ -1,6 +1,9 @@
 """Writes telemetry rows. A telemetry failure is logged and swallowed — it never fails a request."""
 
+import asyncio
+import contextlib
 import uuid
+from collections import deque
 from collections.abc import Callable
 
 import structlog
@@ -23,8 +26,23 @@ log = structlog.get_logger()
 
 
 class TelemetryRecorder(SpanRecorder):
-    def __init__(self, session_factory: Callable[[], AsyncSession]) -> None:
+    """With `flush_interval_s > 0` rows are queued and written together by a background task, so
+    the request that produced them never waits on the database; the queue holds at most
+    `max_buffered` rows (the oldest are dropped and counted). `0` writes each row at once."""
+
+    def __init__(
+        self,
+        session_factory: Callable[[], AsyncSession],
+        flush_interval_s: float = 0.0,
+        max_buffered: int = 1000,
+    ) -> None:
         self._session_factory = session_factory
+        self._flush_interval_s = flush_interval_s
+        self._max_buffered = max_buffered
+        self._queue: deque[Base] = deque()
+        self._flush_lock = asyncio.Lock()
+        self._stopping = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
 
     async def record(
         self,
@@ -104,10 +122,49 @@ class TelemetryRecorder(SpanRecorder):
         metrics.ANSWERS.labels(status).inc()
         metrics.ANSWER_LATENCY.observe(latency_ms / 1000)
 
+    def start(self) -> None:
+        """Begin flushing in the background (a no-op when writing through)."""
+        if self._flush_interval_s > 0 and self._task is None:
+            self._stopping = asyncio.Event()
+            self._task = asyncio.create_task(self._flush_forever())
+
+    async def stop(self) -> None:
+        """Stop the background task and write whatever is still queued."""
+        if self._task is not None:
+            self._stopping.set()
+            await self._task
+            self._task = None
+        await self.flush()
+
+    async def flush(self) -> None:
+        """Write every queued row in one transaction. A failure is logged and the rows are lost."""
+        async with self._flush_lock:
+            if not self._queue:
+                return
+            rows = list(self._queue)
+            self._queue.clear()
+            await self._commit(rows)
+
+    async def _flush_forever(self) -> None:
+        while not self._stopping.is_set():
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._stopping.wait(), self._flush_interval_s)
+            await self.flush()
+
     async def _write(self, row: Base) -> None:
+        if self._flush_interval_s <= 0:
+            await self._commit([row])
+            return
+        if len(self._queue) >= self._max_buffered:
+            self._queue.popleft()
+            metrics.TELEMETRY_ROWS_DROPPED.inc()
+        self._queue.append(row)
+
+    async def _commit(self, rows: list[Base]) -> None:
         try:
             async with self._session_factory() as session:
-                session.add(row)
+                session.add_all(rows)
                 await session.commit()
         except Exception as error:
+            metrics.TELEMETRY_ROWS_DROPPED.inc(len(rows))
             log.warning("telemetry_write_failed", error_class=type(error).__name__)
