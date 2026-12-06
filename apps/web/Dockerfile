@@ -23,9 +23,7 @@ RUN mkdir -p public && npm run build
 FROM node:26.12-alpine
 LABEL org.opencontainers.image.source=https://github.com/iamathulm/provenance
 WORKDIR /web
-# The /api route handler reads API_ORIGIN when it runs, not only at build time.
-ARG API_ORIGIN=http://api:8000
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 API_ORIGIN=$API_ORIGIN
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /web/.next/standalone ./
 COPY --from=build --chown=node:node /web/.next/static .next/static
 COPY --from=build --chown=node:node /web/public public
