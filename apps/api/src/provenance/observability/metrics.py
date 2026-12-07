@@ -34,6 +34,11 @@ GUARDRAIL_ACTIONS = Counter(
     ["name", "action"],
     registry=REGISTRY,
 )
+TELEMETRY_ROWS_DROPPED = Counter(
+    "provenance_telemetry_rows_dropped_total",
+    "Telemetry rows lost because the buffer was full or a write failed.",
+    registry=REGISTRY,
+)
 ANSWERS = Counter(
     "provenance_answers_total", "Answers by final status.", ["status"], registry=REGISTRY
 )

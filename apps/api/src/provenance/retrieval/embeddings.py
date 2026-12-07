@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from provenance.core.config import Settings
+from provenance.retrieval.embed_cache import EmbeddingCache
 
 if TYPE_CHECKING:
     from fastembed import SparseTextEmbedding, TextEmbedding
@@ -46,6 +47,10 @@ class FastEmbedder:
         self._dense: object | None = None
         self._sparse: object | None = None
         self._load_lock = threading.Lock()  # concurrent first calls must not load twice
+        self._dense_queries: EmbeddingCache[tuple[float, ...]] = EmbeddingCache()
+        self._sparse_queries: EmbeddingCache[tuple[tuple[int, ...], tuple[float, ...]]] = (
+            EmbeddingCache()
+        )
 
     def _dense_model(self) -> "TextEmbedding":
         from fastembed import TextEmbedding
@@ -79,11 +84,20 @@ class FastEmbedder:
         ]
 
     def embed_query_dense(self, text: str) -> list[float]:
+        cached = self._dense_queries.get(text)
+        if cached is not None:
+            return list(cached)
         query = self._query_prefix + text
         vector: list[float] = next(iter(self._dense_model().query_embed(query))).tolist()
+        self._dense_queries.put(text, tuple(vector))
         return vector
 
     def embed_query_sparse(self, text: str) -> SparseEmbedding:
         """BM25 query vectors weight each query term once; IDF is applied by Qdrant."""
+        cached = self._sparse_queries.get(text)
+        if cached is not None:
+            return SparseEmbedding(list(cached[0]), list(cached[1]))
         item = next(iter(self._sparse_model().query_embed(text)))
-        return SparseEmbedding(item.indices.tolist(), item.values.tolist())
+        embedding = SparseEmbedding(item.indices.tolist(), item.values.tolist())
+        self._sparse_queries.put(text, (tuple(embedding.indices), tuple(embedding.values)))
+        return embedding

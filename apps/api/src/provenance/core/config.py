@@ -87,6 +87,10 @@ class Settings(BaseSettings):
     # search that would wait past 3/4 of the timeout behind them, judged by the measured cost of a
     # call, skips reranking and says so instead of queueing behind CPU-bound work.
     rerank_max_pending: int = 3
+    # Telemetry rows are queued and written together this often, off the request path (0 writes
+    # each row at once). At most `telemetry_buffer_max` wait; beyond that the oldest are dropped.
+    telemetry_flush_interval_s: float = 1.0
+    telemetry_buffer_max: int = 1000
     # Load the models in the background at startup so the first search is fast. Tests turn it off.
     warm_models_on_start: bool = True
     # Run the ingestion worker inside the API process (the cloud's single container).
