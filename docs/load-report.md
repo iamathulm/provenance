@@ -99,6 +99,63 @@ The live database (Neon) is in another region, so each statement or commit sent 
 | Telemetry queued and written in one batch every second | 7 |
 | Session last-seen time rewritten at most once a minute | 6 |
 
-Two more savings the test cannot count: a connection is no longer pinged on every checkout (only after 30 s idle), and the five telemetry writes no longer each open a connection. The query-embedding cache removes the 0.28 s embed step for a repeated question.
+Two more savings the test cannot count: a connection is no longer pinged on every checkout (only after 30 s idle), and the five telemetry writes no longer each open a connection. The query-embedding cache skips the embedding model for a repeated question, which is worth about 20 ms live (see below), far less than first assumed.
 
 **Retrieval quality is unchanged.** The held-out retrieval evaluation (`uv run provenance eval --split test --ablation`) was run before and after the change: recall@5, MRR@10, nDCG@10, document recall and route accuracy are identical in all eight rows (company and research, dense, sparse, hybrid, hybrid with rerank). The cache key is the exact text embedded, so a hit returns the vector the model would have produced. Live latency is measured after deploy (below).
+
+## Live site after the hot-path change (P9)
+
+Measured on 2026-12-07 against `https://provenance-gold.vercel.app` after the deploy of the API change, from the same laptop over IPv4, with the same two load shapes as before. No answer load.
+
+| Load | Searches | p50 before → after | p95 before → after | Target 3 s | Rerank fallbacks |
+|---|---|---|---|---|---|
+| 1 user, 6 s between requests | 12 | 2.5 → **1.3 s** | 2.9 → **1.9 s** | met | 0% |
+| 3 users, 3 s between requests | 30 | 2.8 → **1.4 s** | 3.3 → **1.9 s** | **met** (was missed) | 0% |
+
+A second pass with a random suffix on every question (so the embedding cache could not help the first load shape) gave 1.2 / 1.9 s for one user and 1.4 / 2.0 s for three. `scripts/smoke.sh` passed: search 2.0 s as the first request, answer streamed with its first byte after 1.2 s (1.75 s before).
+
+| Stage (median, 12 never-seen questions) | Before | After |
+|---|---|---|
+| embed query | 0.28 s | 0.02 s |
+| vector query | 0.27–0.35 s | 0.01 s |
+| authorize | 0.46 s | 0.20 s |
+| rerank | 0.6–1.4 s | 0.34 s |
+
+**The earlier stage costs were mostly our own telemetry.** A stage's timing included writing its span to Neon, inside the request: that is why embedding and the vector query each looked like a quarter of a second and are really 10–20 ms. `authorize` (a Postgres query) and the reranker are what is left; the rest of the 1.1–1.3 s request is the session, workspace, profile and table lookups and the network.
+
+**Research papers** (12 never-seen questions, one user): median request 2.4 s, of which rerank 1.44 s and authorize 0.26 s. p95 under load was not measured for research.
+
+**Vercel hop:** no measurable cost. `/readyz` took a median 0.52 s through the Vercel rewrite and 0.58 s straight to Azure (curl, seven runs each).
+
+**Cold start:** the six 6-hourly checks before this change found the API ready after 13.5–17.8 s. This change does not alter startup, and no post-deploy cold start has been sampled yet.
+
+## Cold start (P9)
+
+The API sleeps after 5 idle minutes and wakes on the next request (the web app shows "Starting the demo server…"). Each start now logs one `boot_phase` line per step. Measured with the API image on one vCPU and 2 GiB (`docker run --cpus=1 --memory=2g`, `provenance cloud`), against a database that already had data (the usual wake), three starts, local Postgres and Qdrant (so the database steps are faster than live):
+
+| Start | Ready after | migrate | check data | vector store | model warm-up |
+|---|---|---|---|---|---|
+| 1 | 14.1 s | 61 ms | 14 ms | 104 ms | 6.4 s |
+| 2 | 11.7 s | 67 ms | 12 ms | 70 ms | 5.9 s |
+| 3 | 11.6 s | 46 ms | 11 ms | 63 ms | 5.7 s |
+
+Where the rest goes: the Python imports take about 3.6 s with a warm disk cache (fastembed, onnxruntime, SQLAlchemy, FastAPI), and the container and process start take about 1–2 s. **The model warm-up (embedding, sparse and rerank models, one full rerank batch) and the imports are CPU-bound on one vCPU; nothing independent of them runs before them.** The only independent step is the database check (migrate and check data), which is 0.1 s here and under a second against Neon, so overlapping it with the warm-up would save under 1 s of the 12–30 s seen live at the cost of a more tangled start; it was left alone. The way to avoid a cold start is not to have one: run the **warm up** workflow before a demo (`docs/deploy.md`), or keep a replica running (`min-replicas 1`), which spends Azure credit continuously and is a decision for the owner.
+
+A first start on an empty database restores the demo snapshot. The local snapshot here is one migration behind (0010 against 0011), so this check could not time the restore; CI rebuilds the snapshot on every run, and the live restore takes about a minute (`docs/deploy.md`).
+
+## Web page speed (P9)
+
+Lighthouse 13, mobile preset with its default throttling (slow 4G, 4× CPU), Chrome headless, median of three runs, performance category only. The live site could not be used for these numbers: this laptop's resolver takes 12 s on IPv6 lookups for `vercel.app` (see "A measurement trap" above), which showed up as a 12 s time to first byte even in Chrome. The same production build was measured on `127.0.0.1` before and after instead.
+
+| Page | Score | LCP | TBT | CLS |
+|---|---|---|---|---|
+| `/` before | 74 | 3.9 s | 525 ms | 0.000 |
+| `/` after | **83** | 3.8 s | **277 ms** | 0.011 |
+| `/sign-in` before and after | 81–82 | 3.3 s | 80 ms | 0.209 |
+
+**Done: the hero's WebGL particle field starts when the browser is idle** (`requestIdleCallback`, at most 2 s after hydration) instead of as soon as the page hydrates, so the heading, the buttons and the first scroll no longer share the main thread with it. It is decorative, still appears on every visit, and respects reduced motion. Total blocking time on `/` fell from 525 ms to 277 ms. Headless Chrome renders WebGL in software, so the lab gain overstates what a phone with a GPU would see; the effect is real but smaller there.
+
+**Found, not fixed:**
+- **`/sign-in` CLS 0.209 is a lab artefact of the navigation bar.** `CardNav` decides between its wide and narrow layouts after hydration (it measures its own width), so on a 412 px screen the menu button and wordmark swap places once, at 362 ms. In a real browser at 375 px the same page shifts 0.01. A fix means choosing the layout with CSS (a container query) instead of a measurement in the vendored React Bits component, which changes its structure; left for after v1.0.
+- **A holding height for the sign-in form was tried and did not change the score**, so it was reverted.
+- **LCP stays near 3.8 s in this lab** (simulated slow 4G). The heading is already server-rendered; what remains is the 16 KB stylesheet that blocks rendering and the script weight (about 395 KiB transferred, 43 KiB of it unused JavaScript).

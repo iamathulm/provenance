@@ -467,3 +467,21 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 - **`pip-audit` ignores `diskcache` (PYSEC-2026-2447)** by id: no fixed release, reached only through `ragas` in the eval group. Remove the `--ignore-vuln` when a fix ships.
 - **`.nvmrc` and CI's e2e job say Node 22; the Docker image and local installs run 26.** Aligned versions would make a CI pass mean the same thing as a local one.
 - **Not covered:** screen-reader testing, 200% zoom by hand, the empty, error and offline states under axe, and a dedicated cross-site request test.
+
+## P9: speed
+
+**Done:** the database taken off the search path, a cold-start breakdown, a warm-up workflow and one page-weight fix. Numbers: [load-report.md](load-report.md) ("Round trips per search", "Cold start", "Web page speed"). Plan: `docs/superpowers/plans/2026-12-06-p9-speed.md`.
+- **A warm search sent 17 statements and commits before the response left; it now sends 6.** Telemetry rows are queued and written together every second (`TELEMETRY_FLUSH_INTERVAL_S`, bounded at 1000, drained on shutdown, `provenance_telemetry_rows_dropped_total` counts losses); a session's last-seen time is rewritten at most once a minute; a pooled connection is pinged only after 30 s idle (it used to be on every checkout); query embeddings are remembered in memory. `tests/perf/test_search_roundtrips.py` holds the budget.
+- **Retrieval quality is unchanged:** the held-out retrieval evaluation is identical before and after in every row (recall@5, MRR@10, nDCG@10, document recall, route accuracy).
+- **Live, after the deploy (2026-12-07):** search p95 1.9 s for one user and for three (2.9 s and 3.3 s before), p50 1.3–1.4 s. The 3 s target is met in both shapes. Most of the old "embed" and "vector query" time was the span write inside the stage's timing.
+- **A pull request stacked on another's branch merges into that branch, not `main`,** unless the base branch is deleted first: #34 had to be carried to `main` by #35 (the same happened with #27 and #28). Open phase PRs against `main`.
+- **Cold start:** each start logs `boot_phase` lines. On one vCPU the wake is about 12–14 s locally: Python imports (~3.6 s) plus model warm-up (~6 s); nothing independent is left to overlap. `warm up` (Actions, manual) keeps the live server awake for a chosen number of minutes before a demo.
+- **Web:** the hero particle field starts when the browser is idle; Lighthouse performance on `/` 74 → 83, total blocking time 525 → 277 ms.
+
+**Gotchas for later phases:**
+- **Telemetry is no longer written inside the request.** Tests that read telemetry rows use write-through (`telemetry_flush_interval_s=0` in `conftest.py`); a test that needs production behaviour carries the `buffered_telemetry` marker and calls `app.state.telemetry.flush()` before reading. `test_no_content_in_logs.py` runs buffered.
+- **Rows still queued when the process is killed without a graceful stop are lost** (at most one second of spans and request rows). Scale-to-zero sends SIGTERM, which runs the drain.
+- **`last_seen_at` can be up to a minute stale,** so the 120-minute idle limit is honoured to within a minute.
+- **Lighthouse against the live site from this laptop shows a 12 s time to first byte** (the IPv6 lookup trap, again, in Chrome too). Measure a local production build, or run it from a machine with a normal resolver.
+- **`/sign-in` has a lab CLS of 0.209** from `CardNav` flipping between its wide and narrow layouts after hydration (0.01 in a real browser). Fixing it means a CSS container query in the vendored component.
+- **Not done:** `min-replicas 1` (an Azure credit decision), a faster reranker for research, overlapping the database check with the model warm-up (under 1 s).

@@ -126,7 +126,7 @@ describe("Landing page", () => {
 
     expect(within(strip).getAllByRole("listitem")).toHaveLength(4);
     expect(strip.textContent).toContain("12–30 seconds");
-    expect(strip.textContent).toContain("about 5 seconds");
+    expect(strip.textContent).toContain("1–3 seconds"); // docs/load-report.md, live after P9
     expect(within(strip).getByRole("link", { name: "What changes at scale" }).getAttribute("href")).toContain(
       "#free-tier-trade-offs-and-what-changes-at-scale",
     );
