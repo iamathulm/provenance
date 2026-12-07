@@ -99,9 +99,33 @@ The live database (Neon) is in another region, so each statement or commit sent 
 | Telemetry queued and written in one batch every second | 7 |
 | Session last-seen time rewritten at most once a minute | 6 |
 
-Two more savings the test cannot count: a connection is no longer pinged on every checkout (only after 30 s idle), and the five telemetry writes no longer each open a connection. The query-embedding cache removes the 0.28 s embed step for a repeated question.
+Two more savings the test cannot count: a connection is no longer pinged on every checkout (only after 30 s idle), and the five telemetry writes no longer each open a connection. The query-embedding cache skips the embedding model for a repeated question, which is worth about 20 ms live (see below), far less than first assumed.
 
 **Retrieval quality is unchanged.** The held-out retrieval evaluation (`uv run provenance eval --split test --ablation`) was run before and after the change: recall@5, MRR@10, nDCG@10, document recall and route accuracy are identical in all eight rows (company and research, dense, sparse, hybrid, hybrid with rerank). The cache key is the exact text embedded, so a hit returns the vector the model would have produced. Live latency is measured after deploy (below).
+
+## Live site after the hot-path change (P9)
+
+Measured on 2026-12-07 against `https://provenance-gold.vercel.app` after the deploy of the API change, from the same laptop over IPv4, with the same two load shapes as before. No answer load.
+
+| Load | Searches | p50 before → after | p95 before → after | Target 3 s | Rerank fallbacks |
+|---|---|---|---|---|---|
+| 1 user, 6 s between requests | 12 | 2.5 → **1.3 s** | 2.9 → **1.9 s** | met | 0% |
+| 3 users, 3 s between requests | 30 | 2.8 → **1.4 s** | 3.3 → **1.9 s** | **met** (was missed) | 0% |
+
+A second pass with a random suffix on every question (so the embedding cache could not help the first load shape) gave 1.2 / 1.9 s for one user and 1.4 / 2.0 s for three. `scripts/smoke.sh` passed: search 2.0 s as the first request, answer streamed with its first byte after 1.2 s (1.75 s before).
+
+| Stage (median, 12 never-seen questions) | Before | After |
+|---|---|---|
+| embed query | 0.28 s | 0.02 s |
+| vector query | 0.27–0.35 s | 0.01 s |
+| authorize | 0.46 s | 0.20 s |
+| rerank | 0.6–1.4 s | 0.34 s |
+
+**The earlier stage costs were mostly our own telemetry.** A stage's timing included writing its span to Neon, inside the request: that is why embedding and the vector query each looked like a quarter of a second and are really 10–20 ms. `authorize` (a Postgres query) and the reranker are what is left; the rest of the 1.1–1.3 s request is the session, workspace, profile and table lookups and the network.
+
+**Vercel hop:** no measurable cost. `/readyz` took a median 0.52 s through the Vercel rewrite and 0.58 s straight to Azure (curl, seven runs each).
+
+**Cold start:** the six 6-hourly checks before this change found the API ready after 13.5–17.8 s. This change does not alter startup, and no post-deploy cold start has been sampled yet.
 
 ## Cold start (P9)
 
