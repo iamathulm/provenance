@@ -66,6 +66,7 @@ from provenance.evaluation.runner import eval_runtime, write_report
 from provenance.evaluation.sql_eval import evaluate_sql
 from provenance.generation.prompts import Prompt
 from provenance.ingest.runtime import build_worker
+from provenance.observability.boot import boot_phase
 from provenance.observability.logging import configure_logging
 from provenance.profiles.loader import load_profiles
 from provenance.retrieval.embeddings import FastEmbedder
@@ -129,15 +130,19 @@ def _bootstrap() -> None:
     Without a usable snapshot an empty database is seeded and indexed from the corpora instead
     (minutes, not seconds); a database that already has users is left alone.
     """
-    _migrate()
+    with boot_phase("migrate"):
+        _migrate()
     settings = get_settings()
-    if has_users(settings):
+    with boot_phase("check_data"):
+        populated = has_users(settings)
+    if populated:
         _say("bootstrap: data present, nothing to restore or seed")
         return
     manifest = SNAPSHOT_DIR / "manifest.json"
     if manifest.exists():
         try:
-            restored = restore_snapshot(settings, SNAPSHOT_DIR)
+            with boot_phase("restore_snapshot"):
+                restored = restore_snapshot(settings, SNAPSHOT_DIR)
         except SnapshotMismatchError as error:
             _say(f"bootstrap: {error}; seeding from the corpora instead")
         else:

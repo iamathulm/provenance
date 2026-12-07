@@ -1,0 +1,37 @@
+name: warm up
+
+# Run this by hand before a demo or a review window: it asks the live API for /readyz every 4
+# minutes, so the free server (which sleeps after 5 idle minutes) stays awake and the first visitor
+# does not wait for it to start. Stops by itself after the number of minutes you choose.
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "How long to keep the server awake (1-180)"
+        required: true
+        default: "60"
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: warm
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - name: Keep the live demo awake
+        env:
+          LIVE_URL: ${{ vars.LIVE_URL }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          case "$MINUTES" in ''|*[!0-9]*) echo "minutes must be a whole number"; exit 1;; esac
+          if [ "$MINUTES" -lt 1 ] || [ "$MINUTES" -gt 180 ]; then echo "minutes must be 1-180"; exit 1; fi
+          [ -n "$LIVE_URL" ] || { echo "the LIVE_URL repository variable is not set"; exit 1; }
+          end=$(( $(date +%s) + MINUTES * 60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "${LIVE_URL%/}/api/readyz" || true)
+            echo "$(date -u +%H:%M:%S) readyz: ${code:-no answer}"
+            sleep 240
+          done
