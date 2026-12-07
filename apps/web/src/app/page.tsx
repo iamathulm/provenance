@@ -55,8 +55,8 @@ const TRADE_OFFS = [
     body: "Every visitor draws on one free Groq allowance: about 2–4 answers a minute in total.",
   },
   {
-    title: "Search takes about 5 seconds",
-    body: "The reranker runs on one CPU.",
+    title: "Search takes 1–3 seconds",
+    body: "The reranker runs on one CPU; the research papers take longest.",
   },
 ];
 

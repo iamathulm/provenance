@@ -123,6 +123,8 @@ A second pass with a random suffix on every question (so the embedding cache cou
 
 **The earlier stage costs were mostly our own telemetry.** A stage's timing included writing its span to Neon, inside the request: that is why embedding and the vector query each looked like a quarter of a second and are really 10–20 ms. `authorize` (a Postgres query) and the reranker are what is left; the rest of the 1.1–1.3 s request is the session, workspace, profile and table lookups and the network.
 
+**Research papers** (12 never-seen questions, one user): median request 2.4 s, of which rerank 1.44 s and authorize 0.26 s. p95 under load was not measured for research.
+
 **Vercel hop:** no measurable cost. `/readyz` took a median 0.52 s through the Vercel rewrite and 0.58 s straight to Azure (curl, seven runs each).
 
 **Cold start:** the six 6-hourly checks before this change found the API ready after 13.5–17.8 s. This change does not alter startup, and no post-deploy cold start has been sampled yet.
