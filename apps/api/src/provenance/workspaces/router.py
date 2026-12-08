@@ -14,6 +14,7 @@ from provenance.db.engine import DbSession
 from provenance.documents.service import reindex_workspace
 from provenance.profiles.loader import UnknownProfileError
 from provenance.profiles.router import loaded_profiles
+from provenance.workspaces.deletion import delete_workspace
 from provenance.workspaces.dependencies import OwnedWorkspace
 from provenance.workspaces.models import Workspace
 from provenance.workspaces.service import (
@@ -112,3 +113,14 @@ async def update(
         await reindex_workspace(db, workspace)
     counts = await count_documents(db, [workspace.id])
     return _out(workspace, counts.get(workspace.id, 0))
+
+
+@router.delete("/{workspace_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove(workspace: OwnedWorkspace, user: CurrentUser, db: DbSession) -> None:
+    """Permanently delete the workspace with its documents and chats."""
+    if is_demo_user(user):
+        raise DemoProtectedError(
+            "The demo workspaces are shared and can't be deleted. Sign in or create an account "
+            "to make workspaces of your own."
+        )
+    await delete_workspace(db, workspace, user)

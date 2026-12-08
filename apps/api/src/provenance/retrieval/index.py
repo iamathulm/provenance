@@ -116,6 +116,13 @@ class ChunkIndex:
             wait=True,
         )
 
+    async def delete_workspace(self, workspace_id: uuid.UUID) -> None:
+        await self.client.delete(
+            self.collection,
+            points_selector=models.FilterSelector(filter=_match("workspace_id", workspace_id)),
+            wait=True,
+        )
+
     async def set_version_active(self, version_id: uuid.UUID, active: bool) -> None:
         await self.client.set_payload(
             self.collection,

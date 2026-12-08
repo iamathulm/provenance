@@ -3,6 +3,7 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from provenance.core.context import correlation_id_var
@@ -99,6 +100,17 @@ async def _handle_validation_error(_: Request, exc: Exception) -> JSONResponse:
     return error_response(422, "validation_error", f"Invalid request fields: {', '.join(fields)}")
 
 
+async def _handle_integrity_error(_: Request, exc: Exception) -> JSONResponse:
+    """A write into a workspace that was deleted after the request had been let in (an upload from
+    a second tab, say) is a 404. Any other broken constraint is a fault and stays a 500."""
+    assert isinstance(exc, IntegrityError)  # noqa: S101 - registered only for this type
+    diagnostics = getattr(exc.orig, "diag", None)
+    constraint = getattr(diagnostics, "constraint_name", None) or ""
+    if constraint.endswith("_workspace_id_workspaces"):
+        return error_response(404, "not_found", "Workspace not found.")
+    raise exc
+
+
 _HTTP_ERROR_CODES = {404: "not_found", 405: "method_not_allowed"}
 
 
@@ -115,5 +127,6 @@ async def _handle_http_exception(_: Request, exc: Exception) -> JSONResponse:
 
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _handle_app_error)
+    app.add_exception_handler(IntegrityError, _handle_integrity_error)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
     app.add_exception_handler(StarletteHTTPException, _handle_http_exception)

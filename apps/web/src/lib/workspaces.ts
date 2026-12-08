@@ -53,3 +53,19 @@ export function useUpdateWorkspace(id: string) {
       ]),
   });
 }
+
+export function useDeleteWorkspace(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const result = await api.DELETE("/v1/workspaces/{workspace_id}", {
+        params: { path: { workspace_id: id } },
+      });
+      if (!result.response.ok) unwrap(result);
+    },
+    onSuccess: () => {
+      for (const key of ["workspaces", "documents", "conversations"]) client.removeQueries({ queryKey: [key, id] });
+      client.setQueryData<Workspace[]>(["workspaces"], (list) => list?.filter((w) => w.id !== id));
+    },
+  });
+}

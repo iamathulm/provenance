@@ -78,3 +78,12 @@ export function useSignOut() {
     onSettled: () => client.clear(),
   });
 }
+
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: async (password: string) => {
+      const result = await api.POST("/v1/auth/delete-account", { body: { password } });
+      if (!result.response.ok) unwrap(result);
+    },
+  });
+}

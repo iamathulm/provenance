@@ -60,6 +60,25 @@ export function useCreateConversation(workspaceId: string) {
   });
 }
 
+export function useDeleteConversation(workspaceId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (conversationId: string) => {
+      const result = await api.DELETE("/v1/workspaces/{workspace_id}/conversations/{conversation_id}", {
+        params: { path: { workspace_id: workspaceId, conversation_id: conversationId } },
+      });
+      if (!result.response.ok) unwrap(result);
+    },
+    // Dropped from the cache at once: the chat page picks the next conversation from this list.
+    onSuccess: (_data, conversationId) => {
+      client.setQueryData<{ id: string }[]>(conversationsKey(workspaceId), (list) =>
+        list?.filter((c) => c.id !== conversationId),
+      );
+      client.removeQueries({ queryKey: messagesKey(workspaceId, conversationId) });
+    },
+  });
+}
+
 export function useMessages(workspaceId: string, conversationId: string | null) {
   return useQuery({
     queryKey: messagesKey(workspaceId, conversationId ?? ""),
@@ -213,6 +232,8 @@ export function useAsk(workspaceId: string, conversationId: string) {
         setState((s) => ({ ...s, busy: false, failure, announcement: "Answer interrupted." }));
       } finally {
         running.current = false;
+        // The server names a new chat after its first question. Not awaited: the answer is here.
+        void client.invalidateQueries({ queryKey: conversationsKey(workspaceId), exact: true });
         await client.invalidateQueries({ queryKey: messagesKey(workspaceId, conversationId) });
       }
       return answered ? "answered" : "failed";

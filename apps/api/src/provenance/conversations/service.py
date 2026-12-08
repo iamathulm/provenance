@@ -5,12 +5,13 @@ import itertools
 import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy import ColumnElement, and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from provenance.answers.pipeline import Answer, Exchange
 from provenance.auth.demo import is_demo_user
 from provenance.auth.models import User
+from provenance.conversations.cache import forget_origin
 from provenance.conversations.models import Conversation, Message
 from provenance.core.errors import AppError, NotFoundError
 from provenance.documents.models import Chunk, Document
@@ -91,6 +92,16 @@ async def get_conversation(
         msg = "Conversation not found."
         raise NotFoundError(msg)
     return conversation
+
+
+async def delete_conversation(db: AsyncSession, conversation: Conversation) -> None:
+    """Remove a chat for good; its messages and ratings go with it.
+
+    So do the cached copies of its answers. The chat is deleted first, which waits for an answer
+    being saved right now, so that one's cached copy is seen as well.
+    """
+    await db.execute(delete(Conversation).where(Conversation.id == conversation.id))
+    await forget_origin(db, conversation.workspace_id, conversation.id)
 
 
 async def list_messages(db: AsyncSession, conversation: Conversation) -> list[Message]:

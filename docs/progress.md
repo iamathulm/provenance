@@ -485,3 +485,16 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 - **Lighthouse against the live site from this laptop shows a 12 s time to first byte** (the IPv6 lookup trap, again, in Chrome too). Measure a local production build, or run it from a machine with a normal resolver.
 - **`/sign-in` has a lab CLS of 0.209** from `CardNav` flipping between its wide and narrow layouts after hydration (0.01 in a real browser). Fixing it means a CSS container query in the vendored component.
 - **Not done:** `min-replicas 1` (an Azure credit decision), a faster reranker for research, overlapping the database check with the model warm-up (under 1 s).
+
+## Deleting your data
+
+**Done:** a user can permanently delete a conversation, a workspace (after typing its name) or their account (after entering the password). What is stored and what each delete removes: [data-handling.md](data-handling.md). Plan: `docs/superpowers/plans/2026-12-07-data-deletion.md`.
+- **Walked end to end on the local Docker stack (2026-12-08)** with a throwaway account: sign up, research workspace, two demo papers indexed in 15 s, two questions answered with citations (first text after 2.6 s), source drawer, then delete a chat, a document, the workspace and the account. Afterwards no row and no vector of theirs was left, no request or audit row named them, and the logs held no error and no question text.
+- **Fixed on the way:** the chat page hung on "Starting a conversation…" when shown a second time, including from the sidebar's Chat link. `cacheComponents` keeps pages alive, so a "done once" ref survives; effects that must run on every showing cannot use one.
+- **Retrieval quality is unchanged:** the held-out retrieval evaluation matches the run taken before the change.
+
+**Gotchas for later phases:**
+- **Delete documents before their workspace.** `document_versions.stored_file_id` has no `ON DELETE`, so one cascading delete of the workspace fails.
+- **An indexer can lose its rows mid-run;** `StaleDataError` while marking a stage means the workspace was deleted.
+- **Database errors are trimmed to the first line, up to the colon** (`db/engine.py`): Postgres quotes data after it. Read `error.orig.diag` for the detail when debugging.
+- **A cached answer records the chat that produced it** (`origin` in its payload); deleting the chat removes only those.

@@ -5,6 +5,7 @@ The key covers everything that could change the answer: the normalized (PII-reda
 the conversation history it follows, the prompt version, the answer models, and the corpus
 version, which is the set of active document versions in the workspace. Replacing or deleting any
 document therefore misses the cache. Only clean `answered` and `abstained` results are stored.
+Each entry notes the chat that produced it (`origin`), so deleting that chat removes it.
 """
 
 import hashlib
@@ -14,7 +15,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -72,14 +73,34 @@ async def get_cached(
             AnswerCache.created_at > oldest,
         )
     )
-    return payload
+    if payload is None:
+        return None
+    return {key: value for key, value in payload.items() if key != "origin"}
+
+
+async def forget_origin(db: AsyncSession, workspace_id: uuid.UUID, origin: uuid.UUID) -> None:
+    """Remove the answers a chat produced. Entries from before origins were recorded go too:
+    nothing says whose they are."""
+    recorded = AnswerCache.payload["origin"].astext
+    await db.execute(
+        delete(AnswerCache).where(
+            AnswerCache.workspace_id == workspace_id,
+            or_(recorded == str(origin), recorded.is_(None)),
+        )
+    )
 
 
 async def put_cached(
-    db: AsyncSession, workspace_id: uuid.UUID, key: str, payload: dict[str, Any]
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    key: str,
+    payload: dict[str, Any],
+    origin: uuid.UUID | None = None,
 ) -> None:
     # One atomic upsert: concurrent identical questions (double submit, two tabs) must not fail
     # the second answer on the unique key, and an expired entry is simply refreshed.
+    if origin is not None:
+        payload = {**payload, "origin": str(origin)}
     statement = insert(AnswerCache).values(
         id=uuid.uuid4(), workspace_id=workspace_id, key=key, payload=payload
     )
