@@ -475,3 +475,27 @@ describe("Deleting a conversation", () => {
     expect(deletes(calls)).toHaveLength(0);
   });
 });
+
+describe("Conversation title", () => {
+  it("takes the first question's name as soon as the answer is in, without a reload", async () => {
+    let asked = false;
+    mockApi({
+      [`GET /v1/workspaces/${WS}`]: () =>
+        json(200, { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" }),
+      [`GET ${BASE}`]: () =>
+        json(200, [{ id: "c1", title: asked ? QUESTION : "New conversation", created_at: "2026-11-29T00:00:00Z" }]),
+      [`GET ${BASE}/c1/messages`]: () => json(200, asked ? [ASKED, message({})] : []),
+      [`POST ${BASE}/c1/messages`]: () => {
+        asked = true;
+        return sse([["final", message({})]]);
+      },
+    });
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    await screen.findByRole("option", { name: "New conversation" });
+
+    await ask();
+
+    expect(await screen.findByRole("option", { name: QUESTION })).toBeDefined();
+    expect(screen.getByRole("button", { name: `Delete conversation ${QUESTION}` })).toBeDefined();
+  });
+});

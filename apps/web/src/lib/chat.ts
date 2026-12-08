@@ -232,6 +232,8 @@ export function useAsk(workspaceId: string, conversationId: string) {
         setState((s) => ({ ...s, busy: false, failure, announcement: "Answer interrupted." }));
       } finally {
         running.current = false;
+        // The server names a new chat after its first question. Not awaited: the answer is here.
+        void client.invalidateQueries({ queryKey: conversationsKey(workspaceId), exact: true });
         await client.invalidateQueries({ queryKey: messagesKey(workspaceId, conversationId) });
       }
       return answered ? "answered" : "failed";
