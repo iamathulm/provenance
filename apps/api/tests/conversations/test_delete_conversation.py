@@ -8,6 +8,7 @@ from httpx import AsyncClient
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from provenance.conversations.cache import put_cached
 from provenance.conversations.models import AnswerCache, Conversation, Feedback, Message
 from provenance.conversations.router import _store_interrupted
 from provenance.core.context import RequestContext
@@ -38,16 +39,45 @@ async def test_delete_removes_messages_and_feedback(
     assert [await count(db, m) for m in (Conversation, Message, Feedback)] == [0, 0, 0]
 
 
-async def test_delete_clears_the_workspace_answer_cache(
+async def test_delete_removes_only_the_cached_answers_of_that_chat(
     app: FastAPI, client: AsyncClient, harness: Harness, conversation: str, db: AsyncSession
 ) -> None:
     use_llm(app, harness, ANSWER)
+    chats = f"/v1/workspaces/{harness.workspace_id}/conversations"
+    other = f"{chats}/{(await client.post(chats, json={})).json()['id']}"
     await ask(client, conversation, QUESTION)
+    await ask(client, other, "how fast must the pack be swapped after a battery fault?")
     cached_before = await count(db, AnswerCache)
 
     await client.delete(conversation)
+    left = (await db.scalars(select(AnswerCache.payload))).all()
 
-    assert cached_before == 1
+    assert cached_before == 2
+    assert [payload["origin"] for payload in left] == [other.rsplit("/", 1)[1]]
+
+
+async def test_a_cached_answer_is_still_served_to_the_next_chat(
+    app: FastAPI, client: AsyncClient, harness: Harness, conversation: str
+) -> None:
+    provider = use_llm(app, harness, ANSWER)
+    chats = f"/v1/workspaces/{harness.workspace_id}/conversations"
+    await ask(client, conversation, QUESTION)
+    other = f"{chats}/{(await client.post(chats, json={})).json()['id']}"
+
+    final = (await ask(client, other, QUESTION))[-1]
+
+    assert final[0] == "final"
+    assert len(provider.requests) == 1
+
+
+async def test_an_entry_cached_before_origins_were_recorded_is_removed(
+    client: AsyncClient, harness: Harness, conversation: str, db: AsyncSession
+) -> None:
+    await put_cached(db, harness.workspace_id, "k" * 64, {"content": "Old answer."})
+    await db.commit()
+
+    await client.delete(conversation)
+
     assert await count(db, AnswerCache) == 0
 
 

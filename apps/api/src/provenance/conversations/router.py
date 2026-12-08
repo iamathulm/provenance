@@ -361,7 +361,9 @@ async def ask(
                         session.add(message)
                         answer = event.answer
                         if answer.status in CACHEABLE_STATUSES and not answer.degraded:
-                            await put_cached(session, workspace.id, key, cache_payload(message))
+                            await put_cached(
+                                session, workspace.id, key, cache_payload(message), chat.id
+                            )
                         await session.commit()
                         await telemetry.record_guardrails(ctx, event.answer.guardrails)
                         telemetry.record_answer(event.answer.status, message.latency_ms)
