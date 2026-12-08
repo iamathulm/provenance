@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 from sqlalchemy import event
-from sqlalchemy.engine.interfaces import DBAPIConnection
+from sqlalchemy.engine.interfaces import DBAPIConnection, ExceptionContext
 from sqlalchemy.exc import DisconnectionError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -54,9 +54,26 @@ def install_idle_ping(engine: AsyncEngine, now: Callable[[], float] = time.monot
             raise DisconnectionError(msg)
 
 
+def keep_values_out_of_errors(engine: AsyncEngine) -> None:
+    """Database errors reach the logs with their traceback, and Postgres quotes the data in them:
+    in DETAIL ("Failing row contains ...") and sometimes after a colon in the first line. Keep only
+    what names the problem. The exception types and `orig.diag` are unchanged."""
+
+    @event.listens_for(engine.sync_engine, "handle_error")
+    def _trim(context: ExceptionContext) -> None:
+        for error in (context.original_exception, context.sqlalchemy_exception):
+            if error is not None and error.args:
+                first_line = str(error.args[0]).partition("\n")[0]
+                error.args = (first_line.partition(": ")[0],)
+
+
 def create_engine_from_settings(settings: Settings) -> AsyncEngine:
-    engine = create_async_engine(settings.database_url, pool_recycle=POOL_RECYCLE_S)
+    # hide_parameters: SQLAlchemy would otherwise append every bound value to its message.
+    engine = create_async_engine(
+        settings.database_url, pool_recycle=POOL_RECYCLE_S, hide_parameters=True
+    )
     install_idle_ping(engine)
+    keep_values_out_of_errors(engine)
     return engine
 
 
