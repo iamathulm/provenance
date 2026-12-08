@@ -17,6 +17,7 @@ import structlog
 from fastapi import APIRouter, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from provenance.answers.pipeline import (
@@ -43,6 +44,7 @@ from provenance.conversations.service import (
     cache_payload,
     count_messages,
     create_conversation,
+    delete_conversation,
     get_conversation,
     list_conversations,
     list_messages,
@@ -62,6 +64,7 @@ from provenance.workspaces.dependencies import OwnedWorkspace
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["conversations"])
 log = structlog.get_logger()
 NEW_TITLE = "New conversation"
+DELETED_TEXT = "This conversation was deleted before the answer finished."
 
 
 class ConversationIn(BaseModel):
@@ -181,20 +184,35 @@ def _sse(event: str, data: object) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
+async def _store_error(
+    session: AsyncSession, conversation_id: uuid.UUID, text: str, correlation_id: str
+) -> None:
+    """Record a failed answer. A chat deleted while it was being answered keeps nothing."""
+    session.add(
+        Message(
+            conversation_id=conversation_id,
+            role="assistant",
+            content=text,
+            status="error",
+            correlation_id=correlation_id,
+        )
+    )
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+
+
 async def _store_interrupted(
     session_factory: Callable[[], AsyncSession], conversation_id: uuid.UUID, ctx: RequestContext
 ) -> None:
     async with session_factory() as session:
-        session.add(
-            Message(
-                conversation_id=conversation_id,
-                role="assistant",
-                content="The answer was interrupted before it finished.",
-                status="error",
-                correlation_id=ctx.correlation_id,
-            )
+        await _store_error(
+            session,
+            conversation_id,
+            "The answer was interrupted before it finished.",
+            ctx.correlation_id,
         )
-        await session.commit()
 
 
 def _answerer(request: Request, settings: Settings) -> Answerer:
@@ -237,6 +255,18 @@ async def list_all(
     conversations = await list_conversations(db, workspace, user, session_id)
     counts = await count_messages(db, [c.id for c in conversations])
     return [_conversation_out(c, counts.get(c.id, 0)) for c in conversations]
+
+
+@router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove(
+    conversation_id: uuid.UUID,
+    workspace: OwnedWorkspace,
+    user: CurrentUser,
+    session_id: SessionId,
+    db: DbSession,
+) -> None:
+    conversation = await get_conversation(db, workspace, user, session_id, conversation_id)
+    await delete_conversation(db, conversation)
 
 
 @router.get("/conversations/{conversation_id}/messages")
@@ -342,7 +372,10 @@ async def ask(
                 raise
             except Exception as error:
                 await session.rollback()
-                if isinstance(error, AppError):
+                if await session.get(Conversation, conversation_id) is None:
+                    # Not a fault, and the failed insert must not be logged: it carries the answer.
+                    code, text = "conversation_deleted", DELETED_TEXT
+                elif isinstance(error, AppError):
                     code, text = error.code, error.message
                 else:
                     log.exception("answer_failed", correlation_id=ctx.correlation_id)
@@ -350,16 +383,7 @@ async def ask(
                         "internal_error",
                         "Something went wrong while answering. Try again.",
                     )
-                session.add(
-                    Message(
-                        conversation_id=conversation_id,
-                        role="assistant",
-                        content=text,
-                        status="error",
-                        correlation_id=ctx.correlation_id,
-                    )
-                )
-                await session.commit()
+                await _store_error(session, conversation_id, text, ctx.correlation_id)
                 yield _sse(
                     "error",
                     {"code": code, "message": text, "correlation_id": ctx.correlation_id},

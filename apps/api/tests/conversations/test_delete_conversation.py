@@ -1,0 +1,117 @@
+"""Deleting a chat removes its messages, ratings and any cached copy of its answers."""
+
+import uuid
+from collections.abc import AsyncIterator, Callable
+
+from fastapi import FastAPI
+from httpx import AsyncClient
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from provenance.conversations.models import AnswerCache, Conversation, Feedback, Message
+from provenance.conversations.router import _store_interrupted
+from provenance.core.context import RequestContext
+from provenance.generation.client import LLMClient
+from provenance.generation.limiter import ModelLimits, TokenLimiter
+from provenance.generation.providers import ChatRequest, Delta
+from tests.conversations.test_conversations_api import QUESTION, ask, use_llm
+from tests.generation.fakes import ScriptedProvider
+from tests.ingest.harness import Harness
+
+ANSWER = "Land within 90 seconds and swap the pack [S1]."
+
+
+async def count(db: AsyncSession, model: type) -> int:
+    return await db.scalar(select(func.count()).select_from(model)) or 0
+
+
+async def test_delete_removes_messages_and_feedback(
+    app: FastAPI, client: AsyncClient, harness: Harness, conversation: str, db: AsyncSession
+) -> None:
+    use_llm(app, harness, ANSWER)
+    final = (await ask(client, conversation, QUESTION))[-1][1]
+    await client.put(f"{conversation}/messages/{final['id']}/feedback", json={"rating": "up"})
+
+    response = await client.delete(conversation)
+
+    assert response.status_code == 204
+    assert [await count(db, m) for m in (Conversation, Message, Feedback)] == [0, 0, 0]
+
+
+async def test_delete_clears_the_workspace_answer_cache(
+    app: FastAPI, client: AsyncClient, harness: Harness, conversation: str, db: AsyncSession
+) -> None:
+    use_llm(app, harness, ANSWER)
+    await ask(client, conversation, QUESTION)
+    cached_before = await count(db, AnswerCache)
+
+    await client.delete(conversation)
+
+    assert cached_before == 1
+    assert await count(db, AnswerCache) == 0
+
+
+async def test_second_delete_is_404(client: AsyncClient, conversation: str) -> None:
+    first = await client.delete(conversation)
+
+    again = await client.delete(conversation)
+
+    assert [first.status_code, again.status_code] == [204, 404]
+
+
+async def test_demo_visitor_cannot_delete_another_sessions_chat(
+    client: AsyncClient,
+    client_factory: Callable[[], AsyncClient],
+    conversation: str,
+    db: AsyncSession,
+) -> None:
+    async with client_factory() as other_visit:
+        await other_visit.post("/v1/auth/demo-login", json={"account": "primary"})
+        response = await other_visit.delete(conversation)
+    kept = await count(db, Conversation)
+    own = await client.delete(conversation)
+
+    assert [response.status_code, own.status_code] == [404, 204]
+    assert kept == 1
+
+
+class DeletesTheChatFirst(ScriptedProvider):
+    """The user deletes the chat while the model is still writing the answer."""
+
+    def __init__(self, session_factory: Callable[[], AsyncSession], chat_id: uuid.UUID) -> None:
+        super().__init__(answer=ANSWER)
+        self._session_factory = session_factory
+        self._chat_id = chat_id
+
+    async def stream(self, request: ChatRequest, model: str) -> AsyncIterator[Delta]:
+        async with self._session_factory() as session:
+            await session.execute(delete(Conversation).where(Conversation.id == self._chat_id))
+            await session.commit()
+        async for delta in super().stream(request, model):
+            yield delta
+
+
+async def test_delete_during_a_streaming_answer_ends_the_stream(
+    app: FastAPI, client: AsyncClient, harness: Harness, conversation: str, db: AsyncSession
+) -> None:
+    use_llm(app, harness, ANSWER)
+    chat_id = uuid.UUID(conversation.rsplit("/", 1)[1])
+    app.state.llm = LLMClient(
+        DeletesTheChatFirst(app.state.session_factory, chat_id),
+        TokenLimiter(ModelLimits(30, 8_000), 0),
+        app.state.telemetry,
+    )
+
+    events = await ask(client, conversation, QUESTION)
+
+    assert events[-1][0] == "error"
+    assert events[-1][1]["code"] == "conversation_deleted"
+    assert [await count(db, m) for m in (Conversation, Message, AnswerCache)] == [0, 0, 0]
+
+
+async def test_a_dropped_stream_after_deletion_stores_nothing(
+    app: FastAPI, db: AsyncSession
+) -> None:
+    await _store_interrupted(app.state.session_factory, uuid.uuid4(), RequestContext("probe"))
+
+    assert await count(db, Message) == 0
