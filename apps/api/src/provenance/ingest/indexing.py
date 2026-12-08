@@ -18,6 +18,7 @@ from typing import Any, override
 import pyarrow.parquet as pq
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.exc import StaleDataError
 
 from provenance.core.config import Settings
 from provenance.core.context import RequestContext
@@ -73,7 +74,10 @@ class _VersionStage(Stage[VersionWork, VersionWork]):
 
     async def mark(self, work: VersionWork) -> None:
         work.version.stage = self.stage_label
-        await work.db.commit()
+        try:
+            await work.db.commit()
+        except StaleDataError as error:  # the version's row is gone: its workspace was deleted
+            raise DocumentGoneError from error
 
 
 class ParseStage(_VersionStage):

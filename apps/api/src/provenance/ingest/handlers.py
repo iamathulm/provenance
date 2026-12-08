@@ -11,7 +11,7 @@ from provenance.ingest.indexing import (
     index_version,
     mark_version_failed,
 )
-from provenance.ingest.jobs import INDEX_VERSION, PURGE_DOCUMENT
+from provenance.ingest.jobs import INDEX_VERSION, PURGE_DOCUMENT, PURGE_WORKSPACE
 from provenance.ingest.models import Job
 from provenance.ingest.worker import JobHandler
 
@@ -39,10 +39,14 @@ def build_handlers(
             await purge_document(db, deps.index, job.document_id)
             await db.commit()
 
+    async def run_purge_workspace(job: Job, _: str) -> None:
+        await deps.index.delete_workspace(job.workspace_id)
+
     async def purge_exhausted(_: Job) -> None:
-        """The document is already hidden; the failed job row is the retry/audit record."""
+        """The data is already hidden or gone; the failed job row is the retry/audit record."""
 
     return {
         INDEX_VERSION: JobHandler(run_index, index_exhausted, PERMANENT_ERRORS),
         PURGE_DOCUMENT: JobHandler(run_purge, purge_exhausted),
+        PURGE_WORKSPACE: JobHandler(run_purge_workspace, purge_exhausted),
     }

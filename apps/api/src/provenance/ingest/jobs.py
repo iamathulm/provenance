@@ -15,6 +15,7 @@ from provenance.ingest.models import Job
 
 INDEX_VERSION = "index_version"
 PURGE_DOCUMENT = "purge_document"
+PURGE_WORKSPACE = "purge_workspace"
 
 DEFAULT_LEASE_S = 60
 MAX_BACKOFF_S = 60
@@ -32,6 +33,7 @@ async def enqueue(
     idempotency_key: str,
     version_id: uuid.UUID | None = None,
     document_id: uuid.UUID | None = None,
+    max_attempts: int = 5,
 ) -> Job:
     """Queue a job once: an existing job with the same idempotency key is returned instead."""
     existing = await db.scalar(select(Job).where(Job.idempotency_key == idempotency_key))
@@ -45,7 +47,7 @@ async def enqueue(
         idempotency_key=idempotency_key,
         status="queued",
         attempts=0,
-        max_attempts=5,
+        max_attempts=max_attempts,
         run_after=_now(),
     )
     db.add(job)
