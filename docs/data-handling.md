@@ -44,7 +44,7 @@ The demo account cannot delete workspaces or itself. A demo visitor can delete t
 - Audit entries saying that something was uploaded or deleted, with filenames removed when its workspace or account is deleted. Deleting only a document keeps its filename in that trail until then.
 - The database provider's short restore history, until it ages out.
 - Anything Groq holds under its own retention.
-- Server logs on the hosting provider, which carry no question or document text.
+- Server logs on the hosting provider. Normal requests log no question or document text, but an unexpected database error is logged with the values it was writing, which can include some.
 
 ## Checks
 
