@@ -17,7 +17,7 @@ import structlog
 from fastapi import APIRouter, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from provenance.answers.pipeline import (
@@ -184,6 +184,16 @@ def _sse(event: str, data: object) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
+def _error_event(code: str, message: str, ctx: RequestContext) -> str:
+    return _sse("error", {"code": code, "message": message, "correlation_id": ctx.correlation_id})
+
+
+async def _is_deleted(session: AsyncSession, conversation_id: uuid.UUID) -> bool:
+    """After a failure: roll back, then ask the database whether the chat is still there."""
+    await session.rollback()
+    return await session.get(Conversation, conversation_id, populate_existing=True) is None
+
+
 async def _store_error(
     session: AsyncSession, conversation_id: uuid.UUID, text: str, correlation_id: str
 ) -> None:
@@ -323,27 +333,39 @@ async def ask(
     async def events() -> AsyncIterator[str]:
         started = time.perf_counter()
         async with session_factory() as session:
-            chat = await session.get_one(Conversation, conversation.id)
-            history = await recent_exchanges(session, chat)
-            question = redact(body.question.strip())
-            session.add(Message(conversation_id=chat.id, role="user", content=question))
-            if chat.title == NEW_TITLE:
-                chat.title = question[:120]
-            await session.commit()
-            corpus = await corpus_version(session, workspace.id)
-            key = cache_key(
-                workspace.id, body.question, history, prompt_version, settings.answer_models, corpus
-            )
-            cached = await get_cached(session, workspace.id, key, settings.answer_cache_ttl_s)
-            if cached is not None:
-                message = Message(conversation_id=chat.id, **cached)
-                message.notices = [*cached["notices"], CACHE_NOTICE]
-                message.correlation_id = ctx.correlation_id
-                message.latency_ms = (time.perf_counter() - started) * 1000
-                session.add(message)
+            try:
+                chat = await session.get_one(Conversation, conversation.id)
+                history = await recent_exchanges(session, chat)
+                question = redact(body.question.strip())
+                session.add(Message(conversation_id=chat.id, role="user", content=question))
+                if chat.title == NEW_TITLE:
+                    chat.title = question[:120]
                 await session.commit()
-                telemetry.record_answer(message.status or "answered", message.latency_ms)
-                yield _sse("final", _message_out(message).model_dump(mode="json"))
+                corpus = await corpus_version(session, workspace.id)
+                key = cache_key(
+                    workspace.id,
+                    body.question,
+                    history,
+                    prompt_version,
+                    settings.answer_models,
+                    corpus,
+                )
+                cached = await get_cached(session, workspace.id, key, settings.answer_cache_ttl_s)
+                if cached is not None:
+                    message = Message(conversation_id=chat.id, **cached)
+                    message.notices = [*cached["notices"], CACHE_NOTICE]
+                    message.correlation_id = ctx.correlation_id
+                    message.latency_ms = (time.perf_counter() - started) * 1000
+                    session.add(message)
+                    await session.commit()
+                    telemetry.record_answer(message.status or "answered", message.latency_ms)
+                    yield _sse("final", _message_out(message).model_dump(mode="json"))
+                    return
+            except SQLAlchemyError:
+                # Every write above needs the chat to exist; it may have gone a moment ago.
+                if not await _is_deleted(session, conversation_id):
+                    raise
+                yield _error_event("conversation_deleted", DELETED_TEXT, ctx)
                 return
             try:
                 ttft_ms: float | None = None
@@ -373,8 +395,7 @@ async def ask(
                 await asyncio.shield(_store_interrupted(session_factory, conversation_id, ctx))
                 raise
             except Exception as error:
-                await session.rollback()
-                if await session.get(Conversation, conversation_id) is None:
+                if await _is_deleted(session, conversation_id):
                     # Not a fault, and the failed insert must not be logged: it carries the answer.
                     code, text = "conversation_deleted", DELETED_TEXT
                 elif isinstance(error, AppError):
@@ -386,10 +407,7 @@ async def ask(
                         "Something went wrong while answering. Try again.",
                     )
                 await _store_error(session, conversation_id, text, ctx.correlation_id)
-                yield _sse(
-                    "error",
-                    {"code": code, "message": text, "correlation_id": ctx.correlation_id},
-                )
+                yield _error_event(code, text, ctx)
 
     return StreamingResponse(
         events(),

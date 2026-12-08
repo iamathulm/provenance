@@ -10,11 +10,14 @@ import pytest
 from httpx import AsyncClient
 from qdrant_client import models
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from provenance.audit.models import AuditEvent
 from provenance.conversations.cache import put_cached
 from provenance.conversations.models import AnswerCache, Conversation, Message
+from provenance.core.errors import _handle_integrity_error
+from provenance.documents import service as document_service
 from provenance.documents.models import Chunk, Document, DocumentVersion, VersionTable
 from provenance.ingest.indexing import IndexStage
 from provenance.ingest.models import Job
@@ -200,3 +203,29 @@ async def test_two_deletes_at_once_never_fail(client: AsyncClient, mine: Harness
     responses = await asyncio.gather(client.delete(url), client.delete(url))
 
     assert sorted(r.status_code for r in responses) == [204, 404]
+
+
+async def test_an_upload_that_meets_the_deletion_gets_404(
+    client: AsyncClient, mine: Harness, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = f"/v1/workspaces/{mine.workspace_id}"
+    save = document_service.put_file
+
+    async def delete_then_save(*args: Any) -> Any:
+        assert (await client.delete(base)).status_code == 204
+        return await save(*args)
+
+    monkeypatch.setattr(document_service, "put_file", delete_then_save)
+
+    response = await client.post(f"{base}/documents", files={"file": ("notes.txt", NOTES)})
+
+    assert response.status_code == 404
+    assert response.json()["error"]["message"] == "Workspace not found."
+    assert set((await rows(db, mine.workspace_id)).values()) == {0}
+
+
+async def test_other_broken_constraints_stay_server_errors() -> None:
+    error = IntegrityError("INSERT", None, Exception("duplicate key"))
+
+    with pytest.raises(IntegrityError):
+        await _handle_integrity_error(None, error)  # type: ignore[arg-type]

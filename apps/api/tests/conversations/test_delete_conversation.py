@@ -3,11 +3,13 @@
 import uuid
 from collections.abc import AsyncIterator, Callable
 
+import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
-from sqlalchemy import delete, func, select
+from sqlalchemy import create_engine, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from provenance.conversations import router as chat_router
 from provenance.conversations.cache import put_cached
 from provenance.conversations.models import AnswerCache, Conversation, Feedback, Message
 from provenance.conversations.router import _store_interrupted
@@ -15,6 +17,7 @@ from provenance.core.context import RequestContext
 from provenance.generation.client import LLMClient
 from provenance.generation.limiter import ModelLimits, TokenLimiter
 from provenance.generation.providers import ChatRequest, Delta
+from tests.conftest import TEST_DATABASE_URL
 from tests.conversations.test_conversations_api import QUESTION, ask, use_llm
 from tests.generation.fakes import ScriptedProvider
 from tests.ingest.harness import Harness
@@ -144,4 +147,58 @@ async def test_a_dropped_stream_after_deletion_stores_nothing(
 ) -> None:
     await _store_interrupted(app.state.session_factory, uuid.uuid4(), RequestContext("probe"))
 
+    assert await count(db, Message) == 0
+
+
+def delete_now(chat_id: uuid.UUID) -> None:
+    """Another tab deletes the chat, committed, from outside the request's own sessions."""
+    engine = create_engine(TEST_DATABASE_URL)
+    with engine.begin() as connection:
+        connection.execute(delete(Conversation).where(Conversation.id == chat_id))
+    engine.dispose()
+
+
+class DeletesWhileLimiting:
+    def __init__(self, chat_id: uuid.UUID) -> None:
+        self.chat_id = chat_id
+
+    def check_and_record(self, _: uuid.UUID) -> None:
+        delete_now(self.chat_id)
+
+
+@pytest.mark.parametrize("moment", ["before_the_stream", "before_the_question", "cached_answer"])
+async def test_delete_just_as_a_question_is_sent_ends_the_stream(
+    app: FastAPI,
+    client: AsyncClient,
+    harness: Harness,
+    conversation: str,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    moment: str,
+) -> None:
+    use_llm(app, harness, ANSWER)
+    chat_id = uuid.UUID(conversation.rsplit("/", 1)[1])
+    if moment == "before_the_stream":
+        app.state.question_limiter = DeletesWhileLimiting(chat_id)
+    elif moment == "before_the_question":
+        read = chat_router.recent_exchanges
+
+        async def history_then_delete(*args: object) -> object:
+            found = await read(*args)  # type: ignore[arg-type]
+            delete_now(chat_id)
+            return found
+
+        monkeypatch.setattr(chat_router, "recent_exchanges", history_then_delete)
+    else:
+
+        async def delete_then_hit(*_: object) -> dict[str, object]:
+            delete_now(chat_id)
+            return {"role": "assistant", "content": "Cached.", "status": "answered", "notices": []}
+
+        monkeypatch.setattr(chat_router, "get_cached", delete_then_hit)
+
+    events = await ask(client, conversation, QUESTION)
+
+    assert [kind for kind, _ in events] == ["error"]
+    assert events[-1][1]["code"] == "conversation_deleted"
     assert await count(db, Message) == 0
