@@ -57,10 +57,13 @@ def install_idle_ping(engine: AsyncEngine, now: Callable[[], float] = time.monot
 def keep_values_out_of_errors(engine: AsyncEngine) -> None:
     """Database errors reach the logs with their traceback, and Postgres quotes the data in them:
     in DETAIL ("Failing row contains ...") and sometimes after a colon in the first line. Keep only
-    what names the problem. The exception types and `orig.diag` are unchanged."""
+    what names the problem. The exception types and `orig.diag` are unchanged. Connection errors
+    carry no SQL state and no data, and are left whole: their reason is what debugging needs."""
 
     @event.listens_for(engine.sync_engine, "handle_error")
     def _trim(context: ExceptionContext) -> None:
+        if getattr(context.original_exception, "sqlstate", None) is None:
+            return
         for error in (context.original_exception, context.sqlalchemy_exception):
             if error is not None and error.args:
                 first_line = str(error.args[0]).partition("\n")[0]

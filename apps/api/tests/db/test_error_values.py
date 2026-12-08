@@ -6,11 +6,13 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from provenance.auth.models import User
 from provenance.conversations.models import Message
+from provenance.core.config import Settings
+from provenance.db.engine import create_engine_from_settings
 
 SECRET = "zanzibar-sentinel"
 
@@ -44,3 +46,15 @@ async def test_a_database_error_does_not_repeat_the_values(
 
     assert SECRET not in printed
     assert "[SQL:" in printed  # the statement, with placeholders, is still there to debug with
+
+
+async def test_a_connection_error_keeps_its_reason(settings: Settings) -> None:
+    url = settings.database_url.replace("provenance_test", "no_such_database")
+    engine = create_engine_from_settings(settings.model_copy(update={"database_url": url}))
+
+    with pytest.raises(OperationalError) as caught:
+        async with engine.connect():
+            pass
+    await engine.dispose()
+
+    assert "no_such_database" in str(caught.value)
