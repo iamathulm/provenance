@@ -15,14 +15,21 @@ export default function ChatHome() {
   const router = useRouter();
   const conversations = useConversations(workspaceId);
   const create = useCreateConversation(workspaceId);
-  const started = useRef(false);
+  const createdFor = useRef<object | null>(null);
 
+  // The router keeps this page alive after leaving it, so it must redirect on every showing: a
+  // "done once" flag would leave a later visit stuck. Only creating is guarded, to one per empty
+  // list as fetched, so effects running twice (or a list that stays empty) cannot create more.
   useEffect(() => {
-    if (!conversations.data || started.current) return;
-    started.current = true;
+    if (!conversations.data) return;
     const latest = conversations.data[0];
-    if (latest) router.replace(`/w/${workspaceId}/chat/${latest.id}`);
-    else create.mutate(undefined, { onSuccess: (c) => router.replace(`/w/${workspaceId}/chat/${c.id}`) });
+    if (latest) {
+      router.replace(`/w/${workspaceId}/chat/${latest.id}`);
+      return;
+    }
+    if (createdFor.current === conversations.data) return;
+    createdFor.current = conversations.data;
+    create.mutate(undefined, { onSuccess: (c) => router.replace(`/w/${workspaceId}/chat/${c.id}`) });
   }, [conversations.data, create, router, workspaceId]);
 
   if (conversations.isError || create.isError) {

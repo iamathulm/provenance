@@ -131,6 +131,8 @@ describe("Deleting a workspace", () => {
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/workspaces"));
     expect(deletes(calls)).toHaveLength(1);
+    // The router keeps this page alive: an open dialog would still be there on the way back.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("offers no delete button on the shared demo", async () => {

@@ -64,7 +64,7 @@ export function useDeleteWorkspace(id: string) {
       if (!result.response.ok) unwrap(result);
     },
     onSuccess: () => {
-      for (const key of ["documents", "conversations"]) client.removeQueries({ queryKey: [key, id] });
+      for (const key of ["workspaces", "documents", "conversations"]) client.removeQueries({ queryKey: [key, id] });
       client.setQueryData<Workspace[]>(["workspaces"], (list) => list?.filter((w) => w.id !== id));
     },
   });

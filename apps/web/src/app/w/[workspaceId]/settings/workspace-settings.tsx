@@ -149,6 +149,7 @@ function DeleteWorkspace({ workspace }: { workspace: Workspace }) {
     if (typed !== workspace.name || !online) return;
     remove.mutate(undefined, {
       onSuccess: () => {
+        setOpen(false);
         toast.success("Workspace deleted");
         router.replace("/workspaces");
       },
