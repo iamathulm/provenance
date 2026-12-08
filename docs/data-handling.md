@@ -32,7 +32,7 @@ All three are permanent. There is no undo and no recycle bin.
 | You delete | Where | Removed |
 |---|---|---|
 | A document | Documents page | Hidden from search at once; a background job then removes the file, passages, tables and vectors |
-| A conversation | The bin button beside the conversation picker | Its questions, answers and ratings, and the workspace's cached answers |
+| A conversation | The bin button beside the conversation picker | Its questions, answers and ratings, and the cached copies of its answers |
 | A workspace | Settings, after typing its name | Every document, file, table, conversation and cached answer, at once. A background job removes the vectors |
 | Your account | Account, after entering your password | Your account, sessions and every workspace as above. The email can be registered again |
 
@@ -44,8 +44,8 @@ The demo account cannot delete workspaces or itself. A demo visitor can delete t
 - Audit entries saying that something was uploaded or deleted, with filenames removed when its workspace or account is deleted. Deleting only a document keeps its filename in that trail until then.
 - The database provider's short restore history, until it ages out.
 - Anything Groq holds under its own retention.
-- Server logs on the hosting provider. Normal requests log no question or document text, but an unexpected database error is logged with the values it was writing, which can include some.
+- Server logs on the hosting provider, which carry no question, document or answer text. A database error is logged with its statement and the constraint it broke, never the values.
 
 ## Checks
 
-`apps/api/tests/conversations/test_delete_conversation.py`, `apps/api/tests/workspaces/test_delete_workspace.py`, `apps/api/tests/auth/test_delete_account.py`, and `apps/api/tests/observability/test_no_content_in_logs.py`.
+`apps/api/tests/conversations/test_delete_conversation.py`, `apps/api/tests/workspaces/test_delete_workspace.py`, `apps/api/tests/auth/test_delete_account.py`, `apps/api/tests/db/test_error_values.py` and `apps/api/tests/observability/test_no_content_in_logs.py`.

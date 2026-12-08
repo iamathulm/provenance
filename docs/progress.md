@@ -496,4 +496,5 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 **Gotchas for later phases:**
 - **Delete documents before their workspace.** `document_versions.stored_file_id` has no `ON DELETE`, so one cascading delete of the workspace fails.
 - **An indexer can lose its rows mid-run;** `StaleDataError` while marking a stage means the workspace was deleted.
-- **A conversation's title in the picker stays "New conversation" until the page reloads** (seen in the walkthrough, not changed), so the delete dialog can show that name for a chat that already has questions.
+- **Database errors are trimmed to the first line, up to the colon** (`db/engine.py`): Postgres quotes data after it. Read `error.orig.diag` for the detail when debugging.
+- **A cached answer records the chat that produced it** (`origin` in its payload); deleting the chat removes only those.
