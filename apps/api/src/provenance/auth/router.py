@@ -7,9 +7,11 @@ from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field
 
 from provenance.api.dependencies import client_ip
-from provenance.auth.demo import DemoAccount, ensure_demo_user
+from provenance.auth.deletion import delete_account
+from provenance.auth.demo import DemoAccount, ensure_demo_user, is_demo_user
 from provenance.auth.dependencies import SESSION_COOKIE, CurrentUser
 from provenance.auth.models import User
+from provenance.auth.passwords import verify_password
 from provenance.auth.service import (
     authenticate,
     create_session,
@@ -18,7 +20,12 @@ from provenance.auth.service import (
     revoke_session,
 )
 from provenance.core.config import Settings
-from provenance.core.errors import InvalidCredentialsError, NotFoundError
+from provenance.core.errors import (
+    DemoProtectedError,
+    ForbiddenError,
+    InvalidCredentialsError,
+    NotFoundError,
+)
 from provenance.db.engine import DbSession
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -34,6 +41,10 @@ class RegisterIn(BaseModel):
 
 class LoginIn(BaseModel):
     email: str = Field(max_length=320)
+    password: str = Field(max_length=128)
+
+
+class DeleteAccountIn(BaseModel):
     password: str = Field(max_length=128)
 
 
@@ -104,6 +115,34 @@ async def logout(request: Request, response: Response, db: DbSession) -> None:
     token = request.cookies.get(SESSION_COOKIE)
     if token:
         await revoke_session(db, token)
+    response.delete_cookie(SESSION_COOKIE, path="/")
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_account(
+    body: DeleteAccountIn,
+    request: Request,
+    response: Response,
+    user: CurrentUser,
+    db: DbSession,
+) -> None:
+    """Permanently delete the signed-in account and everything it owns."""
+    if is_demo_user(user):
+        raise DemoProtectedError("The demo account is shared and can't be deleted.")
+    settings: Settings = request.app.state.settings
+    ip = client_ip(request, frozenset(settings.trusted_proxies), settings.forwarded_hops)
+    limiter = request.app.state.login_limiter
+    limiter.check(user.email, ip)
+    limiter.record_attempt(ip)
+    if not verify_password(user.password_hash, body.password):
+        limiter.record_failure(user.email)
+        # 403, not 401: the session is fine, so the web app must not sign the user out.
+        msg = "That password is not correct."
+        raise ForbiddenError(msg)
+    # Request rows still in the buffer would otherwise be written, with the user id, afterwards.
+    await request.app.state.telemetry.flush()
+    await delete_account(db, user)
+    request.state.user_id = None  # nor should this request's own row name them
     response.delete_cookie(SESSION_COOKIE, path="/")
 
 

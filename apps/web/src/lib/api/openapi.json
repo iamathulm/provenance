@@ -401,6 +401,20 @@
         "title": "DayCount",
         "type": "object"
       },
+      "DeleteAccountIn": {
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "DeleteAccountIn",
+        "type": "object"
+      },
       "DemoLoginIn": {
         "properties": {
           "account": {
@@ -2029,6 +2043,41 @@
         ]
       }
     },
+    "/v1/auth/delete-account": {
+      "post": {
+        "description": "Permanently delete the signed-in account and everything it owns.",
+        "operationId": "remove_account_v1_auth_delete_account_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Account",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/v1/auth/demo-login": {
       "post": {
         "operationId": "demo_login_v1_auth_demo_login_post",
@@ -2298,6 +2347,41 @@
       }
     },
     "/v1/workspaces/{workspace_id}": {
+      "delete": {
+        "description": "Permanently delete the workspace with its documents and chats.",
+        "operationId": "remove_v1_workspaces__workspace_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "workspaces"
+        ]
+      },
       "get": {
         "operationId": "get_v1_workspaces__workspace_id__get",
         "parameters": [
@@ -2540,6 +2624,52 @@
           }
         },
         "summary": "Create",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace_id}/conversations/{conversation_id}": {
+      "delete": {
+        "operationId": "remove_v1_workspaces__workspace_id__conversations__conversation_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
         "tags": [
           "conversations"
         ]
