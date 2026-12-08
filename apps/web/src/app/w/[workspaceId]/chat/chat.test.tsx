@@ -428,3 +428,50 @@ describe("Thought line", () => {
     expect(screen.getByTestId("thought-line").textContent).toContain("2 steps");
   });
 });
+
+describe("Deleting a conversation", () => {
+  function server() {
+    let deleted = false;
+    return mockApi({
+      [`GET /v1/workspaces/${WS}`]: () =>
+        json(200, { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" }),
+      [`GET ${BASE}`]: () =>
+        json(200, deleted ? [] : [{ id: "c1", title: "Battery", created_at: "2026-11-29T00:00:00Z" }]),
+      [`GET ${BASE}/c1/messages`]: () => json(200, [ASKED, message({})]),
+      [`DELETE ${BASE}/c1`]: () => {
+        deleted = true;
+        return new Response(null, { status: 204 });
+      },
+    });
+  }
+  const deletes = (calls: Request[]) => calls.filter((r) => r.method === "DELETE");
+
+  async function openDialog() {
+    fireEvent.click(await screen.findByRole("button", { name: "Delete conversation Battery" }));
+    return screen.findByRole("dialog", { name: "Delete conversation" });
+  }
+
+  it("asks first, then deletes it and leaves for the chat page", async () => {
+    const { calls } = server();
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const dialog = await openDialog();
+    expect(within(dialog).getByText(/This cannot be undone\./)).toBeDefined();
+    expect(deletes(calls)).toHaveLength(0);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/w/${WS}/chat`));
+    expect(deletes(calls)).toHaveLength(1);
+    expect(screen.queryByRole("option", { name: "Battery" })).toBeNull();
+  });
+
+  it("deletes nothing when cancelled", async () => {
+    const { calls } = server();
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    fireEvent.click(within(await openDialog()).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(deletes(calls)).toHaveLength(0);
+  });
+});

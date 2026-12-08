@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 
@@ -11,6 +11,7 @@ import {
   useAsk,
   useConversations,
   useCreateConversation,
+  useDeleteConversation,
   useFeedback,
   useMessages,
   type Citation,
@@ -22,6 +23,7 @@ import { Answer, AnswerText } from "./answer";
 import { Thinking } from "@/components/motion/thinking";
 
 import { Composer } from "./composer";
+import { DeleteConversationDialog } from "./delete-conversation-dialog";
 import { SourceDrawer } from "./source-drawer";
 import { TOUR } from "./tour";
 
@@ -39,6 +41,8 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
   const workspace = useWorkspace(workspaceId);
   const conversations = useConversations(workspaceId);
   const create = useCreateConversation(workspaceId);
+  const remove = useDeleteConversation(workspaceId);
+  const [deleting, setDeleting] = useState(false);
   const messages = useMessages(workspaceId, conversationId);
   const feedback = useFeedback(workspaceId, conversationId);
   const asking = useAsk(workspaceId, conversationId);
@@ -57,6 +61,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
   const settled = asking.question !== null && !asking.busy && history.length >= baseline + 2;
 
   const tour = TOUR[workspace.data?.profile ?? ""] ?? [];
+  const open = conversations.data?.find((c) => c.id === conversationId);
   const cite = (citation: Citation, from: HTMLElement) => {
     trigger.current = from;
     setCited(citation);
@@ -82,6 +87,17 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
               </option>
             ))}
           </select>
+          {open ? (
+            <Button
+              variant="icon"
+              aria-label={`Delete conversation ${open.title}`}
+              title="Delete conversation"
+              disabled={!online || asking.busy}
+              onClick={() => setDeleting(true)}
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          ) : null}
           <Button
             variant="outline"
             busy={create.isPending}
@@ -193,6 +209,25 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
           setBaseline(history.length);
           if ((await asking.ask(draft.trim())) === "answered") setDraft("");
         }}
+      />
+      <DeleteConversationDialog
+        title={open?.title ?? ""}
+        open={deleting}
+        online={online}
+        busy={remove.isPending}
+        error={remove.error}
+        onClose={() => {
+          setDeleting(false);
+          remove.reset();
+        }}
+        onConfirm={() =>
+          remove.mutate(conversationId, {
+            onSuccess: () => {
+              setDeleting(false);
+              router.replace(`/w/${workspaceId}/chat`);
+            },
+          })
+        }
       />
       <SourceDrawer
         workspaceId={workspaceId}

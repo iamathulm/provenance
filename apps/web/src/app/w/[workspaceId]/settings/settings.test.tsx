@@ -7,7 +7,12 @@ import { renderWithQuery } from "@/test/render";
 import { WorkspaceSettings } from "./workspace-settings";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-afterEach(() => vi.unstubAllGlobals());
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push: vi.fn() }) }));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  replace.mockReset();
+});
 
 const WS = "ws-1";
 const PROFILES = [
@@ -93,5 +98,45 @@ describe("WorkspaceSettings errors", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Re-index and save" }));
 
     expect((await within(dialog).findByRole("alert")).textContent).toBe("Settings could not be saved right now.");
+  });
+});
+
+describe("Deleting a workspace", () => {
+  function server(email = "maya@example.com") {
+    const api = mockApi({
+      "GET /v1/auth/me": () => json(200, { id: "u", email, display_name: "Maya" }),
+      [`GET /v1/workspaces/${WS}`]: () =>
+        json(200, { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" }),
+      "GET /v1/profiles": () => json(200, PROFILES),
+      [`GET /v1/workspaces/${WS}/documents`]: () => json(200, []),
+      [`DELETE /v1/workspaces/${WS}`]: () => new Response(null, { status: 204 }),
+    });
+    renderWithQuery(<WorkspaceSettings workspaceId={WS} />);
+    return api;
+  }
+  const deletes = (calls: Request[]) => calls.filter((r) => r.method === "DELETE");
+
+  it("needs the exact name typed before it deletes", async () => {
+    const { calls } = server();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete workspace" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete workspace" });
+    const confirm = within(dialog).getByRole("button", { name: "Delete permanently" });
+    const input = within(dialog).getByLabelText("Type Company KB to confirm");
+    expect(within(dialog).getByText(/This cannot be undone\./)).toBeDefined();
+
+    fireEvent.change(input, { target: { value: "company kb" } });
+    expect(confirm.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(input, { target: { value: "Company KB" } });
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/workspaces"));
+    expect(deletes(calls)).toHaveLength(1);
+  });
+
+  it("offers no delete button on the shared demo", async () => {
+    server("demo@provenance.local");
+
+    expect(await screen.findByText("The shared demo workspaces cannot be deleted.")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Delete workspace" })).toBeNull();
   });
 });
