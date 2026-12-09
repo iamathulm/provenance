@@ -159,6 +159,44 @@ describe("DocumentList", () => {
   });
 });
 
+describe("Documents read with OCR", () => {
+  const READING = "This file is a scan, so it is being read with OCR. OCR files take longer to index.";
+  const DONE = "Read with OCR, which takes longer to index. Check important wording against the original.";
+  const note = (message: string) => [{ code: "ocr", message, anchor: null }];
+
+  it("says on the file's own card that OCR takes longer, while reading and afterwards", () => {
+    const reading = doc("d5", "module.pdf", "processing", { stage: "ocr 3/14", warnings: note(READING) });
+    const read = doc("d6", "old-scan.pdf", "ready", { warnings: note(DONE) });
+    renderWithQuery(<DocumentList workspaceId={WS} documents={[reading, read]} />);
+
+    const card = screen.getByRole("listitem", { name: "module.pdf" });
+    expect(within(card).getByText(READING)).toBeDefined();
+    expect(within(card).getByText("ocr 3/14")).toBeDefined();
+    expect(within(screen.getByRole("listitem", { name: "old-scan.pdf" })).getByText(DONE)).toBeDefined();
+  });
+
+  it("shows a failed file only its error, and other files no note", () => {
+    const failed = doc("d7", "bad.pdf", "failed", { warnings: note(READING), error_message: "OCR could not read page 1." });
+    renderWithQuery(<DocumentList workspaceId={WS} documents={[failed, DOCS[0]]} />);
+
+    expect(screen.getByText("OCR could not read page 1.")).toBeDefined();
+    expect(screen.queryByText(/OCR files take longer/)).toBeNull();
+    expect(screen.queryByText(/Read with OCR/)).toBeNull();
+  });
+
+  it("heads a lone OCR note on the detail page as how the file was read, not as a warning", async () => {
+    mockApi({
+      [`GET /v1/workspaces/${WS}/documents/d1`]: () => json(200, doc("d1", "report.pdf", "ready", { warnings: note(DONE) })),
+      [`GET /v1/workspaces/${WS}/documents/d1/chunks`]: () => json(200, []),
+    });
+    renderWithQuery(<DocumentDetail workspaceId={WS} documentId="d1" />);
+
+    expect(await screen.findByText("How this file was read")).toBeDefined();
+    expect(screen.getByText(DONE)).toBeDefined();
+    expect(screen.queryByText("Extraction warnings")).toBeNull();
+  });
+});
+
 describe("UploadDialog", () => {
   it("lists validation problems before sending anything", () => {
     const { calls } = mockApi({});

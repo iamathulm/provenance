@@ -84,6 +84,8 @@ function Row({ workspaceId, document, online, onDelete }: {
   const [replacing, setReplacing] = useState(false);
   const status = statusOf(document);
   const version = document.latest_version;
+  // The server's own words about OCR; a failed file shows only its error.
+  const ocrNote = status === "failed" ? undefined : version.warnings.find((w) => w.code === "ocr")?.message;
 
   async function replace(file: File) {
     setReplacing(true);
@@ -125,6 +127,7 @@ function Row({ workspaceId, document, online, onDelete }: {
             <span className="text-sm text-charcoal">Previous version stays searchable</span>
           ) : null}
         </div>
+        {ocrNote ? <p className="text-sm text-charcoal">{String(ocrNote)}</p> : null}
         {version.error_message ? <p className="text-sm text-badge-error">{version.error_message}</p> : null}
         {retry.error instanceof ApiError ? <p className="text-sm text-badge-error">{retry.error.message}</p> : null}
       </div>

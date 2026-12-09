@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Info, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { ApiError } from "@/lib/api/errors";
 import { openOriginal, statusOf, useChunks, useDocument } from "@/lib/documents";
 import { useOnline } from "@/lib/online";
+import { cn } from "@/lib/utils";
 
 const DATE = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 
@@ -39,6 +40,7 @@ export function DocumentDetail({ workspaceId, documentId }: { workspaceId: strin
 
   const doc = document.data;
   const version = doc.latest_version;
+  const onlyOcr = version.warnings.every((warning) => warning.code === "ocr");
   const stats = [
     ["Version", String(version.number)],
     ["Pages or sections", version.page_count === null ? "–" : String(version.page_count)],
@@ -88,10 +90,15 @@ export function DocumentDetail({ workspaceId, documentId }: { workspaceId: strin
         </p>
       ) : null}
       {version.warnings.length > 0 ? (
-        <div className="flex flex-col gap-sm rounded-md border border-badge-warning bg-surface-warning p-lg text-sm text-badge-warning">
+        <div
+          className={cn(
+            "flex flex-col gap-sm rounded-md border p-lg text-sm",
+            onlyOcr ? "border-hairline bg-surface-card text-body" : "border-badge-warning bg-surface-warning text-badge-warning",
+          )}
+        >
           <p className="flex items-center gap-sm font-semibold">
-            <TriangleAlert aria-hidden="true" className="size-4" />
-            Extraction warnings
+            {onlyOcr ? <Info aria-hidden="true" className="size-4" /> : <TriangleAlert aria-hidden="true" className="size-4" />}
+            {onlyOcr ? "How this file was read" : "Extraction warnings"}
           </p>
           <ul className="list-disc pl-xl">
             {version.warnings.map((warning, index) => (
