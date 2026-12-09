@@ -1133,6 +1133,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Demo
+             * @description The shared demo accounts: the web app shows its guided tour to these only.
+             */
+            readonly is_demo: boolean;
         };
         /** ValidationError */
         ValidationError: {

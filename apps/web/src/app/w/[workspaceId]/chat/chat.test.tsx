@@ -92,11 +92,13 @@ function chat(
   // What the server has stored once the ask is over (it stores failed turns too).
   after: Message[] = [ASKED, message({})],
   profile = "company",
+  { demo = true, documents = 21 } = {},
 ) {
   let asked = false;
   return mockApi({
+    "GET /v1/auth/me": () => json(200, { id: "u1", email: "x@example.com", display_name: "X", is_demo: demo }),
     [`GET /v1/workspaces/${WS}`]: () =>
-      json(200, { id: WS, name: "Company KB", profile, created_at: "2026-11-26T00:00:00Z" }),
+      json(200, { id: WS, name: "Company KB", profile, created_at: "2026-11-26T00:00:00Z", document_count: documents }),
     [`GET ${BASE}`]: () => json(200, [{ id: "c1", title: "Battery", created_at: "2026-11-29T00:00:00Z" }]),
     [`GET ${BASE}/c1/messages`]: () => json(200, asked ? after : history),
     [`POST ${BASE}/c1/messages`]: () => {
@@ -250,6 +252,7 @@ describe("Composer", () => {
 
   it("keeps the tour folded while an existing conversation is still loading", async () => {
     mockApi({
+      "GET /v1/auth/me": () => json(200, { id: "u1", email: "x@example.com", display_name: "X", is_demo: true }),
       [`GET /v1/workspaces/${WS}`]: () =>
         json(200, { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" }),
       [`GET ${BASE}`]: () => json(200, [{ id: "c1", title: "t", created_at: "2026-11-29T00:00:00Z", message_count: 2 }]),
@@ -270,6 +273,34 @@ describe("Composer", () => {
 
     expect(screen.queryByRole("group", { name: "Try this" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows a real account no demo questions, even in a workspace of the same profile", async () => {
+    chat(sse([]), [ASKED, message({})], undefined, [ASKED, message({})], "research", { demo: false });
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await screen.findByRole("article", { name: "Answer" });
+    await new Promise((resolve) => setTimeout(resolve, 20)); // let the account and workspace arrive
+
+    expect(screen.queryByText("Try this")).toBeNull();
+  });
+
+  it("sends a new account to upload documents when its workspace is empty", async () => {
+    chat(sse([]), [], undefined, [], "company", { demo: false, documents: 0 });
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    expect(await screen.findByText("This workspace has no documents yet.")).toBeDefined();
+    expect(screen.getByRole("link", { name: "Upload documents" }).getAttribute("href")).toBe(`/w/${WS}/documents`);
+  });
+
+  it("does not ask for uploads when the workspace has documents", async () => {
+    chat(sse([]), [], undefined, [], "company", { demo: false });
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await screen.findByLabelText("Question");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.queryByText("This workspace has no documents yet.")).toBeNull();
   });
 });
 

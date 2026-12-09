@@ -1644,12 +1644,19 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "is_demo": {
+            "description": "The shared demo accounts: the web app shows its guided tour to these only.",
+            "readOnly": true,
+            "title": "Is Demo",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "email",
-          "display_name"
+          "display_name",
+          "is_demo"
         ],
         "title": "UserOut",
         "type": "object"

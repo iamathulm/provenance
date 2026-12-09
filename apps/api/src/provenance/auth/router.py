@@ -4,11 +4,11 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Request, Response, status
-from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field, computed_field
 
 from provenance.api.dependencies import client_ip
 from provenance.auth.deletion import delete_account
-from provenance.auth.demo import DemoAccount, ensure_demo_user, is_demo_user
+from provenance.auth.demo import DEMO_EMAILS, DemoAccount, ensure_demo_user, is_demo_user
 from provenance.auth.dependencies import SESSION_COOKIE, CurrentUser
 from provenance.auth.models import User
 from provenance.auth.passwords import verify_password
@@ -58,6 +58,12 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     display_name: str
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def is_demo(self) -> bool:
+        """The shared demo accounts: the web app shows its guided tour to these only."""
+        return self.email in DEMO_EMAILS
 
 
 def _set_session_cookie(response: Response, token: str, settings: Settings) -> None:

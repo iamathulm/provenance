@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleAlert, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 
@@ -17,6 +18,7 @@ import {
   type Citation,
 } from "@/lib/chat";
 import { useOnline } from "@/lib/online";
+import { useMe } from "@/lib/session";
 import { useWorkspace } from "@/lib/workspaces";
 
 import { Answer, AnswerText } from "./answer";
@@ -39,6 +41,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
   const router = useRouter();
   const online = useOnline();
   const workspace = useWorkspace(workspaceId);
+  const me = useMe();
   const conversations = useConversations(workspaceId);
   const create = useCreateConversation(workspaceId);
   const remove = useDeleteConversation(workspaceId);
@@ -60,7 +63,9 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
   const steps = asking.stages.map((stage) => stageLabel(stage).replace(/…$/, ""));
   const settled = asking.question !== null && !asking.busy && history.length >= baseline + 2;
 
-  const tour = TOUR[workspace.data?.profile ?? ""] ?? [];
+  // The questions are about the demo documents, which only the demo accounts can read.
+  const tour = me.data?.is_demo ? (TOUR[workspace.data?.profile ?? ""] ?? []) : [];
+  const empty = workspace.data?.document_count === 0 && messages.isSuccess && history.length === 0 && !asking.question;
   const open = conversations.data?.find((c) => c.id === conversationId);
   const cite = (citation: Citation, from: HTMLElement) => {
     trigger.current = from;
@@ -120,6 +125,17 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
           <Skeleton className="h-32" />
         ) : messages.isError ? (
           <p role="alert" className="text-base text-badge-error">The conversation could not be loaded.</p>
+        ) : null}
+        {empty ? (
+          <div className="flex flex-col items-start gap-sm rounded-md border border-hairline bg-surface-card p-lg">
+            <p className="text-base text-body">This workspace has no documents yet.</p>
+            <Link
+              href={`/w/${workspaceId}/documents`}
+              className="inline-flex min-h-10 items-center text-sm font-semibold text-link underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+            >
+              Upload documents
+            </Link>
+          </div>
         ) : null}
         {history.map((message) =>
           message.role === "user" ? (
