@@ -23,7 +23,7 @@ What the service keeps about you, who can read it, and what deleting removes.
 
 ## What leaves the service
 
-Answering a question sends the redacted question, recent turns of that chat and the retrieved passages to Groq. Groq does not retain them by default; it may log them for up to 30 days for reliability or abuse investigation (see [budget.md](budget.md)). Search, upload and indexing call no outside model.
+Answering a question sends the redacted question, recent turns of that chat and the retrieved passages to Groq. Groq does not retain them by default; it may log them for up to 30 days for reliability or abuse investigation (see [budget.md](budget.md)). Search, upload and indexing call no outside model. A scanned PDF is read with OCR on the server itself: the file is copied to a temporary folder for the reading and the copy is removed afterwards, whether the reading succeeded or not.
 
 ## Deleting
 

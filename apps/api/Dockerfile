@@ -33,12 +33,18 @@ COPY snapshot snapshot
 FROM python:3.12-slim-bookworm
 LABEL org.opencontainers.image.source=https://github.com/iamathulm/provenance
 RUN useradd --uid 10001 --create-home app
+# English data for the Tesseract engine inside PyMuPDF, used to read scanned PDFs.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/* \
+    && test -f /usr/share/tesseract-ocr/5/tessdata/eng.traineddata
 WORKDIR /app
 COPY --from=build --chown=app:app /app /app
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     HF_HUB_OFFLINE=1 \
-    APP_ENV=local
+    APP_ENV=local \
+    TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata
 USER app
 EXPOSE 8000
 ENTRYPOINT ["provenance"]

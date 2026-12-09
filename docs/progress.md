@@ -498,3 +498,12 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 - **An indexer can lose its rows mid-run;** `StaleDataError` while marking a stage means the workspace was deleted.
 - **Database errors are trimmed to the first line, up to the colon** (`db/engine.py`): Postgres quotes data after it. Read `error.orig.diag` for the detail when debugging.
 - **A cached answer records the chat that produced it** (`origin` in its payload); deleting the chat removes only those.
+
+## Feedback fixes and OCR
+
+**Done (PR A, merged separately):** sign-in offers an account after a failed sign-in (the message stays the same for an unknown email and a wrong password), "Try now", a plain footer with the repo button, demo questions for demo accounts only (`is_demo` on the signed-in user) and an empty-workspace prompt to upload, a real time on the folded thought line, plain-words guardrail notes, no retry on partly indexed files.
+
+**Done (PR B):** scanned PDFs are read with Tesseract after normal reading finds no text ([ADR-0010](adr/0010-ocr-for-scanned-pdfs.md)). Measured on the 1-CPU container: [ingest-report.md](ingest-report.md#scanned-pdfs-ocr). Plan: `docs/superpowers/plans/2026-12-08-feedback-fixes.md`.
+- **After deploying, press Retry** on a scan that failed before: nothing re-queues old failures.
+- **Local runs without OCR** (no `TESSDATA_PREFIX`) behave as before: a scan fails with "Scanned documents are not supported". On Windows, download `eng.traineddata` from `tessdata_fast` and point `TESSDATA_PREFIX` at its folder; the real-OCR tests then run instead of skipping.
+- **Gotcha:** a deleted document's OCR job stops at the next page, so a delete during OCR is quiet, not an error.
