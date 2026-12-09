@@ -24,8 +24,8 @@ from provenance.evaluation.golden import GoldenItem, GoldenSet
 from provenance.evaluation.judging import AnswerJudge
 from provenance.evaluation.metrics import bootstrap_ci, mean
 from provenance.evaluation.retrieval import Estimate, workspace_for
-from provenance.generation.citations import split_sentences, strip_citations
 from provenance.generation.context import Source
+from provenance.generation.layout import claim_count, strip_citations
 
 REFUSED = frozenset({"abstained", "blocked"})
 
@@ -123,7 +123,7 @@ async def evaluate_answers(
             filenames.get(c.source.document_id) in gold_files for c in answer.citations
         ]
         if answer.status == "answered":
-            record.sentences_kept = len(split_sentences(answer.text))
+            record.sentences_kept = claim_count(answer.text)
             record.sentences_removed = answer.sentences_removed
             if judge is not None:
                 contexts = [_judge_context(c.source) for c in answer.citations]

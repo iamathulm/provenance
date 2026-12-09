@@ -1,8 +1,9 @@
-"""Citation verification: keep only answer sentences that cite real sources which support them.
+"""Citation verification: keep only the claims that cite real sources which support them.
 
-Each sentence must cite at least one packed source (`[S1]`, `[S1][S3]` or `[S1, S3]`); ids that
-were never given to the model are ignored. A sentence's support is the best score of its claim
-against the sources it cites: the FlashRank cross-encoder for passages, an exact-number check for
+A claim is a sentence, a list item or a table row (see `layout`). Each must cite at least
+one packed source (`[S1]`, `[S1][S3]` or `[S1, S3]`); ids that were never given to the model
+are ignored. A claim's support is the best score of its text against the sources it cites: the
+FlashRank cross-encoder for passages, an exact-number check for
 SQL rows, and word overlap when the reranker is unavailable. Every number in a claim must also
 appear in its cited sources, which catches invented figures and dates.
 
@@ -15,20 +16,27 @@ survives, the answer abstains instead of guessing.
 import re
 import unicodedata
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from itertools import zip_longest
 
 import structlog
 
 from provenance.generation.context import Source
+from provenance.generation.layout import (
+    Unit,
+    cells,
+    cited_ids,
+    join_units,
+    split_sentences,
+    split_units,
+    strip_citations,
+)
 
 log = structlog.get_logger()
 
 ABSTAIN_MARKER = "NO_ANSWER"
 ABSTENTION = "I couldn't find support for that in this workspace's documents."
 
-_CITATION = re.compile(r"\[\s*(S\d+(?:\s*[,;]\s*S\d+)*)\s*\]")
-_SENTENCE_END = re.compile(r"(?<=[.!?])(?:\s*(?:\[[^\]]*\])+)?\s+(?=[A-Z0-9\"'(])")
-_ABBREVIATION = re.compile(r"\b(?:e\.g|i\.e|etc|vs|approx|no|fig|al|[A-Z])\.$")
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _STOPWORDS = frozenset(
     {
@@ -81,35 +89,6 @@ class VerifiedAnswer:
     citations: list[CitedSource] = field(default_factory=list)
     removed_sentences: int = 0
     abstained: bool = False
-
-
-def split_sentences(text: str) -> list[str]:
-    """Sentences with their trailing citations attached; abbreviations do not end a sentence."""
-    pieces: list[str] = []
-    start = 0
-    for match in _SENTENCE_END.finditer(text):
-        candidate = text[start : match.start()].rstrip()
-        head = candidate.split("[")[0].rstrip() if candidate.endswith("]") else candidate
-        if _ABBREVIATION.search(head):
-            continue
-        end = match.end()
-        pieces.append(text[start:end].strip())
-        start = end
-    pieces.append(text[start:].strip())
-    return [p for p in pieces if p]
-
-
-def cited_ids(sentence: str) -> list[str]:
-    ids: list[str] = []
-    for group in _CITATION.findall(sentence):
-        for part in re.split(r"[,;]", group):
-            if (source_id := part.strip()) not in ids:
-                ids.append(source_id)
-    return ids
-
-
-def strip_citations(sentence: str) -> str:
-    return _CITATION.sub("", sentence).strip()
 
 
 def _content_words(text: str) -> set[str]:
@@ -168,6 +147,65 @@ def _cross_encoder(scorer: Scorer, claim: str, passages: list[str]) -> float | N
         return None
 
 
+class _Checker:
+    """Checks one claim at a time against the sources it cites, and remembers what it cited."""
+
+    def __init__(
+        self,
+        sources: Sequence[Source],
+        question: str,
+        scorer: Scorer | None,
+        support_min: float,
+        lexical_min: float,
+    ) -> None:
+        self._by_id = {s.id: s for s in sources}
+        self._question = question
+        self._scorer = scorer
+        self._support_min = support_min
+        self._lexical_min = lexical_min
+        self.cited: dict[str, float] = {}
+        self.removed = 0
+
+    def claim(self, claim: str, cited_in: str) -> list[Source] | None:
+        """The sources the claim rests on if it is cited and supported, else None (counted)."""
+        cited_sources = [self._by_id[i] for i in cited_ids(cited_in) if i in self._by_id]
+        score = (
+            _supported(
+                claim,
+                cited_sources,
+                self._question,
+                self._scorer,
+                self._support_min,
+                self._lexical_min,
+            )
+            if cited_sources and claim
+            else None
+        )
+        if score is None:
+            self.removed += 1
+            return None
+        for source in cited_sources:
+            self.cited[source.id] = max(self.cited.get(source.id, 0.0), score)
+        return cited_sources
+
+    def sentences(self, text: str) -> str | None:
+        """The supported sentences of a sentence or list item, or None if none is."""
+        kept = [s for s in split_sentences(text) if self.claim(strip_citations(s), s) is not None]
+        return " ".join(kept) if kept else None
+
+    def row(self, header: Unit | None, row: Unit) -> list[Source] | None:
+        values = [strip_citations(c) for c in cells(row.text)]
+        names = cells(header.text) if header else []
+        pairs = [f"{n}: {v}" if n else v for n, v in zip_longest(names, values, fillvalue="") if v]
+        return self.claim("; ".join(pairs), row.text)
+
+
+def _table_numbers_supported(header: Unit, kept: list[list[Source]]) -> bool:
+    """Numbers in a header (a year, a unit count) must come from the rows that remain."""
+    in_sources = _numbers(" ".join(s.text for sources in kept for s in sources))
+    return not _numbers(header.text) - in_sources
+
+
 def verify(
     answer: str,
     sources: Sequence[Source],
@@ -177,32 +215,53 @@ def verify(
     support_min: float,
     lexical_min: float,
 ) -> VerifiedAnswer:
-    """Keep supported, cited sentences; abstain when none remain. `lexical_min` applies when the
+    """Keep supported, cited claims; abstain when none remain. `lexical_min` applies when the
     cross-encoder is unavailable and support is measured by word overlap."""
     answer = unicodedata.normalize("NFKC", answer)  # e.g. narrow no-break spaces from the model
     if not answer.strip() or answer.strip().upper().startswith(ABSTAIN_MARKER):
         return VerifiedAnswer(ABSTENTION, abstained=True)
-    by_id = {s.id: s for s in sources}
-    kept: list[str] = []
-    cited: dict[str, float] = {}
-    removed = 0
-    for sentence in split_sentences(answer):
-        cited_sources = [by_id[i] for i in cited_ids(sentence) if i in by_id]
-        claim = strip_citations(sentence)
-        if not cited_sources or not claim:
-            removed += 1
-            continue
-        score = _supported(claim, cited_sources, question, scorer, support_min, lexical_min)
-        if score is None:
-            removed += 1
-            continue
-        kept.append(sentence)
-        for source in cited_sources:
-            cited[source.id] = max(cited.get(source.id, 0.0), score)
-    if not kept:
-        return VerifiedAnswer(ABSTENTION, removed_sentences=removed, abstained=True)
+    check = _Checker(sources, question, scorer, support_min, lexical_min)
+    units = split_units(answer)
+    kept: list[Unit] = []
+    claims = 0
+    index = 0
+    while index < len(units):
+        unit = units[index]
+        index += 1
+        if unit.kind in ("sentence", "item"):
+            if (text := check.sentences(unit.text)) is not None:
+                kept.append(replace(unit, text=text))
+                claims += 1
+        elif unit.kind in ("header", "row"):
+            header = unit if unit.kind == "header" else None
+            rows = [] if header else [unit]
+            while (
+                index < len(units)
+                and units[index].kind == "row"
+                and units[index].block == unit.block
+            ):
+                rows.append(units[index])
+                index += 1
+            table = [(row, check.row(header, row)) for row in rows]
+            survivors = [(row, found) for row, found in table if found is not None]
+            if header and not (
+                survivors and _table_numbers_supported(header, [f for _, f in survivors])
+            ):
+                check.removed += len(survivors)  # a table whose header is not backed goes whole
+                survivors = []
+            if survivors:
+                kept += ([header] if header else []) + [row for row, _ in survivors]
+                claims += len(survivors)
+        # a lead-in line makes no claim: it goes with its list if the list goes, and is not counted
+    if not claims:
+        return VerifiedAnswer(ABSTENTION, removed_sentences=check.removed, abstained=True)
     return VerifiedAnswer(
-        " ".join(kept),
-        [CitedSource(by_id[i], score) for i, score in cited.items()],
-        removed,
+        join_units([u for u in kept if u.kind != "lead"]),
+        [CitedSource(by_id_source, score) for by_id_source, score in _cited(sources, check.cited)],
+        check.removed,
     )
+
+
+def _cited(sources: Sequence[Source], cited: dict[str, float]) -> list[tuple[Source, float]]:
+    by_id = {s.id: s for s in sources}
+    return [(by_id[i], score) for i, score in cited.items()]

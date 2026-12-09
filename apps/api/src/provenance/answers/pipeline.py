@@ -25,15 +25,10 @@ from provenance.core.config import Settings
 from provenance.core.context import RequestContext
 from provenance.core.errors import AppError
 from provenance.core.pipeline import SpanRecorder, StageOutcome
-from provenance.generation.citations import (
-    ABSTENTION,
-    CitedSource,
-    split_sentences,
-    strip_citations,
-    verify,
-)
+from provenance.generation.citations import ABSTENTION, CitedSource, verify
 from provenance.generation.client import LLMClient, StreamEnd
 from provenance.generation.context import Source, pack_chunks, rows_source
+from provenance.generation.layout import Joiner, Unit, split_units, strip_citations
 from provenance.generation.prompts import Prompt
 from provenance.generation.providers import ChatMessage, ChatRequest, LLMFailedError, Usage
 from provenance.guardrails.guards import (
@@ -272,8 +267,9 @@ class Answerer:
             ),
             max_tokens=settings.answer_max_tokens,
         )
-        # The draft streams sentence by sentence, each one checked first, so text that echoes a
-        # quarantined passage or the system prompt, or leaks personal data, is never shown.
+        # The draft streams unit by unit (a sentence, list item or table row), each one checked
+        # first, so text that echoes a quarantined passage or the system prompt, or leaks personal
+        # data, is never shown.
         source_texts = [s.text for s in sources]
         forbidden.append(self._deps.answer_prompt.system)
         streamed = _GuardedStream(source_texts, forbidden)
@@ -283,10 +279,10 @@ class Answerer:
                 if isinstance(delta, StreamEnd):
                     end = delta
                 elif delta.text:
-                    for sentence in streamed.feed(delta.text):
-                        yield TokenEvent(sentence)
-            for sentence in streamed.flush():
-                yield TokenEvent(sentence)
+                    for piece in streamed.feed(delta.text):
+                        yield TokenEvent(piece)
+            for piece in streamed.flush():
+                yield TokenEvent(piece)
         guardrails += streamed.decisions
         if not streamed.draft.strip():
             raise LLMFailedError("The model returned an empty answer. Ask again.")
@@ -346,12 +342,13 @@ class Answerer:
 
 
 class _GuardedStream:
-    """Releases the draft one checked sentence at a time; stops for good once a check blocks."""
+    """Releases the draft one checked unit at a time; stops for good once a check blocks."""
 
     def __init__(self, sources: list[str], forbidden: list[str]) -> None:
         self._sources = sources
         self._forbidden = forbidden
-        self._pending = ""
+        self._joiner = Joiner()
+        self._released = 0  # units already let through
         self._previous = ""
         self._parts: list[str] = []
         self.decisions: list[GuardrailDecision] = []
@@ -363,33 +360,41 @@ class _GuardedStream:
 
     def feed(self, text: str) -> list[str]:
         self._parts.append(text)
-        self._pending += text
-        sentences = split_sentences(self._pending)
-        if len(sentences) < 2:  # the last sentence may still be growing
-            return []
-        self._pending = sentences[-1]
-        return self._release(sentences[:-1])
+        units = split_units(self.draft)
+        # The last unit may still be growing. So may the one before it: a table's first line is
+        # a header only once its rule line has arrived.
+        growing = 2 if _could_become_header(units) else 1
+        return self._release(units[self._released : len(units) - growing])
 
     def flush(self) -> list[str]:
-        pending, self._pending = self._pending, ""
-        return self._release([pending] if pending.strip() else [])
+        return self._release(split_units(self.draft)[self._released :])
 
-    def _release(self, sentences: list[str]) -> list[str]:
+    def _release(self, units: list[Unit]) -> list[str]:
         released: list[str] = []
-        for sentence in sentences:
+        for unit in units:
             if self.blocked:
                 break
-            # Check with the previous sentence too, so an echo split across a boundary is caught.
-            check = check_output(sentence, self._sources, self._forbidden)
-            if check_output(f"{self._previous} {sentence}", self._sources, self._forbidden).blocked:
+            self._released += 1
+            piece = self._joiner.next(unit)
+            # Check with the previous unit too, so an echo split across a boundary is caught.
+            check = check_output(piece, self._sources, self._forbidden)
+            if check_output(f"{self._previous} {piece}", self._sources, self._forbidden).blocked:
                 check.blocked = True
-            self._previous = sentence
+            self._previous = piece
             self.decisions += [d for d in check.decisions if d not in self.decisions]
             if check.blocked:
                 self.blocked = True
                 break
-            released.append(check.answer + " ")
+            released.append(check.answer)
         return released
+
+
+def _could_become_header(units: list[Unit]) -> bool:
+    return (
+        len(units) >= 2
+        and units[-2].kind == "row"
+        and (len(units) == 2 or units[-3].block != units[-2].block)
+    )
 
 
 def _history(history: Sequence[Exchange]) -> str:
