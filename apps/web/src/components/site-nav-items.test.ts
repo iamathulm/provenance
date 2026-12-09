@@ -10,9 +10,9 @@ describe("navModel", () => {
   it("offers the demo and the public cards to a signed-out visitor", () => {
     const model = navModel(undefined, false);
 
-    expect(model.cta).toEqual({ label: "Try the demo", href: "/sign-in" });
+    expect(model.cta).toEqual({ label: "Try now", href: "/sign-in" });
     expect(labels(model)).toEqual(["Product", "Evaluation", "Source"]);
-    expect(links(model, "Product")).toEqual(["Try the demo", "Sign in"]);
+    expect(links(model, "Product")).toEqual(["Try now", "Sign in"]);
   });
 
   it("swaps the product card for the user's workspaces and offers sign-out when signed in", () => {

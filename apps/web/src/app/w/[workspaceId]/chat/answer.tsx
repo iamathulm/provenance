@@ -5,7 +5,6 @@ import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/ui/code-block";
-import { Tag } from "@/components/ui/tag";
 import { citedOrder, parseAnswer, type AnswerBlock } from "@/lib/answer-blocks";
 import { splitCitations, type Citation, type Message } from "@/lib/chat";
 import { cn } from "@/lib/utils";
@@ -217,13 +216,14 @@ export function Answer({ message, onCite, onRate }: AnswerProps) {
         </ul>
       ) : null}
       {message.guardrails.length > 0 ? (
-        <div className="flex flex-wrap gap-xs">
-          {message.guardrails.map((g, index) => (
-            <Tag key={`${g.name}-${index}`}>
-              {g.name}: {g.action}
-            </Tag>
+        <ul aria-label="Safety checks" className="flex flex-col gap-xs text-sm text-charcoal">
+          {[...new Set(message.guardrails.map((g) => g.detail))].map((detail) => (
+            <li key={detail} className="flex items-start gap-xs">
+              <ShieldAlert aria-hidden="true" className="mt-xxs size-3.5 shrink-0" />
+              {detail}
+            </li>
           ))}
-        </div>
+        </ul>
       ) : null}
       {message.sql ? <CodeBlock label="Generated SQL">{message.sql}</CodeBlock> : null}
       <div className="flex flex-wrap items-center gap-sm pt-md">
