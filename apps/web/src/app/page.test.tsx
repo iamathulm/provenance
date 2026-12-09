@@ -95,6 +95,18 @@ describe("Landing page", () => {
     expect(screen.queryByText("Read the code")).toBeNull();
   });
 
+  it("ends with the name alone and the same repo button", () => {
+    render(<Home />);
+    const footer = screen.getByRole("contentinfo");
+
+    const link = within(footer).getByRole("link", { name: "View the Repo" });
+
+    expect(within(footer).getByText("Provenance")).toBeDefined();
+    expect(footer.textContent).not.toContain("free tiers");
+    expect(link.getAttribute("href")).toBe("https://github.com/iamathulm/provenance");
+    expect(link.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+  });
+
   it("changes the background from one section to the next", () => {
     const { container } = render(<Home />);
     const sections = [...container.querySelectorAll("main > section")];
