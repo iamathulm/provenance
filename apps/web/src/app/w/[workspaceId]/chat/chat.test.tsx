@@ -434,6 +434,21 @@ describe("Stored answers", () => {
     expect(screen.getByRole("figure", { name: "Generated SQL" }).textContent).toContain("SELECT SUM(headcount)");
   });
 
+  it("explains a guardrail in plain words, once, without its internal name", async () => {
+    const quarantined = {
+      name: "indirect_injection",
+      stage: "context",
+      action: "quarantine" as const,
+      rule: "ignore_instructions",
+      detail: "A retrieved passage contained instructions aimed at AI assistants and was excluded.",
+    };
+    chat(sse([]), [ASKED, message({ guardrails: [quarantined, quarantined] })]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    expect(await screen.findAllByText(quarantined.detail)).toHaveLength(1);
+    expect(screen.queryByText(/indirect_injection/)).toBeNull();
+  });
+
   it("records feedback with a pressed state", async () => {
     chat(sse([]), [ASKED, message({})]);
     renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
@@ -457,6 +472,19 @@ describe("Thought line", () => {
     expect(line.hasAttribute("inert")).toBe(true); // and its fold toggle is not a hidden tab stop
     await waitFor(() => expect(screen.getByTestId("thought-line").textContent).toContain("Answered"));
     expect(screen.getByTestId("thought-line").textContent).toContain("2 steps");
+  });
+
+  it("keeps the real time on the folded line once the answer is stored, not 0.0s", async () => {
+    const stored = message({ latency_ms: 3663 });
+    chat(sse([["stage", { stage: "searching" }], ["final", stored]]), [], undefined, [ASKED, stored]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await ask();
+
+    // The stored turn replaces the live one; only then is there a single copy of the question.
+    await waitFor(() => expect(screen.getAllByText(QUESTION, { selector: "p" })).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("thought-line").textContent).toContain("3.7s"));
+    expect(screen.getByTestId("thought-line").textContent).not.toContain("0.0s");
   });
 });
 

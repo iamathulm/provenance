@@ -29,6 +29,10 @@ import { DeleteConversationDialog } from "./delete-conversation-dialog";
 import { SourceDrawer } from "./source-drawer";
 import { TOUR } from "./tour";
 
+function seconds(message: { latency_ms: number | null }): number | undefined {
+  return message.latency_ms === null ? undefined : message.latency_ms / 1000;
+}
+
 function Question({ text }: { text: string }) {
   return (
     <p className="self-end rounded-lg border border-hairline-strong bg-surface-card px-lg py-md text-base text-ink sm:max-w-[80%]">
@@ -144,7 +148,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
             <div key={message.id} className="flex flex-col gap-sm">
               {/* The latest streamed answer keeps its folded thought line once it is stored. */}
               {message.id === asking.final?.id && steps.length > 0 ? (
-                <Thinking label="" steps={steps} working={false} />
+                <Thinking label="" steps={steps} working={false} seconds={seconds(message)} />
               ) : null}
               <Answer
                 message={message}
@@ -158,7 +162,12 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
           <>
             <Question text={asking.question} />
             {asking.busy || asking.final ? (
-              <Thinking label={stageLabel(asking.stage)} steps={steps} working={asking.busy} />
+              <Thinking
+                label={stageLabel(asking.stage)}
+                steps={steps}
+                working={asking.busy}
+                seconds={asking.final ? seconds(asking.final) : undefined}
+              />
             ) : null}
             {asking.final ? (
               <Answer message={asking.final} onCite={cite} />
