@@ -10,9 +10,13 @@ import { ApiError } from "@/lib/api/errors";
 import { useOnline } from "@/lib/online";
 import { safeNext, useDemoSignIn, useRegister, useSignIn } from "@/lib/session";
 
+function rejectedCredentials(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.status === 422);
+}
+
 function signInFailure(error: unknown): string {
-  if (error instanceof ApiError && (error.status === 401 || error.status === 422)) {
-    return "Email or password is incorrect."; // same words whether or not the account exists
+  if (rejectedCredentials(error)) {
+    return "Email or password is incorrect. New here?"; // same words whether or not the account exists
   }
   return error instanceof ApiError ? error.message : "Sign-in failed. Try again.";
 }
@@ -82,13 +86,24 @@ export function SignInForm({ next, reason = null }: Props) {
       ) : null}
       <form onSubmit={submit} className="flex flex-col gap-lg" noValidate>
         {failed ? (
-          <p
+          <div
             role="alert"
             className="flex items-start gap-sm rounded-md border border-badge-error bg-surface-error px-lg py-md text-sm text-badge-error"
           >
             <CircleAlert aria-hidden="true" className="mt-xxs size-4 shrink-0" />
-            {creating ? registerFailure(failed) : signInFailure(failed)}
-          </p>
+            <div className="flex flex-col items-start gap-xs">
+              <p>{creating ? registerFailure(failed) : signInFailure(failed)}</p>
+              {!creating && rejectedCredentials(signIn.error) ? (
+                <button
+                  type="button"
+                  onClick={switchMode}
+                  className="min-h-6 font-semibold underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                >
+                  Create an account with this email
+                </button>
+              ) : null}
+            </div>
+          </div>
         ) : null}
         {creating ? (
           <div className="flex flex-col gap-sm">
@@ -158,7 +173,7 @@ export function SignInForm({ next, reason = null }: Props) {
             Continue as demo user
           </Button>
         ) : null}
-        <Button type="button" variant="ghost" disabled={busy} onClick={switchMode}>
+        <Button type="button" variant="outline" disabled={busy} onClick={switchMode}>
           {creating ? "I already have an account" : "Create an account"}
         </Button>
         {!online ? (
