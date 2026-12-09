@@ -12,7 +12,7 @@ import { parseSse } from "./sse";
 export type Message = components["schemas"]["MessageOut"];
 export type Citation = components["schemas"]["CitationOut"];
 
-const MARKER = /\[(S\d+)\]/g;
+const MARKER = /\[\s*(S\d+(?:\s*[,;]\s*S\d+)*)\s*\]/g;
 
 /** Answer text with its `[S1]` markers replaced by the citations they point to. */
 export function splitCitations(text: string, citations: Citation[]): (string | Citation)[] {
@@ -20,10 +20,13 @@ export function splitCitations(text: string, citations: Citation[]): (string | C
   const parts: (string | Citation)[] = [];
   let last = 0;
   for (const match of text.matchAll(MARKER)) {
-    const citation = byId.get(match[1]);
-    if (!citation) continue;
+    const known = match[1]
+      .split(/[,;]/)
+      .map((id) => byId.get(id.trim()))
+      .filter((c): c is Citation => c !== undefined);
+    if (known.length === 0) continue;
     if (match.index > last) parts.push(text.slice(last, match.index));
-    parts.push(citation);
+    parts.push(...known);
     last = match.index + match[0].length;
   }
   if (last < text.length) parts.push(text.slice(last));

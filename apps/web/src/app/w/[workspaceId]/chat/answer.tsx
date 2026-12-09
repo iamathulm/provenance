@@ -1,35 +1,166 @@
 "use client";
 
 import { CircleAlert, ShieldAlert, ThumbsDown, ThumbsUp } from "lucide-react";
+import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/ui/code-block";
 import { Tag } from "@/components/ui/tag";
+import { citedOrder, parseAnswer, type AnswerBlock } from "@/lib/answer-blocks";
 import { splitCitations, type Citation, type Message } from "@/lib/chat";
+import { cn } from "@/lib/utils";
 
 export type CiteHandler = (citation: Citation, trigger: HTMLElement) => void;
 
-function Chip({ citation, onCite }: { citation: Citation; onCite: CiteHandler }) {
+type Numbers = Map<string, number>;
+
+/** Each source cited in the text gets a number, in the order the text first uses it. */
+function sourceNumbers(text: string, citations: Citation[]): Numbers {
+  const known = new Set(citations.map((c) => c.id));
+  return new Map(citedOrder(text).filter((id) => known.has(id)).map((id, index) => [id, index + 1]));
+}
+
+function Chip({ citation, number, onCite }: { citation: Citation; number: number; onCite: CiteHandler }) {
+  const label = `${citation.title} · ${citation.location}`;
   return (
     <button
       type="button"
       onClick={(event) => onCite(citation, event.currentTarget)}
-      title={`${citation.title} · ${citation.location}`}
-      className="mx-xxs inline-block max-w-[32ch] truncate rounded-full border border-hairline bg-canvas px-sm py-xxs align-bottom font-mono text-[11px] leading-normal text-charcoal outline-none hover:border-hairline-strong hover:text-ink focus-visible:ring-3 focus-visible:ring-ring"
+      title={label}
+      aria-label={`Source ${number}: ${label}`}
+      className="mx-xxs inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-hairline bg-canvas px-xs align-baseline font-mono text-[11px] leading-none text-charcoal outline-none hover:border-hairline-strong hover:text-ink focus-visible:ring-3 focus-visible:ring-ring"
     >
-      {citation.title} · {citation.location}
+      {number}
     </button>
   );
 }
 
-/** Answer prose (≤ 760px, body-lg) with inline citation chips. */
-export function AnswerText({ text, citations, onCite }: { text: string; citations: Citation[]; onCite: CiteHandler }) {
+type InlineProps = { text: string; citations: Citation[]; numbers: Numbers; onCite: CiteHandler };
+
+function Cited({ text, citations, numbers, onCite }: InlineProps) {
   return (
-    <p className="text-lg leading-[1.56] whitespace-pre-wrap text-body">
+    <>
       {splitCitations(text, citations).map((part, index) =>
-        typeof part === "string" ? part : <Chip key={`${part.id}-${index}`} citation={part} onCite={onCite} />,
+        typeof part === "string" ? (
+          part
+        ) : (
+          <Chip key={`${part.id}-${index}`} citation={part} number={numbers.get(part.id) ?? 0} onCite={onCite} />
+        ),
       )}
-    </p>
+    </>
+  );
+}
+
+/** `**bold**` and citation chips inside a line of text. */
+function Inline(props: InlineProps) {
+  return (
+    <>
+      {props.text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+        part.length > 4 && part.startsWith("**") && part.endsWith("**") ? (
+          <strong key={index} className="font-semibold text-ink">
+            <Cited {...props} text={part.slice(2, -2)} />
+          </strong>
+        ) : (
+          <Cited key={index} {...props} text={part} />
+        ),
+      )}
+    </>
+  );
+}
+
+function Block({ block, ...inline }: { block: AnswerBlock } & Omit<InlineProps, "text">) {
+  if (block.type === "paragraph") {
+    return (
+      <p>
+        <Inline {...inline} text={block.text} />
+      </p>
+    );
+  }
+  if (block.type === "list") {
+    const List = block.ordered ? "ol" : "ul";
+    return (
+      <List className={cn("flex flex-col gap-xs pl-xl", block.ordered ? "list-decimal" : "list-disc")}>
+        {block.items.map((item, index) => (
+          <li key={index}>
+            <Inline {...inline} text={item} />
+          </li>
+        ))}
+      </List>
+    );
+  }
+  return (
+    <div
+      role="region"
+      tabIndex={0}
+      aria-label="Answer table"
+      className="overflow-x-auto rounded-md border border-hairline outline-none focus-visible:ring-3 focus-visible:ring-ring"
+    >
+      <table className="w-full min-w-[420px] border-collapse text-left text-base">
+        <thead>
+          <tr className="border-b border-hairline bg-surface-bone">
+            {block.header.map((cell, index) => (
+              <th key={index} scope="col" className="p-md text-sm font-semibold text-ink">
+                <Inline {...inline} text={cell} />
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {block.rows.map((row, index) => (
+            <tr key={index} className="border-b border-hairline last:border-b-0">
+              {row.map((cell, column) => (
+                <td key={column} className="p-md align-top">
+                  <Inline {...inline} text={cell} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Answer text (≤ 760px, body-lg): prose, lists and tables, with numbered citation chips. */
+export function AnswerText({ text, citations, onCite }: { text: string; citations: Citation[]; onCite: CiteHandler }) {
+  const numbers = sourceNumbers(text, citations);
+  return (
+    <div className="flex flex-col gap-md text-lg leading-[1.56] text-body">
+      {parseAnswer(text).map((block, index) => (
+        <Block key={index} block={block} citations={citations} numbers={numbers} onCite={onCite} />
+      ))}
+    </div>
+  );
+}
+
+function SourceList({ text, citations, onCite }: { text: string; citations: Citation[]; onCite: CiteHandler }) {
+  const heading = useId();
+  const numbers = sourceNumbers(text, citations);
+  const cited = citations.filter((c) => numbers.has(c.id)).sort((a, b) => (numbers.get(a.id) ?? 0) - (numbers.get(b.id) ?? 0));
+  if (cited.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-xs">
+      <p id={heading} className="text-xs font-semibold text-charcoal">
+        Sources
+      </p>
+      <ol aria-labelledby={heading} className="flex flex-col gap-xs">
+        {cited.map((citation) => (
+          <li key={citation.id}>
+            <button
+              type="button"
+              onClick={(event) => onCite(citation, event.currentTarget)}
+              aria-label={`Open source ${numbers.get(citation.id)}, ${citation.title} · ${citation.location}`}
+              className="flex min-h-6 items-baseline gap-sm text-left text-sm text-charcoal outline-none hover:text-ink focus-visible:ring-3 focus-visible:ring-ring"
+            >
+              <span aria-hidden="true" className="min-w-5 font-mono text-[11px]">{numbers.get(citation.id)}</span>
+              <span className="underline-offset-4 hover:underline">
+                {citation.title} · {citation.location}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -72,6 +203,7 @@ export function Answer({ message, onCite, onRate }: AnswerProps) {
     <article aria-label="Answer" className="flex flex-col gap-lg pb-lg">
       <Status message={message} />
       <AnswerText text={message.content} citations={message.citations} onCite={onCite} />
+      <SourceList text={message.content} citations={message.citations} onCite={onCite} />
       {message.status === "error" && message.correlation_id ? (
         <p className="text-sm text-charcoal">
           Reference <code className="font-mono text-[11px]">{message.correlation_id}</code>

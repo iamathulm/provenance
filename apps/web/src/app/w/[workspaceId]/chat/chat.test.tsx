@@ -130,6 +130,12 @@ describe("splitCitations", () => {
   it("turns markers into citations and keeps unknown ones as text", () => {
     expect(splitCitations("Land fast [S1]. See [S9].", [S1])).toEqual(["Land fast ", S1, ". See [S9]."]);
   });
+
+  it("reads a marker that names several sources as one citation each", () => {
+    const S2 = { ...S1, id: "S2", title: "Checklist" };
+
+    expect(splitCitations("Land fast [S1, S2].", [S1, S2])).toEqual(["Land fast ", S1, S2, "."]);
+  });
 });
 
 describe("Composer", () => {
@@ -302,7 +308,7 @@ describe("Streaming answers", () => {
 
     await ask();
 
-    const chip = await screen.findByRole("button", { name: "Flight operations manual · p. 14" });
+    const chip = await screen.findByRole("button", { name: "Source 1: Flight operations manual · p. 14" });
     expect(chip).toBeDefined();
     const live = screen.getByTestId("answer-status");
     expect(live.getAttribute("aria-live")).toBe("polite");
@@ -314,7 +320,7 @@ describe("Streaming answers", () => {
     chat(sse([["final", message({})]]));
     renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
     await ask();
-    const chip = await screen.findByRole("button", { name: "Flight operations manual · p. 14" });
+    const chip = await screen.findByRole("button", { name: "Source 1: Flight operations manual · p. 14" });
 
     fireEvent.click(chip);
     const drawer = await screen.findByRole("dialog", { name: "flight-ops.pdf" });
@@ -332,7 +338,7 @@ describe("Streaming answers", () => {
     renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
     await ask();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Flight operations manual · p. 14" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Source 1: Flight operations manual · p. 14" }));
     fireEvent.click(await screen.findByRole("button", { name: "Open original" }));
 
     await waitFor(() =>
@@ -345,7 +351,7 @@ describe("Streaming answers", () => {
     renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
     await ask();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Flight operations manual · p. 14" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Source 1: Flight operations manual · p. 14" }));
 
     expect(await screen.findByText("This source is no longer available.")).toBeDefined();
   });
@@ -411,6 +417,81 @@ describe("Stored answers", () => {
     fireEvent.click(helpful);
 
     await waitFor(() => expect(helpful.getAttribute("aria-pressed")).toBe("true"));
+  });
+});
+
+describe("Answer layout", () => {
+  const S2: Citation = { ...S1, id: "S2", chunk_id: "c2", title: "Battery checklist", location: "slide 3" };
+  const stored = (content: string) =>
+    chat(sse([]), [ASKED, message({ content, citations: [S1, S2] })]);
+
+  it("numbers the citations in order of first use and lists the sources under the answer", async () => {
+    stored("Land fast [S2]. Then swap [S1]. Check both [S2].");
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    const answer = await screen.findByRole("article", { name: "Answer" });
+    const chips = within(answer).getAllByRole("button", { name: /^Source \d/ });
+
+    expect(chips.map((chip) => chip.getAttribute("aria-label"))).toEqual([
+      "Source 1: Battery checklist · slide 3",
+      "Source 2: Flight operations manual · p. 14",
+      "Source 1: Battery checklist · slide 3",
+    ]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["1", "2", "1"]);
+    const sources = within(answer).getByRole("list", { name: "Sources" });
+    expect(within(sources).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "1Battery checklist · slide 3",
+      "2Flight operations manual · p. 14",
+    ]);
+  });
+
+  it("opens the drawer from the sources list and returns focus there", async () => {
+    stored("Land fast [S1].");
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const sources = await screen.findByRole("list", { name: "Sources" });
+    const button = within(sources).getByRole("button");
+
+    fireEvent.click(button);
+    const drawer = await screen.findByRole("dialog", { name: "flight-ops.pdf" });
+    fireEvent.keyDown(drawer, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("draws bullets, numbered steps and bold text", async () => {
+    stored("- **Land** at once [S1]\n- Swap packs [S2]\n\n1. Cut power [S1]\n2. Wait [S2]");
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const answer = await screen.findByRole("article", { name: "Answer" });
+
+    const lists = within(answer).getAllByRole("list").filter((list) => !list.hasAttribute("aria-labelledby"));
+
+    expect(lists.map((list) => list.tagName)).toEqual(["UL", "OL"]);
+    expect(within(lists[0]).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(answer).getByText("Land").tagName).toBe("STRONG");
+  });
+
+  it("draws a table in a labelled region that scrolls on a narrow screen", async () => {
+    stored("| Step | Time |\n| --- | --- |\n| Land [S1] | 90 seconds [S1] |\n| Swap [S2] | 4 minutes [S2] |");
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const answer = await screen.findByRole("article", { name: "Answer" });
+
+    const region = within(answer).getByRole("region", { name: "Answer table" });
+    const table = within(region).getByRole("table");
+
+    expect(region.tabIndex).toBe(0);
+    expect(region.className).toContain("overflow-x-auto");
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Step", "Time"]);
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(within(table).getAllByRole("button", { name: /^Source/ })).toHaveLength(4);
+  });
+
+  it("still shows plain prose as a paragraph", async () => {
+    stored("Land within 90 seconds [S1].");
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const answer = await screen.findByRole("article", { name: "Answer" });
+
+    expect(answer.querySelector("p")?.textContent).toContain("Land within 90 seconds");
   });
 });
 
