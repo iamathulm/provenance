@@ -44,6 +44,12 @@ describe("parseAnswer", () => {
     expect(parseAnswer("")).toEqual([]);
   });
 
+  it("reads a plus sign as a bullet and joins an indented line to its item", () => {
+    expect(parseAnswer("+ Alpha [S1]\n  goes on [S1]\n+ Beta [S2]")).toEqual([
+      { type: "list", ordered: false, items: ["Alpha [S1] goes on [S1]", "Beta [S2]"] },
+    ]);
+  });
+
   it("does not take a list number for an item without text", () => {
     expect(parseAnswer("1.")).toEqual([{ type: "paragraph", text: "1." }]);
   });

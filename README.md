@@ -19,7 +19,7 @@ Grounded, cited answers over private document workspaces — a production-style 
 
 The chat opens with a "Try this" tour: click a step to put its question in the box, then ask.
 
-1. **A cited answer:** every sentence ends with a source chip; open one to see the highlighted passage.
+1. **A cited answer:** every sentence, list item and table row ends with a numbered source chip; open one to see the highlighted passage.
 2. **A table question:** the generated SQL and the rows it used are shown.
 3. **A question it declines:** it says there is no supporting passage instead of guessing.
 4. **A prompt injection:** the question is stopped with "Blocked by a guardrail".

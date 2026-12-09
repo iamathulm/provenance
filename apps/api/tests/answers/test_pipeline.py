@@ -119,6 +119,7 @@ async def test_off_topic_abstains_without_a_model_call(harness: Harness, db: Asy
     assert answer.status == "abstained"
     assert answer.guardrails[-1].name == "off_topic"
     assert provider.requests == []
+    assert answer.notices == []  # the guardrail already says why; one reason, not two
 
 
 async def test_poisoned_chunk_is_quarantined(harness: Harness, db: AsyncSession) -> None:

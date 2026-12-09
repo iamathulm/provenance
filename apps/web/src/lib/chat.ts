@@ -33,7 +33,17 @@ export function splitCitations(text: string, citations: Citation[]): (string | C
   return parts;
 }
 
-const conversationsKey = (workspaceId: string) => ["conversations", workspaceId] as const;
+/** A source's name for a chip or list: its title and place, without saying the title twice. */
+export function citationLabel(citation: Citation): string {
+  let place = citation.location;
+  if (place.startsWith(citation.title)) {
+    place = place.slice(citation.title.length).replace(/^\s*(?:[·>›-]\s*)+/, "");
+  }
+  if (citation.kind === "rows") place = "query result"; // the query itself shows under the answer
+  return place ? `${citation.title} · ${place}` : citation.title;
+}
+
+const conversationsKey =(workspaceId: string) => ["conversations", workspaceId] as const;
 const messagesKey = (workspaceId: string, conversationId: string) =>
   ["conversations", workspaceId, conversationId, "messages"] as const;
 

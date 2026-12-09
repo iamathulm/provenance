@@ -21,12 +21,12 @@ const STEPS = [
   {
     icon: PenLine,
     title: "Writes only from the passages found",
-    body: "The model sees numbered sources and must cite one for every sentence it writes.",
+    body: "The model sees numbered sources and must cite one for every sentence, list item and table row it writes.",
   },
   {
     icon: ListChecks,
-    title: "Checks each sentence before you see it",
-    body: "Unsupported sentences are removed; with no support at all, it says so instead of guessing.",
+    title: "Checks every claim before you see it",
+    body: "Unsupported sentences, items and rows are removed; with no support at all, it says so instead of guessing.",
   },
 ];
 
@@ -70,7 +70,7 @@ export default function Home() {
                 Document Q&amp;A with a cited source for every answer
               </h1>
               <p className="max-w-[34ch] text-2xl leading-[1.33] font-bold">
-                Upload files, ask in plain words, and open the exact passage behind each sentence. Try it on
+                Upload files, ask in plain words, and open the exact passage behind each statement. Try it on
                 21 company files and 8 research papers.
               </p>
               <div className="flex flex-col gap-md sm:flex-row">

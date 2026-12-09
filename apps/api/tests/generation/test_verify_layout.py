@@ -134,3 +134,25 @@ def test_a_removed_first_sentence_does_not_glue_paragraphs_together() -> None:
     result = check("Nobody cited this. Land within 90 seconds [S1].\n\nGA is 3 February 2027 [S2].")
 
     assert result.text == "Land within 90 seconds [S1].\n\nGA is 3 February 2027 [S2]."
+
+
+def test_a_wrapped_item_is_checked_as_one_claim() -> None:
+    result = check(
+        "- Land within 90 seconds\n  at the nearest safe location [S1]\n- Pilots love it"
+    )
+
+    assert result.text == "- Land within 90 seconds at the nearest safe location [S1]"
+    assert result.removed_sentences == 1  # only the uncited item
+
+
+def test_a_bold_label_before_a_list_goes_without_counting_as_a_removal() -> None:
+    result = check("**Steps**\n- Land within 90 seconds [S1]")
+
+    assert result.text == "- Land within 90 seconds [S1]"
+    assert result.removed_sentences == 0
+
+
+def test_a_table_without_its_rule_line_is_repaired() -> None:
+    result = check("| Item | Rule |\n| Landing | 90 seconds [S1] |")
+
+    assert result.text == "| Item | Rule |\n| --- | --- |\n| Landing | 90 seconds [S1] |"

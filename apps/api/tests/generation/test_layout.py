@@ -48,8 +48,38 @@ def test_other_bullet_marks_become_dashes() -> None:
     assert join_units(split_units("* Alpha [S1]\n• Beta [S1]")) == "- Alpha [S1]\n- Beta [S1]"
 
 
-def test_a_header_is_only_a_header_when_the_rule_line_follows() -> None:
-    assert kinds("| A | B |\n| 1 [S1] | 2 [S1] |") == ["row", "row"]
+def test_a_table_without_a_rule_line_still_has_its_first_row_as_header() -> None:
+    text = "| A | B |\n| 1 [S1] | 2 [S1] |"
+
+    assert kinds(text) == ["header", "row"]
+    assert join_units(split_units(text)) == "| A | B |\n| --- | --- |\n| 1 [S1] | 2 [S1] |"
+
+
+def test_a_lone_pipe_line_is_a_row_not_a_header() -> None:
+    assert kinds("| 1 [S1] | 2 [S1] |") == ["row"]
+
+
+def test_an_indented_line_continues_the_list_item_above_it() -> None:
+    units = split_units(
+        "- Land within 90 seconds\n  at the nearest safe location [S1]\n- Swap [S2]"
+    )
+
+    assert [(u.kind, u.text) for u in units] == [
+        ("item", "Land within 90 seconds at the nearest safe location [S1]"),
+        ("item", "Swap [S2]"),
+    ]
+    assert kinds("1. First\n   goes on [S1]\n2. Second [S1]") == ["item", "item"]
+
+
+def test_a_plus_sign_starts_a_bullet() -> None:
+    assert join_units(split_units("+ Alpha [S1]\n+ Beta [S1]")) == "- Alpha [S1]\n- Beta [S1]"
+
+
+def test_a_bold_label_on_its_own_line_is_a_lead() -> None:
+    assert kinds("**Steps**\n- Alpha [S1]") == ["lead", "item"]
+    assert kinds("**Steps:**\n- Alpha [S1]") == ["lead", "item"]
+    assert kinds("**Step 2**\n- Alpha [S1]") == ["sentence", "item"]  # has a digit
+    assert kinds("**Land at once [S1]**") == ["sentence"]  # cited
 
 
 def test_prose_keeps_its_sentences_and_paragraph_breaks() -> None:

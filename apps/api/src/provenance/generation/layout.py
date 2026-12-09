@@ -8,7 +8,7 @@ or a gap in a numbered list.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 UnitKind = Literal["sentence", "item", "header", "row", "lead"]
@@ -16,7 +16,7 @@ UnitKind = Literal["sentence", "item", "header", "row", "lead"]
 CITATION = re.compile(r"\[\s*(S\d+(?:\s*[,;]\s*S\d+)*)\s*\]")
 _SENTENCE_END = re.compile(r"(?<=[.!?])(?:\s*(?:\[[^\]]*\])+)?\s+(?=[A-Z0-9\"'(])")
 _ABBREVIATION = re.compile(r"\b(?:e\.g|i\.e|etc|vs|approx|no|fig|al|[A-Z])\.$")
-_ITEM = re.compile(r"^\s*(?:([-*•])|\d{1,3}[.)])\s+(\S.*)$")
+_ITEM = re.compile(r"^\s*(?:[-*•+]|\d{1,3}[.)])\s+(\S.*)$")
 _ORDERED = re.compile(r"^\s*\d{1,3}[.)]\s")
 _TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")
 _TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
@@ -66,10 +66,16 @@ def cells(row: str) -> list[str]:
     return [cell.strip() for cell in row.strip().strip("|").split("|")]
 
 
+def _is_label(sentence: str) -> bool:
+    """Ends in a colon, or is a bold label such as "**Steps**" (no sentence punctuation in it)."""
+    bold = sentence.startswith("**") and sentence.rstrip(":").endswith("**")
+    return sentence.endswith(":") or (bold and not any(ch in sentence for ch in ".!?"))
+
+
 def _is_lead(sentence: str) -> bool:
     """A short line that only introduces what follows ("The options are:"): no claim in it."""
     return (
-        sentence.endswith(":")
+        _is_label(sentence)
         and not cited_ids(sentence)
         and not any(ch.isdigit() for ch in sentence)
         and len(sentence.split()) <= _LEAD_MAX_WORDS
@@ -105,7 +111,9 @@ def split_units(answer: str) -> list[Unit]:
                 block += 1
                 mode = "table"
                 next_line = lines[index + 1].strip() if index + 1 < len(lines) else ""
-                row_kind: UnitKind = "header" if _TABLE_RULE.match(next_line) else "row"
+                # A table the model wrote without its rule line still opens with a header.
+                opens = _TABLE_RULE.match(next_line) or _TABLE_ROW.match(next_line)
+                row_kind: UnitKind = "header" if opens else "row"
             else:
                 row_kind = "row"
             units.append(Unit(row_kind, line, block))
@@ -118,7 +126,10 @@ def split_units(answer: str) -> list[Unit]:
                 block += 1
                 mode = wanted
             marker = ORDERED if wanted == "numbers" else BULLET
-            units.append(Unit("item", item.group(2).strip(), block, marker))
+            units.append(Unit("item", item.group(1).strip(), block, marker))
+            continue
+        if mode in ("bullets", "numbers") and raw.startswith("  "):
+            units[-1] = replace(units[-1], text=f"{units[-1].text} {line}")  # wrapped item
             continue
         if mode != "paragraph":
             flush()

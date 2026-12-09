@@ -178,7 +178,7 @@ class Answerer:
             tables = await load_catalog(db, workspace_id)
         route = route_query(query, result.ranked_chunks, bool(tables))
 
-        def abstain(reason: str) -> FinalEvent:
+        def abstain(reason: str | None) -> FinalEvent:
             return FinalEvent(
                 Answer(
                     "abstained",
@@ -186,7 +186,7 @@ class Answerer:
                     checked.question,
                     route,
                     guardrails=guardrails,
-                    notices=[reason],
+                    notices=[reason] if reason else [],
                     degraded=sorted(ctx.degraded),
                     prompt_version=version,
                 )
@@ -205,7 +205,7 @@ class Answerer:
                     "Nothing in this workspace is relevant enough to answer from.",
                 )
             )
-            yield abstain("No relevant passage was found in this workspace.")
+            yield abstain(None)  # the off_topic guardrail above already says why
             return
 
         quarantined = check_context([hit.chunk.text for hit in result.hits])

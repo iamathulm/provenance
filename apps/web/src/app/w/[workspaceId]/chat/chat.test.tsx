@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { networkError } from "@/lib/api/errors";
-import { splitCitations, type Citation, type Message } from "@/lib/chat";
+import { citationLabel, splitCitations, type Citation, type Message } from "@/lib/chat";
 import { reportRequest } from "@/lib/online";
 import { apiError, json, mockApi } from "@/test/api";
 import { renderWithQuery } from "@/test/render";
@@ -127,6 +127,24 @@ async function ask(text = QUESTION) {
   fireEvent.change(box, { target: { value: text } });
   fireEvent.keyDown(box, { key: "Enter" });
 }
+
+describe("citationLabel", () => {
+  it("names a source by its title and place", () => {
+    expect(citationLabel(S1)).toBe("Flight operations manual · p. 14");
+  });
+
+  it("does not say the title twice when the place starts with it", () => {
+    const runbook = { ...S1, title: "Runbook: Battery", location: "Runbook: Battery > Immediate actions" };
+
+    expect(citationLabel(runbook)).toBe("Runbook: Battery · Immediate actions");
+  });
+
+  it("calls a SQL result a query result, not the query", () => {
+    const rows = { ...S1, kind: "rows" as const, title: "tickets", location: "tickets · SQL: SELECT COUNT(*) FROM t" };
+
+    expect(citationLabel(rows)).toBe("tickets · query result");
+  });
+});
 
 describe("splitCitations", () => {
   it("turns markers into citations and keeps unknown ones as text", () => {
@@ -530,6 +548,28 @@ describe("Answer layout", () => {
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Step", "Time"]);
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(within(table).getAllByRole("button", { name: /^Source/ })).toHaveLength(4);
+  });
+
+  it("keeps a chip close to the punctuation that follows it", async () => {
+    stored("Land fast [S1]. Then swap [S2], and check [S1].");
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const answer = await screen.findByRole("article", { name: "Answer" });
+
+    const chips = within(answer).getAllByRole("button", { name: /^Source \d/ });
+
+    expect(chips.map((chip) => chip.className.includes("mr-0"))).toEqual([true, true, true]);
+  });
+
+  it("lists a SQL source by its title, not the whole query", async () => {
+    const rows = { ...S1, id: "S1", kind: "rows" as const, title: "tickets", location: "tickets · SQL: SELECT 1" };
+    chat(sse([]), [ASKED, message({ content: "There were 3 [S1].", citations: [rows] })]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+    const answer = await screen.findByRole("article", { name: "Answer" });
+
+    const sources = within(answer).getByRole("list", { name: "Sources" });
+
+    expect(sources.textContent).toContain("tickets · query result");
+    expect(sources.textContent).not.toContain("SELECT");
   });
 
   it("still shows plain prose as a paragraph", async () => {
