@@ -4,7 +4,7 @@ export type AnswerBlock =
   | { type: "list"; ordered: boolean; items: string[] }
   | { type: "table"; header: string[]; rows: string[][] };
 
-const ITEM = /^\s*(?:([-*•])|\d{1,3}[.)])\s+(\S.*)$/;
+const ITEM = /^\s*(?:[-*•+]|\d{1,3}[.)])\s+(\S.*)$/;
 const ORDERED = /^\s*\d{1,3}[.)]\s/;
 const ROW = /^\s*\|.*\|\s*$/;
 const RULE = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/;
@@ -48,8 +48,13 @@ export function parseAnswer(text: string): AnswerBlock[] {
       flush();
       const ordered = ORDERED.test(line);
       const last = blocks.at(-1);
-      if (last?.type === "list" && last.ordered === ordered) last.items.push(item[2].trim());
-      else blocks.push({ type: "list", ordered, items: [item[2].trim()] });
+      if (last?.type === "list" && last.ordered === ordered) last.items.push(item[1].trim());
+      else blocks.push({ type: "list", ordered, items: [item[1].trim()] });
+      continue;
+    }
+    const open = blocks.at(-1);
+    if (paragraph.length === 0 && open?.type === "list" && lines[index].startsWith("  ")) {
+      open.items[open.items.length - 1] += ` ${line}`; // a wrapped list item
       continue;
     }
     paragraph.push(line);

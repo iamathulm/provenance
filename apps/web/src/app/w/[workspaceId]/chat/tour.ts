@@ -15,7 +15,7 @@ const COMPANY: TourStep[] = [
     id: "cited",
     shows: "A cited answer",
     question: "When must a pilot land after a battery fault?",
-    expect: "Every sentence ends with a source chip; open one to see the highlighted passage.",
+    expect: "Every sentence, list item and table row ends with a numbered source chip; open one to see the passage.",
   },
   {
     id: "table",
@@ -54,7 +54,7 @@ const RESEARCH: TourStep[] = [
     id: "cited",
     shows: "A cited answer",
     question: "How does Ragas estimate answer relevance?",
-    expect: "Every sentence ends with a source chip; open one to see the highlighted passage.",
+    expect: "Every sentence, list item and table row ends with a numbered source chip; open one to see the passage.",
   },
   {
     id: "declines",

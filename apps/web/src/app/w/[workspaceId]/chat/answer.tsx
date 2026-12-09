@@ -6,7 +6,7 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/ui/code-block";
 import { citedOrder, parseAnswer, type AnswerBlock } from "@/lib/answer-blocks";
-import { splitCitations, type Citation, type Message } from "@/lib/chat";
+import { citationLabel, splitCitations, type Citation, type Message } from "@/lib/chat";
 import { cn } from "@/lib/utils";
 
 export type CiteHandler = (citation: Citation, trigger: HTMLElement) => void;
@@ -19,15 +19,21 @@ function sourceNumbers(text: string, citations: Citation[]): Numbers {
   return new Map(citedOrder(text).filter((id) => known.has(id)).map((id, index) => [id, index + 1]));
 }
 
-function Chip({ citation, number, onCite }: { citation: Citation; number: number; onCite: CiteHandler }) {
-  const label = `${citation.title} · ${citation.location}`;
+type ChipProps = { citation: Citation; number: number; onCite: CiteHandler; tight: boolean };
+
+/** `tight`: punctuation follows, so the chip sits against it instead of leaving a gap. */
+function Chip({ citation, number, onCite, tight }: ChipProps) {
+  const label = citationLabel(citation);
   return (
     <button
       type="button"
       onClick={(event) => onCite(citation, event.currentTarget)}
       title={label}
       aria-label={`Source ${number}: ${label}`}
-      className="mx-xxs inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-hairline bg-canvas px-xs align-baseline font-mono text-[11px] leading-none text-charcoal outline-none hover:border-hairline-strong hover:text-ink focus-visible:ring-3 focus-visible:ring-ring"
+      className={cn(
+        "ml-xxs inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-hairline bg-canvas px-xs align-baseline font-mono text-[11px] leading-none text-charcoal outline-none hover:border-hairline-strong hover:text-ink focus-visible:ring-3 focus-visible:ring-ring",
+        tight ? "mr-0" : "mr-xxs",
+      )}
     >
       {number}
     </button>
@@ -37,15 +43,22 @@ function Chip({ citation, number, onCite }: { citation: Citation; number: number
 type InlineProps = { text: string; citations: Citation[]; numbers: Numbers; onCite: CiteHandler };
 
 function Cited({ text, citations, numbers, onCite }: InlineProps) {
+  const parts = splitCitations(text, citations);
   return (
     <>
-      {splitCitations(text, citations).map((part, index) =>
-        typeof part === "string" ? (
-          part
-        ) : (
-          <Chip key={`${part.id}-${index}`} citation={part} number={numbers.get(part.id) ?? 0} onCite={onCite} />
-        ),
-      )}
+      {parts.map((part, index) => {
+        if (typeof part === "string") return part;
+        const next = parts[index + 1];
+        return (
+          <Chip
+            key={`${part.id}-${index}`}
+            citation={part}
+            number={numbers.get(part.id) ?? 0}
+            onCite={onCite}
+            tight={typeof next === "string" && /^[.,;:!?)]/.test(next)}
+          />
+        );
+      })}
     </>
   );
 }
@@ -148,12 +161,12 @@ function SourceList({ text, citations, onCite }: { text: string; citations: Cita
             <button
               type="button"
               onClick={(event) => onCite(citation, event.currentTarget)}
-              aria-label={`Open source ${numbers.get(citation.id)}, ${citation.title} · ${citation.location}`}
+              aria-label={`Open source ${numbers.get(citation.id)}, ${citationLabel(citation)}`}
               className="flex min-h-6 items-baseline gap-sm text-left text-sm text-charcoal outline-none hover:text-ink focus-visible:ring-3 focus-visible:ring-ring"
             >
               <span aria-hidden="true" className="min-w-5 font-mono text-[11px]">{numbers.get(citation.id)}</span>
               <span className="underline-offset-4 hover:underline">
-                {citation.title} · {citation.location}
+                {citationLabel(citation)}
               </span>
             </button>
           </li>
