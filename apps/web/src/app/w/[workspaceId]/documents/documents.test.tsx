@@ -114,6 +114,13 @@ describe("DocumentList", () => {
     expect(screen.getByText("The file could not be read.")).toBeDefined();
   });
 
+  it("offers no retry on a partly indexed file, which the API would refuse", () => {
+    const partial = doc("d4", "scan.pdf", "partial", { warnings: [] });
+    renderWithQuery(<DocumentList workspaceId={WS} documents={[partial]} />);
+
+    expect(screen.queryByRole("button", { name: "Retry indexing scan.pdf" })).toBeNull();
+  });
+
   it("announces a status change once", () => {
     const { rerender } = renderWithQuery(<DocumentList workspaceId={WS} documents={DOCS} />);
     const live = screen.getByTestId("document-announcer");

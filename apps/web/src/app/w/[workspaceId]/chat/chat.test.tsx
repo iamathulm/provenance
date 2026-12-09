@@ -92,11 +92,13 @@ function chat(
   // What the server has stored once the ask is over (it stores failed turns too).
   after: Message[] = [ASKED, message({})],
   profile = "company",
+  { demo = true, documents = 21 } = {},
 ) {
   let asked = false;
   return mockApi({
+    "GET /v1/auth/me": () => json(200, { id: "u1", email: "x@example.com", display_name: "X", is_demo: demo }),
     [`GET /v1/workspaces/${WS}`]: () =>
-      json(200, { id: WS, name: "Company KB", profile, created_at: "2026-11-26T00:00:00Z" }),
+      json(200, { id: WS, name: "Company KB", profile, created_at: "2026-11-26T00:00:00Z", document_count: documents }),
     [`GET ${BASE}`]: () => json(200, [{ id: "c1", title: "Battery", created_at: "2026-11-29T00:00:00Z" }]),
     [`GET ${BASE}/c1/messages`]: () => json(200, asked ? after : history),
     [`POST ${BASE}/c1/messages`]: () => {
@@ -250,6 +252,7 @@ describe("Composer", () => {
 
   it("keeps the tour folded while an existing conversation is still loading", async () => {
     mockApi({
+      "GET /v1/auth/me": () => json(200, { id: "u1", email: "x@example.com", display_name: "X", is_demo: true }),
       [`GET /v1/workspaces/${WS}`]: () =>
         json(200, { id: WS, name: "Company KB", profile: "company", created_at: "2026-11-26T00:00:00Z" }),
       [`GET ${BASE}`]: () => json(200, [{ id: "c1", title: "t", created_at: "2026-11-29T00:00:00Z", message_count: 2 }]),
@@ -270,6 +273,34 @@ describe("Composer", () => {
 
     expect(screen.queryByRole("group", { name: "Try this" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows a real account no demo questions, even in a workspace of the same profile", async () => {
+    chat(sse([]), [ASKED, message({})], undefined, [ASKED, message({})], "research", { demo: false });
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await screen.findByRole("article", { name: "Answer" });
+    await new Promise((resolve) => setTimeout(resolve, 20)); // let the account and workspace arrive
+
+    expect(screen.queryByText("Try this")).toBeNull();
+  });
+
+  it("sends a new account to upload documents when its workspace is empty", async () => {
+    chat(sse([]), [], undefined, [], "company", { demo: false, documents: 0 });
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    expect(await screen.findByText("This workspace has no documents yet.")).toBeDefined();
+    expect(screen.getByRole("link", { name: "Upload documents" }).getAttribute("href")).toBe(`/w/${WS}/documents`);
+  });
+
+  it("does not ask for uploads when the workspace has documents", async () => {
+    chat(sse([]), [], undefined, [], "company", { demo: false });
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await screen.findByLabelText("Question");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.queryByText("This workspace has no documents yet.")).toBeNull();
   });
 });
 
@@ -403,6 +434,21 @@ describe("Stored answers", () => {
     expect(screen.getByRole("figure", { name: "Generated SQL" }).textContent).toContain("SELECT SUM(headcount)");
   });
 
+  it("explains a guardrail in plain words, once, without its internal name", async () => {
+    const quarantined = {
+      name: "indirect_injection",
+      stage: "context" as const,
+      action: "quarantine" as const,
+      rule: "ignore_instructions",
+      detail: "A retrieved passage contained instructions aimed at AI assistants and was excluded.",
+    };
+    chat(sse([]), [ASKED, message({ guardrails: [quarantined, quarantined] })]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    expect(await screen.findAllByText(quarantined.detail)).toHaveLength(1);
+    expect(screen.queryByText(/indirect_injection/)).toBeNull();
+  });
+
   it("records feedback with a pressed state", async () => {
     chat(sse([]), [ASKED, message({})]);
     renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
@@ -426,6 +472,19 @@ describe("Thought line", () => {
     expect(line.hasAttribute("inert")).toBe(true); // and its fold toggle is not a hidden tab stop
     await waitFor(() => expect(screen.getByTestId("thought-line").textContent).toContain("Answered"));
     expect(screen.getByTestId("thought-line").textContent).toContain("2 steps");
+  });
+
+  it("keeps the real time on the folded line once the answer is stored, not 0.0s", async () => {
+    const stored = message({ latency_ms: 3663 });
+    chat(sse([["stage", { stage: "searching" }], ["final", stored]]), [], undefined, [ASKED, stored]);
+    renderWithQuery(<ChatView workspaceId={WS} conversationId="c1" />);
+
+    await ask();
+
+    // The stored turn replaces the live one; only then is there a single copy of the question.
+    await waitFor(() => expect(screen.getAllByText(QUESTION, { selector: "p" })).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("thought-line").textContent).toContain("3.7s"));
+    expect(screen.getByTestId("thought-line").textContent).not.toContain("0.0s");
   });
 });
 

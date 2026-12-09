@@ -132,7 +132,7 @@ function Row({ workspaceId, document, online, onDelete }: {
         {retry.error instanceof ApiError ? <p className="text-sm text-badge-error">{retry.error.message}</p> : null}
       </div>
       <div className="flex gap-sm">
-        {status === "failed" || status === "partial" ? (
+        {status === "failed" ? (
           <Button
             variant="icon"
             aria-label={`Retry indexing ${document.filename}`}

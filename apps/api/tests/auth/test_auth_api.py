@@ -31,7 +31,15 @@ async def test_register_then_me(client: AsyncClient) -> None:
         "id": created.json()["id"],
         "email": "maya@example.com",
         "display_name": "Maya",
+        "is_demo": False,
     }
+
+
+async def test_demo_sessions_are_marked_as_demo(client: AsyncClient) -> None:
+    signed_in = await client.post("/v1/auth/demo-login", json={})
+
+    assert signed_in.json()["is_demo"] is True
+    assert (await client.get("/v1/auth/me")).json()["is_demo"] is True
 
 
 async def test_duplicate_register_conflict(client: AsyncClient) -> None:

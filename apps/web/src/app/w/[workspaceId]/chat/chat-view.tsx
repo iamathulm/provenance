@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleAlert, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 
@@ -17,6 +18,7 @@ import {
   type Citation,
 } from "@/lib/chat";
 import { useOnline } from "@/lib/online";
+import { useMe } from "@/lib/session";
 import { useWorkspace } from "@/lib/workspaces";
 
 import { Answer, AnswerText } from "./answer";
@@ -26,6 +28,10 @@ import { Composer } from "./composer";
 import { DeleteConversationDialog } from "./delete-conversation-dialog";
 import { SourceDrawer } from "./source-drawer";
 import { TOUR } from "./tour";
+
+function seconds(message: { latency_ms: number | null }): number | undefined {
+  return message.latency_ms === null ? undefined : message.latency_ms / 1000;
+}
 
 function Question({ text }: { text: string }) {
   return (
@@ -39,6 +45,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
   const router = useRouter();
   const online = useOnline();
   const workspace = useWorkspace(workspaceId);
+  const me = useMe();
   const conversations = useConversations(workspaceId);
   const create = useCreateConversation(workspaceId);
   const remove = useDeleteConversation(workspaceId);
@@ -60,7 +67,9 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
   const steps = asking.stages.map((stage) => stageLabel(stage).replace(/…$/, ""));
   const settled = asking.question !== null && !asking.busy && history.length >= baseline + 2;
 
-  const tour = TOUR[workspace.data?.profile ?? ""] ?? [];
+  // The questions are about the demo documents, which only the demo accounts can read.
+  const tour = me.data?.is_demo ? (TOUR[workspace.data?.profile ?? ""] ?? []) : [];
+  const empty = workspace.data?.document_count === 0 && messages.isSuccess && history.length === 0 && !asking.question;
   const open = conversations.data?.find((c) => c.id === conversationId);
   const cite = (citation: Citation, from: HTMLElement) => {
     trigger.current = from;
@@ -121,6 +130,17 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
         ) : messages.isError ? (
           <p role="alert" className="text-base text-badge-error">The conversation could not be loaded.</p>
         ) : null}
+        {empty ? (
+          <div className="flex flex-col items-start gap-sm rounded-md border border-hairline bg-surface-card p-lg">
+            <p className="text-base text-body">This workspace has no documents yet.</p>
+            <Link
+              href={`/w/${workspaceId}/documents`}
+              className="inline-flex min-h-10 items-center text-sm font-semibold text-link underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+            >
+              Upload documents
+            </Link>
+          </div>
+        ) : null}
         {history.map((message) =>
           message.role === "user" ? (
             <Question key={message.id} text={message.content} />
@@ -128,7 +148,7 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
             <div key={message.id} className="flex flex-col gap-sm">
               {/* The latest streamed answer keeps its folded thought line once it is stored. */}
               {message.id === asking.final?.id && steps.length > 0 ? (
-                <Thinking label="" steps={steps} working={false} />
+                <Thinking label="" steps={steps} working={false} seconds={seconds(message)} />
               ) : null}
               <Answer
                 message={message}
@@ -142,7 +162,12 @@ export function ChatView({ workspaceId, conversationId }: { workspaceId: string;
           <>
             <Question text={asking.question} />
             {asking.busy || asking.final ? (
-              <Thinking label={stageLabel(asking.stage)} steps={steps} working={asking.busy} />
+              <Thinking
+                label={stageLabel(asking.stage)}
+                steps={steps}
+                working={asking.busy}
+                seconds={asking.final ? seconds(asking.final) : undefined}
+              />
             ) : null}
             {asking.final ? (
               <Answer message={asking.final} onCite={cite} />
