@@ -19,7 +19,7 @@ Every layer runs locally and records its decision as a `GuardrailDecision`. That
 3. **Context guard:** retrieved chunks that carry injection text are quarantined and never reach the model.
 4. **Prompt:** sources are numbered, wrapped in `<source>` elements that cannot be closed from inside, and declared untrusted.
 5. **Streaming output guard:** the draft is released one sentence at a time, and only after an echo check (8-word overlap with quarantined text or the system prompt) and a PII check. An echo stops the stream and blocks the answer.
-6. **Citation verifier:** every sentence must cite a packed source. That source must support it (a FlashRank score of at least 0.5, or exact numbers for SQL rows), and every number in the sentence must appear in the cited sources. Sentences that fail are removed. If none survive, the answer abstains.
+6. **Citation verifier:** every claim must cite a packed source. A claim is a sentence, a list item or a table row. That source must support it (a FlashRank score of at least 0.5, or exact numbers for SQL rows), and every number in the claim must appear in the cited sources. Claims that fail are removed, and the list or table is rebuilt from what is left. If none survive, the answer abstains.
 
 Hosted classifiers (Prompt Guard, Llama Guard / gpt-oss-safeguard) are used only in evaluation (P5) as a comparison. They are never in the request path.
 
