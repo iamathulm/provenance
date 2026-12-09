@@ -437,7 +437,7 @@ describe("Stored answers", () => {
   it("explains a guardrail in plain words, once, without its internal name", async () => {
     const quarantined = {
       name: "indirect_injection",
-      stage: "context",
+      stage: "context" as const,
       action: "quarantine" as const,
       rule: "ignore_instructions",
       detail: "A retrieved passage contained instructions aimed at AI assistants and was excluded.",
