@@ -507,3 +507,17 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 - **After deploying, press Retry** on a scan that failed before: nothing re-queues old failures.
 - **Local runs without OCR** (no `TESSDATA_PREFIX`) behave as before: a scan fails with "Scanned documents are not supported". On Windows, download `eng.traineddata` from `tessdata_fast` and point `TESSDATA_PREFIX` at its folder; the real-OCR tests then run instead of skipping.
 - **Gotcha:** a deleted document's OCR job stops at the next page, so a delete during OCR is quiet, not an error.
+
+## Structured answers
+
+**Done:** an answer can be a paragraph, a bullet or numbered list, or a table, and each part is still checked against its sources.
+
+- **Units, not sentences** (`generation/layout.py`): the verifier reads an answer as sentences, list items and table rows. Each unit needs a citation and support. A removed unit never leaves a stray marker, a broken table row or a numbering gap: the text is rebuilt from the surviving units, and ordered lists are renumbered. A table keeps its header only while a row survives, and is dropped whole if its header holds a number no surviving row supports. A lead-in line ("Two options:") that cites nothing is kept only while something follows it.
+- **Streaming** (`answers/pipeline.py`): the guard releases whole units, holding back two while a line could still turn out to be a table header, so output rules run on what the reader will see.
+- **Web** (`lib/answer-blocks.ts`, `chat/answer.tsx`): React elements, no Markdown library. Citation chips show a number in order of first use, with the source's title and place as the accessible name, and the sources are listed under the answer. Tables sit in a focusable, labelled, horizontally scrolling region.
+- **Prompt:** `answer.structured` adds a layout rule to the pinned prompt (docs/prompt-optimization.md). Answer token limit 450 to 700. Re-measured on dev and test: abstention and injection results unchanged, citation precision 1.00, research faithfulness 1.00 to 0.95 (gate 0.05).
+- **Re-recorded:** answers, e2e and stack cassettes. A prompt change invalidates all three.
+
+**Gotchas for later phases:**
+- **Deleting a bind-mounted cassette directory stops the running container from writing there** (`File exists: '/cassettes'`): recreate the directory, then recreate the api container.
+- **The model picks the layout.** On "compare X, Y, Z" it chose a bullet list, not a table. The rule asks for a table only "when asked to compare", and rewording it is a prompt change that needs a new evaluation.
