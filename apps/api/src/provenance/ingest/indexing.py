@@ -1,4 +1,5 @@
-"""The `index_version` job: Parse → Chunk → Embed → Index → Activate, as recorded stages.
+"""The `index_version` job: Parse → Chunk → Embed → Index → Activate, as recorded stages. A PDF
+with no text of its own (a scan) gets an OCR stage after parsing.
 
 Re-running a version (after a crash or retry) first removes that version's chunks, points and
 tables, so the outcome is identical however many times it runs. Activation flips the new version
@@ -9,13 +10,16 @@ retrieval trusts, so readers never see a document disappear mid-swap.
 import asyncio
 import functools
 import io
+import tempfile
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path, PurePath
 from typing import Any, override
 
 import pyarrow.parquet as pq
+import pymupdf
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
@@ -25,10 +29,19 @@ from provenance.core.context import RequestContext
 from provenance.core.pipeline import Pipeline, SpanRecorder, Stage
 from provenance.documents.locking import lock_document
 from provenance.documents.models import Chunk, Document, DocumentVersion, VersionTable
+from provenance.ingest import ocr
 from provenance.ingest.chunking import ChunkDraft, chunk_document
 from provenance.ingest.parsers import parse
-from provenance.ingest.parsers.base import ParsedDocument, ParseFailedError
-from provenance.ingest.validation import UploadRejectedError, validate_upload
+from provenance.ingest.parsers.base import (
+    Anchor,
+    Block,
+    ParsedDocument,
+    ParseFailedError,
+    ParseWarning,
+)
+from provenance.ingest.parsers.pdf import MIN_PAGE_CHARS
+from provenance.ingest.parsers.text import split_paragraphs
+from provenance.ingest.validation import UploadRejectedError, ValidatedFile, validate_upload
 from provenance.profiles.loader import DomainProfile
 from provenance.retrieval.embeddings import Embedder, SparseEmbedding
 from provenance.retrieval.index import ChunkIndex, IndexPoint
@@ -39,6 +52,10 @@ from provenance.workspaces.models import Workspace
 EMBED_BATCH = 64
 PARTIAL_WARNINGS = frozenset({"low_text_extraction", "low_text_page"})
 PERMANENT_ERRORS = (ParseFailedError, UploadRejectedError)
+OCR_RUNNING = "This file is a scan, so it is being read with OCR. OCR files take longer to index."
+OCR_DONE = (
+    "Read with OCR, which takes longer to index. Check important wording against the original."
+)
 
 
 @dataclass
@@ -61,6 +78,7 @@ class VersionWork:
     stored: StoredFile
     profile: DomainProfile
     parsed: ParsedDocument | None = None
+    scanned_pages: list[int] = field(default_factory=list)  # pages OCR has to read
     drafts: list[ChunkDraft] = field(default_factory=list)
     dense: list[list[float]] = field(default_factory=list)
     sparse: list[SparseEmbedding] = field(default_factory=list)
@@ -91,12 +109,66 @@ class ParseStage(_VersionStage):
         validated = await asyncio.to_thread(
             validate_upload, data.stored.filename, data.stored.content, settings
         )
-        data.parsed = await asyncio.to_thread(
-            functools.partial(parse, max_table_rows=settings.max_table_rows),
-            validated,
-            data.profile,
-        )
+        no_text: ParseFailedError | None = None
+        try:
+            data.parsed = await asyncio.to_thread(
+                functools.partial(parse, max_table_rows=settings.max_table_rows),
+                validated,
+                data.profile,
+            )
+        except ParseFailedError as error:
+            if error.code != "no_text_extracted":
+                raise
+            no_text = error
+        data.scanned_pages = await self._scanned_pages(validated)
+        if no_text and not data.scanned_pages:
+            raise no_text
         return data
+
+    async def _scanned_pages(self, validated: ValidatedFile) -> list[int]:
+        if validated.kind != "pdf" or not ocr.available(self.deps.settings):
+            return []
+        return await asyncio.to_thread(ocr.pages_to_read, validated.content)
+
+
+class OcrStage(_VersionStage):
+    name = "ocr"
+    timeout_s = 900
+
+    @override
+    async def run(self, ctx: RequestContext, data: VersionWork) -> VersionWork:
+        settings = self.deps.settings
+        total = len(data.scanned_pages)
+        if total > settings.ocr_max_pages:
+            raise ParseFailedError(
+                "ocr_too_long",
+                f"This file is a scan of {total} pages. OCR reads up to "
+                f"{settings.ocr_max_pages}; split it into parts.",
+            )
+        tessdata = settings.tessdata_prefix
+        assert tessdata is not None  # noqa: S101 - ParseStage lists pages only when OCR is on
+        data.version.warnings = [_warning_json("ocr", OCR_RUNNING, None)]
+        texts: dict[int, str] = {}
+        with tempfile.TemporaryDirectory(prefix="ocr-", ignore_cleanup_errors=True) as folder:
+            pdf = Path(folder) / "scan.pdf"
+            await asyncio.to_thread(pdf.write_bytes, data.stored.content)
+            for done, number in enumerate(data.scanned_pages, start=1):
+                await self._stop_if_deleted(data)
+                self.stage_label = f"ocr {done}/{total}"
+                await self.mark(data)
+                texts[number] = await asyncio.to_thread(ocr.read_page, pdf, number, tessdata)
+        data.parsed = await asyncio.to_thread(_ocr_document, data, texts)
+        return data
+
+    async def _stop_if_deleted(self, data: VersionWork) -> None:
+        """A long job must notice that its document was deleted, not finish reading it."""
+        live = await data.db.scalar(
+            select(Document.id).where(
+                Document.id == data.document.id, Document.deleted_at.is_(None)
+            )
+        )
+        if live is None:
+            raise DocumentGoneError
 
 
 class ChunkStage(_VersionStage):
@@ -195,6 +267,28 @@ class ActivateStage(_VersionStage):
 
 class DocumentGoneError(Exception):
     """The document was deleted while its version was being indexed."""
+
+
+def _ocr_document(data: VersionWork, texts: dict[int, str]) -> ParsedDocument:
+    """The parsed document made from what OCR read, one anchor per page."""
+    with pymupdf.open(stream=data.stored.content, filetype="pdf") as document:
+        page_count = document.page_count
+    title = data.parsed.title if data.parsed else PurePath(data.stored.filename).stem
+    parsed = ParsedDocument(title=title, unit_count=page_count)
+    parsed.warnings.append(ParseWarning("ocr", OCR_DONE))
+    for number in range(1, page_count + 1):
+        anchor = Anchor.for_page(number)
+        text = texts.get(number, "")
+        if len(text.strip()) < MIN_PAGE_CHARS:
+            parsed.warnings.append(
+                ParseWarning("low_text_page", f"No text could be read from page {number}.", anchor)
+            )
+        parsed.blocks.extend(Block(p, anchor) for p in split_paragraphs(text))
+    if not parsed.blocks:
+        raise ParseFailedError(
+            "no_text_extracted", "No text could be read from this file, even with OCR."
+        )
+    return parsed
 
 
 async def _is_newest_ready(db: AsyncSession, document: Document, version: DocumentVersion) -> bool:
@@ -308,12 +402,15 @@ async def index_version(
             return
         work.version.status = "processing"
         work.version.error_code = work.version.error_message = None
+        work.version.warnings = []  # a retry starts clean
         await db.commit()
         ctx = RequestContext(correlation_id=correlation_id, workspace_id=work.workspace.id)
         pipeline = Pipeline(deps.recorder)
         try:
+            work = await pipeline.run_stage(ctx, ParseStage(deps), work)
+            if work.scanned_pages:
+                work = await pipeline.run_stage(ctx, OcrStage(deps), work)
             for stage in (
-                ParseStage(deps),
                 ChunkStage(deps),
                 EmbedStage(deps),
                 IndexStage(deps),
@@ -335,6 +432,7 @@ async def mark_version_failed(
     version = await db.get_one(DocumentVersion, version_id)
     version.status = "failed"
     version.stage = None
+    version.warnings = []  # e.g. the "being read with OCR" notice
     version.error_code = code
     version.error_message = message[:500]
     version.completed_at = datetime.now(UTC)

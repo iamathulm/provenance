@@ -27,7 +27,8 @@ def parse_pdf(content: bytes, fallback_title: str) -> ParsedDocument:
             0,
             ParseWarning(
                 "low_text_extraction",
-                "Most pages have no extractable text; this looks scanned. OCR is not supported.",
+                "Most pages have no extractable text; this looks scanned. "
+                "OCR runs only on a file with no text at all.",
             ),
         )
     return parsed

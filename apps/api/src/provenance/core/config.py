@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     sql_max_rows: int = 200
     sql_timeout_s: float = 5.0
     max_pages: int = 200
+    # Folder holding Tesseract's eng.traineddata (env TESSDATA_PREFIX). Unset turns OCR off.
+    tessdata_prefix: Path | None = None
+    ocr_max_pages: int = 40  # OCR takes seconds per page on one CPU
     max_table_rows: int = 50_000
     file_link_ttl_s: int = 300
     # Peers whose X-Forwarded-For is trusted for client IPs (e.g. the web app proxy).

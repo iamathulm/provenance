@@ -28,6 +28,22 @@ def pdf_bytes(pages: list[str], *, password: str | None = None) -> bytes:
     return data
 
 
+def scanned_pdf_bytes(pages: list[str], *, typed: str = "") -> bytes:
+    """Each page is a picture of its text, as a scanner makes it. `typed` adds real text on top
+    of every page (a page number or watermark)."""
+    source = pymupdf.open(stream=pdf_bytes(pages), filetype="pdf")
+    doc = pymupdf.open()
+    for original in source:
+        page = doc.new_page(width=original.rect.width, height=original.rect.height)
+        page.insert_image(page.rect, pixmap=original.get_pixmap(dpi=150))
+        if typed:
+            page.insert_text((50, 820), typed, fontsize=9)
+    data: bytes = doc.tobytes(deflate=True)
+    doc.close()
+    source.close()
+    return data
+
+
 def docx_bytes(structure: list[tuple[str, str]]) -> bytes:
     """(style, text) pairs; style is 'Heading 1', 'Heading 2' or 'Normal'."""
     document = DocxDocument()

@@ -57,6 +57,12 @@ jobs:
           key: models-${{ hashFiles('apps/api/src/provenance/core/config.py') }}
       - name: Install
         run: uv sync --frozen
+      - name: OCR language data, as in the image
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr-eng
+          test -f /usr/share/tesseract-ocr/5/tessdata/eng.traineddata
+          echo "TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata" >> "$GITHUB_ENV"
       - name: Lint
         run: uv run ruff check .
       - name: Format
