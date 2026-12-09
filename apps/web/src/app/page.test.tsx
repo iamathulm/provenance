@@ -38,7 +38,7 @@ describe("Landing page", () => {
 
   it("uses one wording for the main action and sends it to sign-in", () => {
     render(<Home />);
-    const actions = screen.getAllByRole("link", { name: "Try the demo" });
+    const actions = screen.getAllByRole("link", { name: "Try now" });
 
     expect(actions.length).toBeGreaterThanOrEqual(2); // hero and close
     expect(actions.every((a) => a.getAttribute("href") === "/sign-in")).toBe(true);
@@ -93,6 +93,18 @@ describe("Landing page", () => {
     expect(link.getAttribute("href")).toBe("https://github.com/iamathulm/provenance");
     expect(link.querySelector("svg[aria-hidden='true']")).not.toBeNull();
     expect(screen.queryByText("Read the code")).toBeNull();
+  });
+
+  it("ends with the name alone and the same repo button", () => {
+    render(<Home />);
+    const footer = screen.getByRole("contentinfo");
+
+    const link = within(footer).getByRole("link", { name: "View the Repo" });
+
+    expect(within(footer).getByText("Provenance")).toBeDefined();
+    expect(footer.textContent).not.toContain("free tiers");
+    expect(link.getAttribute("href")).toBe("https://github.com/iamathulm/provenance");
+    expect(link.querySelector("svg[aria-hidden='true']")).not.toBeNull();
   });
 
   it("changes the background from one section to the next", () => {

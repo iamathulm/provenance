@@ -23,13 +23,13 @@ const SOURCE: CardNavItem = {
 export function navModel(user: { email: string } | undefined, isOperator: boolean): NavModel {
   if (!user) {
     return {
-      cta: { label: "Try the demo", href: "/sign-in" },
+      cta: { label: "Try now", href: "/sign-in" },
       items: [
         {
           label: "Product",
           description: "Cited answers over your own documents.",
           links: [
-            { label: "Try the demo", href: "/sign-in" },
+            { label: "Try now", href: "/sign-in" },
             { label: "Sign in", href: "/sign-in" },
           ],
         },

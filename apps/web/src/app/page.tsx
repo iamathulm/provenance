@@ -2,12 +2,10 @@ import { ArrowRight, FileSearch, FileUp, ListChecks, PenLine } from "lucide-reac
 import Link from "next/link";
 
 import { Reveal, RevealHeading } from "@/components/motion/reveal";
-import { GithubMark } from "@/components/ui/github-mark";
+import { REPO, RepoButton } from "@/components/repo-button";
 
 import { HeroBackground } from "./landing/hero-background";
 import { ProductPreview } from "./landing/product-preview";
-
-const REPO = "https://github.com/iamathulm/provenance";
 
 const STEPS = [
   {
@@ -80,16 +78,10 @@ export default function Home() {
                   href="/sign-in"
                   className="inline-flex h-12 items-center justify-center gap-sm rounded-full bg-action px-xl text-base font-semibold text-on-action outline-none hover:bg-action/85 focus-visible:ring-3 focus-visible:ring-on-primary focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                 >
-                  Try the demo
+                  Try now
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
-                <a
-                  href={REPO}
-                  className="inline-flex h-12 items-center justify-center gap-sm rounded-full bg-surface-card px-xl text-base font-semibold text-ink outline-none hover:bg-surface-bone focus-visible:ring-3 focus-visible:ring-on-primary focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
-                >
-                  <GithubMark className="size-5" />
-                  View the Repo
-                </a>
+                <RepoButton className="focus-visible:ring-on-primary focus-visible:ring-offset-brand" />
               </div>
             </div>
             <ProductPreview />
@@ -195,7 +187,7 @@ export default function Home() {
                   href="/sign-in"
                   className="inline-flex h-12 items-center gap-sm rounded-full bg-on-dark px-xl text-base font-semibold text-surface-dark outline-none hover:bg-on-dark/90 focus-visible:ring-3 focus-visible:ring-on-dark focus-visible:ring-offset-2 focus-visible:ring-offset-surface-dark"
                 >
-                  Try the demo
+                  Try now
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
                 <a
@@ -210,11 +202,9 @@ export default function Home() {
         </section>
       </main>
       <footer className="bg-surface-deep text-on-dark-mute">
-        <div className="wrap flex flex-col gap-md py-xxxl text-sm sm:flex-row sm:justify-between">
-          <span>Provenance · built on free tiers: Groq, Qdrant, PostgreSQL</span>
-          <a href={REPO} className="text-on-dark underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring">
-            Source on GitHub
-          </a>
+        <div className="wrap flex flex-col items-start gap-md py-xxxl text-sm sm:flex-row sm:items-center sm:justify-between">
+          <span>Provenance</span>
+          <RepoButton className="focus-visible:ring-on-dark focus-visible:ring-offset-surface-deep" />
         </div>
       </footer>
     </>

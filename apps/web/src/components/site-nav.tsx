@@ -52,7 +52,7 @@ function Bar() {
   const hydrated = useHydrated();
   const model = navModel(hydrated ? me.data : undefined, hydrated && operator.isSuccess);
 
-  // Inside the app, wait for the session rather than flash "Try the demo" at someone signed in.
+  // Inside the app, wait for the session rather than flash "Try now" at someone signed in.
   const known = PUBLIC_PATHS.includes(pathname) || (hydrated && !me.isPending);
   let cta: CardNavCta | undefined;
   if (known && model.cta === "sign-out" && pathname === "/") {

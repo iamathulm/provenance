@@ -45,9 +45,36 @@ describe("SignInForm", () => {
     fill("someone@example.com", "wrong-password");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect((await screen.findByRole("alert")).textContent).toBe("Email or password is incorrect.");
+    expect((await screen.findByRole("alert")).textContent).toContain("Email or password is incorrect. New here?");
     expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("someone@example.com");
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("offers an account for the typed email after a failed sign-in", async () => {
+    mockApi({
+      "POST /v1/auth/login": () => apiError(401, "invalid_credentials", "Invalid email or password."),
+    });
+    renderWithQuery(<SignInForm next={null} />);
+
+    fill("someone@example.com", "wrong-password");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create an account with this email" }));
+
+    expect(screen.getByRole("heading", { name: "Create an account" })).toBeDefined();
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("someone@example.com");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not suggest an account when sign-in fails for another reason", async () => {
+    mockApi({
+      "POST /v1/auth/login": () => apiError(429, "rate_limited", "Too many sign-in attempts. Try again later."),
+    });
+    renderWithQuery(<SignInForm next={null} />);
+
+    fill("someone@example.com", "wrong-password");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Too many sign-in attempts. Try again later.");
   });
 
   it("makes the demo button the one primary action in demo mode", () => {

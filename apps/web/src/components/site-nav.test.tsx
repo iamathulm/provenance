@@ -34,7 +34,7 @@ afterEach(() => vi.unstubAllGlobals());
 const cta = (name: string) => screen.findByRole("button", { name, hidden: true });
 // The call to action, not the same-named link inside a menu card (those sit in list items).
 const demoCta = () =>
-  screen.queryAllByRole("link", { name: "Try the demo", hidden: true }).filter((link) => !link.closest("li"));
+  screen.queryAllByRole("link", { name: "Try now", hidden: true }).filter((link) => !link.closest("li"));
 
 describe("SiteNav", () => {
   it("links the wordmark to the landing page and invites a signed-out visitor to try the demo", async () => {
@@ -77,7 +77,7 @@ describe("SiteNav", () => {
     expect(demoCta()).toHaveLength(0);
   });
 
-  it("does not offer Try the demo on the sign-in page itself", async () => {
+  it("does not offer Try now on the sign-in page itself", async () => {
     mockApi({ "GET /v1/auth/me": SIGNED_OUT });
     pathname = "/sign-in";
     renderWithQuery(<SiteNav />);
