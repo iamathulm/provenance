@@ -1,8 +1,0 @@
-{
-  "model": "openai/gpt-oss-20b",
-  "text": "{\"answerable\":false,\"sql\":\"\"}",
-  "usage": {
-    "prompt_tokens": 542,
-    "completion_tokens": 59
-  }
-}

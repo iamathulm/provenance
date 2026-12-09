@@ -10,3 +10,9 @@ Run 2026-11-28T07:09:36+00:00 at `1538050af52d`. Objective = mean of faithfulnes
 | answer.concise | 0.915 | 1169 | – |
 
 Winner on test: `answer.strict_citation` (+0.061 vs baseline); pinned as the new baseline.
+
+## Layout rule (2026-12-09)
+
+`answer.structured` is `answer.strict_citation` with rule 6 replaced: pick the shape that fits (a sentence or two for one fact, a "- " list for several items, a numbered list for steps, a table to compare), no headings, every sentence, item and row ends with its source ids, under 180 words. The answer token limit went from 450 to 700 so a table is not cut off.
+
+It was scored on the same 10 dev and 10 test items per domain as the pinned prompt, and kept because the gates held: abstention recall and injections blocked unchanged (1.00), false abstentions 0.00, citation precision 1.00, sentence coverage not lower by more than 0.02 on dev, and faithfulness not lower by more than 0.05 (research test 1.00 → 0.95, company unchanged at 0.82). See `eval/reports/answers-*.md` and `docs/eval-report.md`. Prompt text changes the cassette keys, so the answer cassettes were re-recorded.

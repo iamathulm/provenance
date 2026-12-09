@@ -115,7 +115,7 @@ describe("Landing page", () => {
 
     expect(results.textContent).toContain("Recall@5 is 0.81–0.92");
     expect(results.textContent).toContain("Every unanswerable test question was declined (5 in all)");
-    expect(results.textContent).toContain("0.82 for the company files and 1.00 for the papers");
+    expect(results.textContent).toContain("0.82 for the company files and 0.95 for the papers");
     expect(results.textContent).not.toMatch(/always declined|every time/);
     expect(within(results).getAllByRole("row")).toHaveLength(5); // header + four measures
   });

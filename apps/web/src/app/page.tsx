@@ -37,7 +37,7 @@ const STEPS = [
 const RESULTS = [
   { label: "Recall@5", company: "0.92", research: "0.81" },
   { label: "Citation precision", company: "1.00", research: "1.00" },
-  { label: "Faithfulness", company: "0.82", research: "1.00" },
+  { label: "Faithfulness", company: "0.82", research: "0.95" },
   { label: "Unanswerable questions declined", company: "1.00", research: "1.00" },
 ];
 
@@ -121,7 +121,7 @@ export default function Home() {
                 On the test questions, Recall@5 is 0.81–0.92: the right passage usually lands in the top 5.
                 Every unanswerable test question was declined (5 in all), and on the answers we checked
                 every cited document held the evidence. Faithfulness, whether the cited sources support
-                what is said, is 0.82 for the company files and 1.00 for the papers.
+                what is said, is 0.82 for the company files and 0.95 for the papers.
               </p>
               <p className="text-base leading-[1.56] text-charcoal">
                 Retrieval was tuned elsewhere; the answer prompt was chosen on these questions, so the answer

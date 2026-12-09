@@ -1,0 +1,8 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "text": "GroundLink 4.2 requires aircraft firmware 3.8 or later [S1]. The sources do not state that a firmware rollback occurred in June 2026; they only note that firmware was rolled back to 3.9.0 following the Harrier Mini firmware 3.9.1 issue [S2].",
+  "usage": {
+    "prompt_tokens": 831,
+    "completion_tokens": 70
+  }
+}
