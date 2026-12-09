@@ -39,7 +39,12 @@ def scorer(table: dict[tuple[str, Split], float]):  # type: ignore[no-untyped-de
 def test_variants_ship_and_load() -> None:
     names = variant_ids()
 
-    assert names == ["answer.abstention_first", "answer.concise", "answer.strict_citation"]
+    assert names == [
+        "answer.abstention_first",
+        "answer.concise",
+        "answer.strict_citation",
+        "answer.structured",
+    ]
     for name in names:
         variant = load_prompt(name, directory=load_prompt("answer").directory / "variants")
         assert "NO_ANSWER" in variant.system

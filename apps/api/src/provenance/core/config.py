@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     # off: call Groq; replay: answer only from recorded cassettes; record: call Groq and save.
     llm_cassettes: Literal["off", "replay", "record"] = "off"
     llm_cassette_dir: Path = REPO_ROOT / "eval" / "cassettes"
-    answer_max_tokens: int = 450
+    answer_max_tokens: int = 700
     # Per user, so one person cannot spend the shared free quota for everyone.
     register_per_ip_hour: int = 5
     register_total_hour: int = 50
