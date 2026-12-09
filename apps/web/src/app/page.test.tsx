@@ -38,7 +38,7 @@ describe("Landing page", () => {
 
   it("uses one wording for the main action and sends it to sign-in", () => {
     render(<Home />);
-    const actions = screen.getAllByRole("link", { name: "Try the demo" });
+    const actions = screen.getAllByRole("link", { name: "Try now" });
 
     expect(actions.length).toBeGreaterThanOrEqual(2); // hero and close
     expect(actions.every((a) => a.getAttribute("href") === "/sign-in")).toBe(true);

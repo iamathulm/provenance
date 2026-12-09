@@ -80,7 +80,7 @@ export default function Home() {
                   href="/sign-in"
                   className="inline-flex h-12 items-center justify-center gap-sm rounded-full bg-action px-xl text-base font-semibold text-on-action outline-none hover:bg-action/85 focus-visible:ring-3 focus-visible:ring-on-primary focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                 >
-                  Try the demo
+                  Try now
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
                 <a
@@ -195,7 +195,7 @@ export default function Home() {
                   href="/sign-in"
                   className="inline-flex h-12 items-center gap-sm rounded-full bg-on-dark px-xl text-base font-semibold text-surface-dark outline-none hover:bg-on-dark/90 focus-visible:ring-3 focus-visible:ring-on-dark focus-visible:ring-offset-2 focus-visible:ring-offset-surface-dark"
                 >
-                  Try the demo
+                  Try now
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
                 <a
