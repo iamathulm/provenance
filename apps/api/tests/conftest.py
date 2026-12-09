@@ -70,6 +70,7 @@ def settings() -> Settings:
         qdrant_url=TEST_QDRANT_URL,
         demo_mode=True,
         warm_models_on_start=False,
+        tessdata_prefix=None,  # OCR tests opt in, whatever TESSDATA_PREFIX the machine has
         # Rows are written at once so a test can read them back; `buffered_telemetry` tests opt in.
         telemetry_flush_interval_s=0,
     )
