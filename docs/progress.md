@@ -535,3 +535,5 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 **Gotchas for later phases:**
 - **Reranking improves at once; vectors need a reindex.** Documents indexed before this keep vectors made from the bare text until re-uploaded or reindexed. The demo snapshot is rebuilt by CI.
 - **A heading word can now carry a weak question past the relevance floor** ("battery fault pack colour?" matches a heading called "Battery fault"). The model still declines when the passage does not answer it.
+- **The stack recording holds only the first three sources** (`CONTEXT_MAX_SOURCES: "3"` in `docker-compose.e2e.yml`). The prompt lists sources in rerank order, and below the third the scores sit within a thousandth of zero, so another CPU can swap them: the first recording replayed here and missed on CI. The top three are far apart.
+- **Re-recording needs an empty answer cache.** An identical question over unchanged documents is served from the cache and never reaches the model, so nothing is written: `docker compose down -v` first, then start with `E2E_CASSETTES=record`.
