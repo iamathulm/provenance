@@ -97,8 +97,11 @@ async def test_evaluation_survives_provider_errors(indexed: Harness) -> None:
         return replies(request)
 
     pipeline = answerer(indexed, ScriptedProvider(answer=flaky))
+    # Without the last item: "battery fault pack colour?" now matches the runbook's heading, so it
+    # reaches the model, and a model that has just rate-limited would refuse it too.
+    golden = GoldenSet(domain="company", split="dev", items=GOLDEN.items[:3])
 
-    report = await evaluate_answers(indexed.session_factory, pipeline, GOLDEN, None, None)
+    report = await evaluate_answers(indexed.session_factory, pipeline, golden, None, None)
     failed = report.items[1]
 
     assert (failed.status, failed.error_code) == ("error", "llm_rate_limited")

@@ -41,7 +41,12 @@ class FakeEmbedder:
 
 
 class FakeReranker:
-    """Scores by how many query words a passage contains."""
+    """Scores by how many query words a passage contains.
+
+    Passages that share as many words tie, and a tie keeps the order the search returned them in,
+    which varies with chunk ids that are random per run. A fraction of a point from a hash of the
+    passage breaks ties the same way every run, so a recorded prompt (sources in order) replays.
+    """
 
     def __init__(self) -> None:
         self.calls = 0
@@ -49,7 +54,11 @@ class FakeReranker:
     def score(self, query: str, passages: list[str]) -> list[float]:
         self.calls += 1
         words = set(query.lower().split())
-        return [float(len(words & set(p.lower().split()))) for p in passages]
+        return [
+            len(words & set(p.lower().split()))
+            + int.from_bytes(hashlib.sha256(p.encode()).digest()[:4], "big") / 2**32 / 1000
+            for p in passages
+        ]
 
 
 class FailingReranker:

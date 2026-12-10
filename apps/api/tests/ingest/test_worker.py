@@ -13,7 +13,7 @@ from provenance.ingest.indexing import ChunkStage, VersionWork
 from provenance.ingest.models import Job
 from provenance.observability.models import StageSpan
 from tests.ingest.harness import Harness
-from tests.ingest.samples import pdf_bytes
+from tests.ingest.samples import docx_bytes, pdf_bytes
 from tests.retrieval.fakes import FakeEmbedder
 
 RUNBOOK = (
@@ -216,3 +216,32 @@ async def test_heartbeat_only_extends_an_owned_lease(harness: Harness) -> None:
     async with harness.session_factory() as db:
         assert await jobs.heartbeat(db, job.id, "owner") is True
         assert await jobs.heartbeat(db, job.id, "intruder") is False
+
+
+class RecordingEmbedder(FakeEmbedder):
+    def __init__(self) -> None:
+        super().__init__()
+        self.texts: list[str] = []
+
+    @override
+    def embed_dense(self, texts: list[str]) -> list[list[float]]:
+        self.texts += texts
+        return super().embed_dense(texts)
+
+
+async def test_word_chunks_are_embedded_with_their_title_and_heading(
+    harness: Harness, db: AsyncSession
+) -> None:
+    embedder = RecordingEmbedder()
+    harness.deps.embedder = embedder
+    document_id, _ = await harness.upload(
+        "report.docx",
+        docx_bytes([("Heading 1", "The seven tasks"), ("Normal", "Connect-the-Dots and Maze.")]),
+    )
+
+    await harness.worker.run_until_idle()
+    title = (await db.get_one(Document, document_id)).title
+    stored = (await db.scalars(select(Chunk.text))).one()
+
+    assert embedder.texts == [f"{title} > The seven tasks\nConnect-the-Dots and Maze."]
+    assert stored == "Connect-the-Dots and Maze."  # what a citation quotes is unchanged

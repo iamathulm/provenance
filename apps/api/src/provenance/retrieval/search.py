@@ -32,6 +32,7 @@ from provenance.profiles.loader import DomainProfile
 from provenance.retrieval.embeddings import Embedder, SparseEmbedding
 from provenance.retrieval.fusion import rrf
 from provenance.retrieval.index import ChunkIndex, ScoredPoint
+from provenance.retrieval.passage import passage_text
 from provenance.retrieval.rerank import Reranker
 from provenance.workspaces.models import Workspace
 
@@ -281,9 +282,11 @@ class RerankStage(Stage[_Work, _Work]):
         pool = data.authorized[: data.rerank_candidates or self._candidates]
         with RerankStage._in_flight_lock:
             RerankStage._in_flight += 1
-        job = self._executor.submit(
-            self._score, data.request.query, [chunk.text for _, chunk, _ in pool]
-        )
+        passages = [
+            passage_text(doc.title, chunk.anchor_kind, chunk.section_path, chunk.text)
+            for _, chunk, doc in pool
+        ]
+        job = self._executor.submit(self._score, data.request.query, passages)
         job.add_done_callback(self._finished)
         scores = await asyncio.wrap_future(job)
         ranked = sorted(zip(pool, scores, strict=True), key=lambda pair: -pair[1])

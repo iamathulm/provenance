@@ -29,7 +29,7 @@ def _dispatch(validated: ValidatedFile, profile: DomainProfile, max_rows: int) -
         case "pdf":
             return parse_pdf(content, title)
         case "docx":
-            return parse_docx(content, title)
+            return parse_docx(content, title, rows_per_chunk)
         case "pptx":
             return parse_pptx(content, title)
         case "txt":
