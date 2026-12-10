@@ -522,3 +522,18 @@ App routes stay within the 40 kB budget. A sweep of 5 screens × 1280, 768 and 3
 - **Deleting a bind-mounted cassette directory stops the running container from writing there** (`File exists: '/cassettes'`): recreate the directory, then recreate the api container.
 - **The evaluation barely sees lists or tables.** Most golden questions ask for one fact, so the recorded answers are mostly prose: of the 23 answered items, 2 are lists and none is a table. These scores show that the layout rule did not hurt prose answers; they do not measure how faithful list or table answers are. That rests on the verifier's unit tests and on live checks until the golden set gains structured questions (which would change which items a 10-item run picks, so it is a re-baseline, not a quiet addition).
 - **The model picks the layout.** On "compare X, Y, Z" it chose a bullet list, not a table. The rule asks for a table only "when asked to compare", and rewording it is a prompt change that needs a new evaluation.
+
+## Word files: heading context and table row groups
+
+**Done:** a question about "the benchmarks" now finds a Word table that sits under a heading with that word. The cells alone never said it: the reranker scored the question 0.000, under the 0.05 relevance floor, and the answer was "Not enough evidence".
+
+- **Search text** (`retrieval/passage.py`): a Word or text chunk is embedded and reranked as `title > heading path` plus its text. One helper serves both, so the two cannot drift. The stored text, the quoted excerpt and the prompt (which already carries title and location in the `<source>` tag) are unchanged. Pages, slides and spreadsheet rows are left alone.
+- **Tables** (`ingest/parsers/docx.py`): a Word table becomes row groups of `table_rows_per_chunk` (20) rows, each led by the header row, as spreadsheet rows already were. Before, an 80-row table was one 647-token chunk and the reranker read only its first 320 tokens. A line break inside a cell no longer splits its row.
+- **Measured** (held-out test split, retrieval gate passes): company factual MRR@10 0.852 to 0.944, recall@5 unchanged at 1.00; research unchanged (PDFs are not touched). One more route miss (7 to 8): a docs question whose top results include a table chunk.
+- **Re-recorded:** the `eval/cassettes/e2e` and `eval/cassettes/stack` answers (different sources reach the prompt). The stack one needs a snapshot rebuilt from the new code: CI does that, and locally `seed-demo --with-corpora` then `snapshot-export` before starting the stack. The recorded answer cassettes under `eval/cassettes/answers` and the committed answer reports predate this change; their next run re-records.
+
+**Gotchas for later phases:**
+- **Reranking improves at once; vectors need a reindex.** Documents indexed before this keep vectors made from the bare text until re-uploaded or reindexed. The demo snapshot is rebuilt by CI.
+- **A heading word can now carry a weak question past the relevance floor** ("battery fault pack colour?" matches a heading called "Battery fault"). The model still declines when the passage does not answer it.
+- **The stack recording holds only the first three sources** (`CONTEXT_MAX_SOURCES: "3"` in `docker-compose.e2e.yml`). The prompt lists sources in rerank order, and below the third the scores sit within a thousandth of zero, so another CPU can swap them: the first recording replayed here and missed on CI. The top three are far apart.
+- **Re-recording needs an empty answer cache.** An identical question over unchanged documents is served from the cache and never reaches the model, so nothing is written: `docker compose down -v` first, then start with `E2E_CASSETTES=record`.

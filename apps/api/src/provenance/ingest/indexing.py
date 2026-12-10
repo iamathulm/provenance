@@ -45,6 +45,7 @@ from provenance.ingest.validation import UploadRejectedError, ValidatedFile, val
 from provenance.profiles.loader import DomainProfile
 from provenance.retrieval.embeddings import Embedder, SparseEmbedding
 from provenance.retrieval.index import ChunkIndex, IndexPoint
+from provenance.retrieval.passage import passage_text
 from provenance.storage.models import StoredFile
 from provenance.storage.service import put_file
 from provenance.workspaces.models import Workspace
@@ -190,7 +191,11 @@ class EmbedStage(_VersionStage):
     @override
     async def run(self, ctx: RequestContext, data: VersionWork) -> VersionWork:
         await self.mark(data)
-        texts = [draft.text for draft in data.drafts]
+        assert data.parsed is not None  # noqa: S101 - set by ParseStage
+        title = data.parsed.title
+        texts = [
+            passage_text(title, d.anchor.kind, d.anchor.section_path, d.text) for d in data.drafts
+        ]
         for start in range(0, len(texts), EMBED_BATCH):
             batch = texts[start : start + EMBED_BATCH]
             data.dense.extend(await asyncio.to_thread(self.deps.embedder.embed_dense, batch))

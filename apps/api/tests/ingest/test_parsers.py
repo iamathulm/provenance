@@ -203,3 +203,42 @@ def test_pptx_text_inside_grouped_shapes_is_indexed(company: DomainProfile) -> N
     parsed = run("arch.pptx", buffer.getvalue(), company)
 
     assert "Dock talks to GroundLink over LTE" in parsed.blocks[0].text
+
+
+def _docx_with_table(rows: list[list[str]]) -> bytes:
+    from docx import Document as DocxDocument
+
+    document = DocxDocument()
+    document.add_heading("The seven tasks (benchmarks)", level=2)
+    table = document.add_table(rows=len(rows), cols=len(rows[0]))
+    for r, row in enumerate(rows):
+        for c, value in enumerate(row):
+            table.rows[r].cells[c].text = value
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def test_a_long_word_table_becomes_row_groups_that_repeat_the_header(
+    company: DomainProfile,
+) -> None:
+    rows = [["Task", "Images"], *[[f"Task {n}", str(100 + n)] for n in range(45)]]
+
+    parsed = run("tasks.docx", _docx_with_table(rows), company)
+
+    groups = [b for b in parsed.blocks if b.is_table]
+    assert [b.text.count("\n") for b in groups] == [20, 20, 5]  # 20 rows a chunk, as for CSV
+    assert all(b.text.startswith("Task | Images\n") for b in groups)
+    assert "Task: Task 44; Images: 144" in groups[-1].text
+    assert {b.anchor.section_path for b in groups} == {"The seven tasks (benchmarks)"}
+
+
+def test_a_line_break_inside_a_word_table_cell_stays_on_its_row(company: DomainProfile) -> None:
+    rows = [["Task", "Data"], ["VPCT", "100 hand-made\nimages"]]
+
+    parsed = run("tasks.docx", _docx_with_table(rows), company)
+
+    assert parsed.blocks[-1].text.splitlines() == [
+        "Task | Data",
+        "Task: VPCT; Data: 100 hand-made images",
+    ]
