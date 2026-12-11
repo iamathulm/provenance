@@ -23,8 +23,8 @@ dev = [
   "vulture>=2.13",
   "pre-commit>=4",
   "pytest-asyncio>=1.5",
-  "types-pyyaml>=6.0.12.20261122",
-  "types-openpyxl>=3.1.5.20261122",
+  "types-pyyaml>=6.0.12.20261206",
+  "types-openpyxl>=3.1.5.20261204",
   "pyarrow-stubs>=20.0.0.20260819",
   "pip-audit>=2.10.1",
 ]
