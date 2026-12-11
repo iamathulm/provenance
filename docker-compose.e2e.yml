@@ -7,9 +7,11 @@ services:
     environment:
       LLM_CASSETTES: ${E2E_CASSETTES:-replay}
       LLM_CASSETTE_DIR: /cassettes
-      # The prompt carries the sources in rerank order. Below the first three the scores sit within
-      # a thousandth of zero, and a different CPU can swap them, so a recording that holds them
-      # replays on one machine and misses on another. The first three are far apart.
-      CONTEXT_MAX_SOURCES: "3"
+      # The prompt carries the sources in rerank order. For the recorded question two passages
+      # score 1.00 and 0.82; the next are within a hundredth of zero, and a different CPU can swap
+      # them, so a recording that holds them replays on one machine and misses on another. (The
+      # poisoned FAQ passage, third at 0.74, is quarantined before the prompt is built, so a limit
+      # of three would admit the first of the near-zero ones.)
+      CONTEXT_MAX_SOURCES: "2"
     volumes:
       - ./eval/cassettes/stack:/cassettes
