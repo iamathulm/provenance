@@ -37,7 +37,7 @@ services:
     restart: unless-stopped
 
   qdrant:
-    image: qdrant/qdrant:v1.20.2-unprivileged
+    image: qdrant/qdrant:v1.20.3-unprivileged
     volumes:
       - qdrant-data:/qdrant/storage
     healthcheck:
