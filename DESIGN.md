@@ -24,6 +24,8 @@ colors:
   primary-pressed: "#A31A00"
   on-primary: "#FFFFFF"
   link: "#C01F00"
+  action: "#202020"
+  on-action: "#FCFCFC"
   badge-success: "#1F6E4A"
   surface-success: "#E3F4EB"
   badge-warning: "#8A5300"
@@ -150,8 +152,8 @@ components:
     backgroundColor: "{colors.primary-pressed}"
     textColor: "{colors.on-primary}"
   button-dark:
-    backgroundColor: "{colors.surface-dark}"
-    textColor: "{colors.on-dark}"
+    backgroundColor: "{colors.action}"
+    textColor: "{colors.on-action}"
     typography: "{typography.button-md}"
     rounded: "{rounded.full}"
     height: 44px
@@ -389,7 +391,9 @@ only on full-bleed bands (landing hero, footer).
 - **Buttons:** `button-primary` (one per viewport), `button-dark` (primary-weight alternative),
   `button-outline` (secondary), `button-ghost` (inline: copy, feedback, show trace), `button-icon`
   (36px, 44px on touch). All implement default, hover, focus, pressed, disabled (with helper text)
-  and busy states.
+  and busy states. Primary-weight dark controls use the `action` / `on-action` pair
+  (`bg-action`, `text-on-action`), which inverts in dark mode; `surface-dark` is for code wells and
+  featured cards only.
 - **Inputs:** pill `text-input`; the multiline chat composer uses `{rounded.lg}` and a strong
   hairline on focus. Enter submits, Shift+Enter adds a newline.
 - **Cards:** `model-card` for evidence hits and document rows; `collection-tile` for workspaces,
