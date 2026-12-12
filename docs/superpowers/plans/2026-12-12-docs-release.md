@@ -179,4 +179,4 @@ def test_repository_docs_cite_only_tests_that_exist() -> None:
 
 - [ ] **Step 1:** `main` is green (`CI`, `e2e`, `cd`) and `/api/readyz` is ready.
 - [ ] **Step 2:** `git tag v1.0.0 && git push origin v1.0.0`; `gh release create v1.0.0` with the changelog's text.
-- [ ] **Step 3:** Tell the user what is theirs: record the video from `docs/demo-script.md`; optionally set an Azure budget alert, then NFR-10 can be marked Met.
+- [ ] **Step 3:** Tell the user what is theirs: record the video from `docs/demo-script.md`; optionally set an Azure budget alert. It covers Azure only, so NFR-10 stays **Partly**, with the row saying which service has an alert.
