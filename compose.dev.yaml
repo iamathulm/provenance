@@ -20,7 +20,7 @@ services:
       retries: 10
 
   qdrant:
-    image: qdrant/qdrant:v1.20.2-unprivileged
+    image: qdrant/qdrant:v1.20.3-unprivileged
     ports:
       - "127.0.0.1:6333:6333"
     volumes:

@@ -566,12 +566,18 @@ export interface components {
         };
         /** Body_replace_v1_workspaces__workspace_id__documents__document_id__versions_post */
         Body_replace_v1_workspaces__workspace_id__documents__document_id__versions_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_v1_workspaces__workspace_id__documents_post */
         Body_upload_v1_workspaces__workspace_id__documents_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** ChunkOut */
