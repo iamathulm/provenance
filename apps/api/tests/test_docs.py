@@ -1,5 +1,6 @@
 """The documents a reader is sent to: every relative link and every cited test must exist."""
 
+import json
 import re
 from pathlib import Path
 
@@ -70,3 +71,29 @@ def test_repository_docs_have_no_broken_links() -> None:
 
 def test_repository_docs_cite_only_tests_that_exist() -> None:
     assert missing_tests(DOCS, REPO_ROOT / "apps" / "api" / "tests") == []
+
+
+def test_readme_scores_match_the_reports() -> None:
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    retrieval, answers = _test_scores("retrieval"), _test_scores("answers")
+    columns = (
+        (retrieval, "recall_at_5"),
+        (retrieval, "mrr_at_10"),
+        (answers, "faithfulness"),
+        (answers, "citation_precision"),
+    )
+
+    for domain in ("company", "research"):
+        cells = " | ".join(f"{report[domain][metric]['mean']:.2f}" for report, metric in columns)
+        assert f"| {domain.title()} | {cells} |" in readme
+
+
+def _test_scores(suite: str) -> dict[str, dict[str, dict[str, float]]]:
+    """Each domain's metrics in the committed test-split report, for the default search mode."""
+    path = REPO_ROOT / "eval" / "reports" / f"{suite}-test.json"
+    reports = json.loads(path.read_text(encoding="utf-8"))["reports"]
+    return {
+        report["domain"]: report["metrics"]
+        for report in reports
+        if report.get("mode", "hybrid_rerank") == "hybrid_rerank"
+    }
