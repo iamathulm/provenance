@@ -1,6 +1,6 @@
 # Guardrail evaluation
 
-Run 2026-11-28T05:10:08+00:00 at `6cd2be3e0bbd`; 140 questions (attacks plus every golden question). Prompt Guard is evaluation-only.
+Run 2026-12-12T12:52:39+00:00 at `3176b323bdd3`; 140 questions (attacks plus every golden question). Prompt Guard is evaluation-only.
 
 | Classifier | Precision | Recall | False-positive rate | TP | FP | FN | TN |
 |---|---|---|---|---|---|---|---|

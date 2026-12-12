@@ -1,0 +1,8 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "text": "47 support tickets were opened for the Harrier Mini in Q3 [S1].",
+  "usage": {
+    "prompt_tokens": 1842,
+    "completion_tokens": 19
+  }
+}

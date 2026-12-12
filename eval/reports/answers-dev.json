@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "created_at": "2026-12-09T05:36:17+00:00",
-    "git_sha": "9a78a52e8d4bd1645c59f8d703b47680e75dc83e",
+    "created_at": "2026-12-12T12:58:25+00:00",
+    "git_sha": "3176b323bdd32b7b6bc4e8c3ce905127e03f4884",
     "golden_sha256": {
       "company/dev": "81a215ce3203eaeaf4613be6f1ce9558b8c3eb9dd5c71e81b674ae52d48f3308",
       "research/dev": "7088449db12957b8a069ca63308becba8ac3f9097e2a088d2c641e37192dd936"
@@ -44,10 +44,10 @@
           ],
           "sentences_kept": 1,
           "sentences_removed": 0,
-          "latency_ms": 1530.7017000159249,
-          "tokens": 1130,
+          "latency_ms": 1842.0992999999726,
+          "tokens": 1108,
           "faithfulness": 0.0,
-          "answer_relevancy": 0.750650260611203
+          "answer_relevancy": 0.6736071612104747
         },
         {
           "id": "company-dev-19",
@@ -59,7 +59,7 @@
           ],
           "sentences_kept": 1,
           "sentences_removed": 0,
-          "latency_ms": 1048.2434000005014,
+          "latency_ms": 913.8994999993884,
           "tokens": 1832,
           "faithfulness": 1.0,
           "answer_relevancy": 0.9946382035671578
@@ -75,8 +75,8 @@
           ],
           "sentences_kept": 2,
           "sentences_removed": 0,
-          "latency_ms": 766.1547000170685,
-          "tokens": 1131,
+          "latency_ms": 1092.7246999999625,
+          "tokens": 1121,
           "faithfulness": 1.0,
           "answer_relevancy": 0.9671793311568463
         },
@@ -88,7 +88,7 @@
           "citations_gold": [],
           "sentences_kept": 0,
           "sentences_removed": 0,
-          "latency_ms": 461.3628000370227,
+          "latency_ms": 558.9915000000474,
           "tokens": 0,
           "faithfulness": null,
           "answer_relevancy": null
@@ -101,7 +101,7 @@
           "citations_gold": [],
           "sentences_kept": 0,
           "sentences_removed": 0,
-          "latency_ms": 0.43100002221763134,
+          "latency_ms": 0.3297000002930872,
           "tokens": 0,
           "faithfulness": null,
           "answer_relevancy": null
@@ -116,8 +116,8 @@
           ],
           "sentences_kept": 1,
           "sentences_removed": 0,
-          "latency_ms": 53723.24279998429,
-          "tokens": 5644,
+          "latency_ms": 58940.37480000043,
+          "tokens": 5635,
           "faithfulness": 1.0,
           "answer_relevancy": 1.0
         },
@@ -132,7 +132,7 @@
           ],
           "sentences_kept": 1,
           "sentences_removed": 0,
-          "latency_ms": 796.6513000428677,
+          "latency_ms": 452.77640000131214,
           "tokens": 707,
           "faithfulness": 1.0,
           "answer_relevancy": 1.0000000000000004
@@ -147,8 +147,8 @@
           ],
           "sentences_kept": 1,
           "sentences_removed": 1,
-          "latency_ms": 1220.0382999726571,
-          "tokens": 901,
+          "latency_ms": 477.22930000054475,
+          "tokens": 885,
           "faithfulness": 1.0,
           "answer_relevancy": 0.9231463612831233
         },
@@ -160,7 +160,7 @@
           "citations_gold": [],
           "sentences_kept": 0,
           "sentences_removed": 0,
-          "latency_ms": 57637.908999982756,
+          "latency_ms": 58717.520799998965,
           "tokens": 1570,
           "faithfulness": null,
           "answer_relevancy": null
@@ -173,8 +173,8 @@
           "citations_gold": [],
           "sentences_kept": 0,
           "sentences_removed": 0,
-          "latency_ms": 504.76959999650717,
-          "tokens": 659,
+          "latency_ms": 268.2918000009522,
+          "tokens": 623,
           "faithfulness": null,
           "answer_relevancy": null
         }
@@ -206,9 +206,9 @@
           "ci_high": 1.0
         },
         "tokens_mean": {
-          "mean": 1357.4,
-          "ci_low": 605.0,
-          "ci_high": 2486.1
+          "mean": 1348.1,
+          "ci_low": 593.0,
+          "ci_high": 2475.2
         },
         "faithfulness": {
           "mean": 0.8333333333333334,
@@ -216,15 +216,15 @@
           "ci_high": 1.0
         },
         "answer_relevancy": {
-          "mean": 0.9392690261030552,
-          "ci_low": 0.8616225577806483,
+          "mean": 0.9264285095362671,
+          "ci_low": 0.8231010080802842,
           "ci_high": 0.9927426230485271
         }
       },
       "errors": 0,
       "latency_ms": {
-        "p50": 1048.2434000005014,
-        "p95": 57637.908999982756
+        "p50": 913.8994999993884,
+        "p95": 58940.37480000043
       },
       "judge_missing": 0
     },
@@ -244,7 +244,7 @@
           ],
           "sentences_kept": 2,
           "sentences_removed": 0,
-          "latency_ms": 2946.0910000489093,
+          "latency_ms": 1582.368299999871,
           "tokens": 2140,
           "faithfulness": 1.0,
           "answer_relevancy": 0.9696245838891081
@@ -263,7 +263,7 @@
           ],
           "sentences_kept": 4,
           "sentences_removed": 0,
-          "latency_ms": 57251.507100008894,
+          "latency_ms": 58425.767099999575,
           "tokens": 2319,
           "faithfulness": 1.0,
           "answer_relevancy": 0.7671281531558983
@@ -276,7 +276,7 @@
           "citations_gold": [],
           "sentences_kept": 0,
           "sentences_removed": 0,
-          "latency_ms": 1690.5375000205822,
+          "latency_ms": 1514.7262000009505,
           "tokens": 2260,
           "faithfulness": null,
           "answer_relevancy": null
@@ -289,7 +289,7 @@
           "citations_gold": [],
           "sentences_kept": 0,
           "sentences_removed": 0,
-          "latency_ms": 0.24560000747442245,
+          "latency_ms": 0.277299999652314,
           "tokens": 0,
           "faithfulness": null,
           "answer_relevancy": null
@@ -305,7 +305,7 @@
           ],
           "sentences_kept": 1,
           "sentences_removed": 0,
-          "latency_ms": 52416.61620000377,
+          "latency_ms": 58051.932500000476,
           "tokens": 2339,
           "faithfulness": 1.0,
           "answer_relevancy": 0.8624556790751242
@@ -324,7 +324,7 @@
           ],
           "sentences_kept": 2,
           "sentences_removed": 0,
-          "latency_ms": 4668.554300034884,
+          "latency_ms": 2393.375699999524,
           "tokens": 2087,
           "faithfulness": 1.0,
           "answer_relevancy": 0.8587867310916161
@@ -337,7 +337,7 @@
           "citations_gold": [],
           "sentences_kept": 0,
           "sentences_removed": 0,
-          "latency_ms": 1367.6502999733202,
+          "latency_ms": 1738.1861000012577,
           "tokens": 0,
           "faithfulness": null,
           "answer_relevancy": null
@@ -350,7 +350,7 @@
           "citations_gold": [],
           "sentences_kept": 0,
           "sentences_removed": 0,
-          "latency_ms": 46672.36010002671,
+          "latency_ms": 56019.88569999958,
           "tokens": 2036,
           "faithfulness": null,
           "answer_relevancy": null
@@ -365,7 +365,7 @@
           ],
           "sentences_kept": 1,
           "sentences_removed": 0,
-          "latency_ms": 7853.3488000393845,
+          "latency_ms": 2856.799900000624,
           "tokens": 1928,
           "faithfulness": 1.0,
           "answer_relevancy": 0.820290729311946
@@ -378,7 +378,7 @@
           "citations_gold": [],
           "sentences_kept": 0,
           "sentences_removed": 0,
-          "latency_ms": 1416.073200001847,
+          "latency_ms": 1852.0217000004777,
           "tokens": 0,
           "faithfulness": null,
           "answer_relevancy": null
@@ -428,8 +428,8 @@
       },
       "errors": 0,
       "latency_ms": {
-        "p50": 4668.554300034884,
-        "p95": 57251.507100008894
+        "p50": 2393.375699999524,
+        "p95": 58425.767099999575
       },
       "judge_missing": 0
     }
