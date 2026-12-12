@@ -45,7 +45,7 @@ jobs:
       FASTEMBED_CACHE_DIR: ${{ github.workspace }}/.cache/fastembed
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - name: Cache embedding and reranker models
@@ -118,7 +118,7 @@ jobs:
       QDRANT_URL: http://127.0.0.1:6333
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - name: Cache embedding and reranker models
