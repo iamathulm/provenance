@@ -36,14 +36,15 @@ def report(mode: SearchMode, recall: float) -> RetrievalReport:
 def test_gate_trips_on_regression() -> None:
     thresholds = load_thresholds(THRESHOLDS)
 
-    passing = check_thresholds([report("hybrid_rerank", 0.95)], thresholds)
+    floors = thresholds["company"]
+    passing = check_thresholds([report("hybrid_rerank", 1.0)], thresholds)
     failing = check_thresholds([report("hybrid_rerank", 0.40)], thresholds)
     raised = check_thresholds([report("hybrid_rerank", 0.95)], {"company": {"recall_at_5": 0.99}})
 
     assert passing == []
-    assert failing == [
-        "company/test recall_at_5 0.400 < 0.87",
-        "company/test mrr_at_10 0.400 < 0.79",
+    assert failing == [  # the floors move with each new baseline, so they are read, not repeated
+        f"company/test recall_at_5 0.400 < {floors['recall_at_5']:.2f}",
+        f"company/test mrr_at_10 0.400 < {floors['mrr_at_10']:.2f}",
     ]
     assert raised == ["company/test recall_at_5 0.950 < 0.99"]
 
