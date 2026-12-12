@@ -1873,7 +1873,7 @@ wheels = [
 
 [[package]]
 name = "provenance-api"
-version = "0.1.0"
+version = "1.0.0"
 source = { editable = "apps/api" }
 dependencies = [
     { name = "alembic" },
@@ -1932,7 +1932,7 @@ requires-dist = [
 
 [[package]]
 name = "provenance-workspace"
-version = "0.1.0"
+version = "1.0.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
