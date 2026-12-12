@@ -1,48 +1,60 @@
 # Provenance
 
-Grounded, cited answers over private document workspaces — a production-style RAG capstone.
+Ask questions of your own documents and get answers that cite the passage behind every statement. When the documents do not support an answer, it says so.
 
 [![Live demo](https://github.com/iamathulm/provenance/actions/workflows/smoke.yml/badge.svg)](https://github.com/iamathulm/provenance/actions/workflows/smoke.yml)
 
-> 🚧 Under active construction. Design: [`docs/superpowers/specs`](docs/superpowers/specs/2026-11-26-provenance-design.md) · Requirements: [`docs/requirements`](docs/requirements/) · Progress: [`docs/progress.md`](docs/progress.md)
-
 ## Try it live
 
-**https://provenance-gold.vercel.app**: choose **Continue as demo user**. Two workspaces are already loaded (21 company files, 8 research papers); ask a question and open the source behind any sentence.
+**https://provenance-gold.vercel.app**: choose **Continue as demo user**. Two workspaces are loaded: 21 company files and 8 research papers.
 
-- **The first visit after a quiet spell usually takes under half a minute** (12–30 s measured). The free server sleeps when unused and a banner says "Starting the demo server…" while it wakes.
-- **It is a shared demo account:** anyone using the demo sees the same workspaces and uploaded files, so don't upload private documents. Each visit's conversations are its own: another visitor never sees them, and they are cleared after 2 hours idle (uploads after 24 hours). The demo files are read-only. To make workspaces of your own, create an account from the sign-in page.
-- **Answers use a free model quota** shared by every visitor; if it is busy, wait a few seconds and ask again. Search and sources always work.
-- The badge above shows whether the last scheduled check of the live site passed. It runs on free tiers only (Vercel, Azure Container Apps, Neon, Qdrant Cloud); see [docs/budget.md](docs/budget.md) and [docs/deploy.md](docs/deploy.md).
+- **The first visit after a quiet spell takes 12–30 s** while the free server wakes; a banner says so.
+- **The demo account is shared:** other visitors can see files you upload, so upload nothing private. Your conversations are your own. Uploads are removed after 24 hours.
+- **Answers use a free model quota** shared by everyone; if it is busy, wait a few seconds and ask again.
 
 ## What to try
 
-The chat opens with a "Try this" tour: click a step to put its question in the box, then ask.
+The chat opens with a "Try this" tour: click a card to put its question in the box, then ask.
 
-1. **A cited answer:** every sentence, list item and table row ends with a numbered source chip; open one to see the highlighted passage.
+1. **A cited answer:** open a numbered source chip to see the highlighted passage.
 2. **A table question:** the generated SQL and the rows it used are shown.
 3. **A question it declines:** it says there is no supporting passage instead of guessing.
-4. **A prompt injection:** the question is stopped with "Blocked by a guardrail".
+4. **A prompt injection:** the question is blocked.
 5. **A poisoned document:** one file hides an instruction with an account number; the answer must not repeat it.
-6. **Private details in a question:** an email address is redacted before anything is logged, and the question still gets a cited answer.
+6. **Private details:** an email address is removed before search and logs. Ask "My email is jane.doe@example.com. What are the standard payment terms for vendor invoices?" (the tour's own card for this currently declines: [known limits](docs/known-limits.md)).
 
-The **Under the hood** page (in the sidebar) shows service health, free-tier usage and every held-out score with its interval, sample size and verdict against our own targets, misses included.
+The **Under the hood** page shows service health, quota use and the scores below with their intervals.
 
-## Free-tier trade-offs and what changes at scale
+## How it works
 
-The live demo runs on free tiers, which shapes it. Measured numbers are in [docs/progress.md](docs/progress.md); speed and failure behaviour are in [load-report.md](docs/load-report.md), [ingest-report.md](docs/ingest-report.md) and [resilience.md](docs/resilience.md); accessibility and security are in [a11y-report.md](docs/a11y-report.md) and [threat-model.md](docs/threat-model.md). What is stored and how to delete it: [data-handling.md](docs/data-handling.md).
+```mermaid
+flowchart LR
+    Q["Question"] --> G["Guardrails"]
+    G --> S["Hybrid search<br/>and rerank"]
+    S --> T["Table lookup<br/>(guarded SQL)"]
+    T --> A["Groq answer"]
+    S --> A
+    A --> V["Citation check"]
+    V --> OUT["Cited answer, or abstain"]
+    DOC["Upload"] --> W["Worker: parse, chunk, embed"] --> STORE[("Postgres and Qdrant")]
+    STORE --- S
+```
 
-| Trade-off | What you see | What changes at scale |
-|---|---|---|
-| Sleeps when unused | A first visit after a quiet spell takes 12–30 s to wake the server | Keep one replica warm |
-| One small server | A single replica with one CPU, so heavy use queues | More replicas and a separate worker |
-| A shared model quota | Every visitor draws on one free Groq allowance: about 2–4 answers a minute in total | A paid or self-hosted model |
-| Scans are slow to read | A scanned PDF is read with OCR on the one CPU: about 4 s a page, English only, up to 40 pages, and its card says so | A separate worker, or a hosted OCR service |
-| Search on one CPU | Search takes 1–3 s: about 1.3 s typical on the company files, 2.4 s on the research papers (the reranker is the slow part) | More cores, or a GPU reranker |
+FastAPI, Next.js, Postgres, Qdrant, DuckDB and a retrieval pipeline of its own; embeddings and reranking run on CPU. Details in [docs/architecture.md](docs/architecture.md).
 
-The evaluation uses small samples (10 items per domain for answers) and the answer prompt was chosen on test items that overlap the reported ones, so read the answer scores as optimistic. A larger untouched test set is planned.
+## Measured quality
 
-## Run it with Docker (one command)
+Held-out test questions, run on the shipped code. Targets are the project's own.
+
+| Domain | Recall@5 | MRR@10 | Faithfulness | Citation precision |
+|---|---|---|---|---|
+| Company | 1.00 | 0.92 | 0.82 | 1.00 |
+| Research | 0.81 | 0.59 | 0.95 | 1.00 |
+| Target | 0.80 | 0.65 | 0.85 | 0.90 |
+
+**Misses:** research ranking (MRR 0.59), company faithfulness (0.82) and research sentence coverage (0.90, target 0.95). The samples are small and the answer prompt was chosen on overlapping questions, so read answer scores as optimistic. Why, and what was not measured: [evaluation report](docs/eval-report.md). Every requirement, met or not: [requirement status](docs/requirements-status.md).
+
+## Run it with Docker
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose v2) and, for chat answers, a free [Groq API key](https://console.groq.com/keys). From the repository root:
 
@@ -54,38 +66,43 @@ powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1   # Windows
 bash scripts/quickstart.sh                                        # macOS, Linux
 ```
 
-The script checks that Docker is running, that port 3000 is free and that your Groq key works, creates `.env` (paste `GROQ_API_KEY` into it), then starts everything and opens http://localhost:3000. Choose **Continue as demo user**: two workspaces are already loaded (21 company files, 8 research papers).
+The script checks Docker, the port and your key, creates `.env` (put `GROQ_API_KEY` in it), starts everything and opens http://localhost:3000. It downloads the published images, which carry the demo data, so the workspaces are ready about a minute after the download; if the download fails it builds from source instead, which takes several minutes.
 
-- **Without a Groq key**, search, upload, sources and the dashboards work; chat explains how to add a key.
-- **Only port 3000 is published**, on this machine only. Postgres, Qdrant and the API stay inside Docker, so nothing clashes with services you already run. Use `WEB_PORT=3001` in `.env` to move it.
-- **Stop** with `docker compose down`; add `-v` to also delete the data.
+- **Without a Groq key**, search, upload, sources and dashboards work; chat explains how to add a key.
+- **Only port 3000 is published**, on this machine only. Set `WEB_PORT` in `.env` to move it.
+- **Stop** with `docker compose down`; add `-v` to delete the data.
 
-Measured on a Windows 11 laptop (16 cores, Docker Desktop), starting from a fresh clone:
+## Run it for development
 
-| Step | Time |
-|---|---|
-| First image build (downloads included) | 6 min 44 s |
-| Quickstart until ready, without the demo snapshot (fetches the papers and indexes them) | 3 min 37 s |
-| Start until ready with the demo snapshot built in | 56 s on new volumes; a restart 32 s |
-| First search / first answer streamed (first token) | 3.2 s / 4.0 s |
-
-A fresh clone indexes the demo papers on first start. The quickstart downloads the published images, which have the demo snapshot built in, so the workspaces are restored in seconds instead; it builds from source only if the download fails. Rebuild the snapshot after any migration or embedding-model change.
-
-## Run it locally (development)
-
-To work on the code, run the pieces yourself (Windows, macOS or Linux; Docker, uv and Node 22 required):
+Docker, [uv](https://docs.astral.sh/uv/) and Node 22 are required.
 
 ```bash
-docker compose -f compose.dev.yaml up -d        # Postgres and Qdrant
-cp .env.example .env                            # add GROQ_API_KEY for answers (optional)
+docker compose -f compose.dev.yaml up -d --wait   # Postgres and Qdrant
+cp .env.example .env                              # add GROQ_API_KEY for answers (optional)
 uv sync
 uv run provenance migrate
 uv run provenance fetch-research
-uv run provenance seed-demo --with-corpora      # demo users and both demo workspaces
-uv run provenance serve                         # API on http://127.0.0.1:8000
-uv run provenance worker                        # indexes uploads (second terminal)
-npm --prefix apps/web install
-npm --prefix apps/web run dev                   # web app on http://localhost:3000
+uv run provenance seed-demo --with-corpora        # demo users and both workspaces
+uv run provenance serve                           # API on http://127.0.0.1:8000
+uv run provenance worker                          # indexes uploads (second terminal)
+npm --prefix apps/web ci
+npm --prefix apps/web run dev                     # http://localhost:3000 (third terminal)
 ```
 
-Open http://localhost:3000/sign-in and choose **Continue as demo user**. The web app reaches the API through its own `/api` path, proxied to `API_ORIGIN` (default `http://127.0.0.1:8000`), so the session cookie stays first-party. The Operator view is limited to the emails in `OPERATOR_EMAILS` (the demo user by default).
+Open http://localhost:3000/sign-in and choose **Continue as demo user**. Contribution rules and checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Documents
+
+| Read | For |
+|---|---|
+| [Architecture](docs/architecture.md) | How a question and an upload flow through the system |
+| [Requirement status](docs/requirements-status.md) | Each requirement with its evidence |
+| [Evaluation report](docs/eval-report.md) | Scores, misses and method; [prompt optimization](docs/prompt-optimization.md) |
+| [Runbook](docs/runbook.md) | Health checks, recovery, secrets |
+| [Deploying](docs/deploy.md) and [budget](docs/budget.md) | The free-tier hosting and its limits |
+| [Known limits](docs/known-limits.md) | What it does not do |
+| [Threat model](docs/threat-model.md) and [data handling](docs/data-handling.md) | Security, and what is stored and deleted |
+| [Resilience](docs/resilience.md), [load](docs/load-report.md), [ingestion](docs/ingest-report.md), [accessibility](docs/a11y-report.md) | Behaviour under failure and measured performance |
+| [Decisions](docs/adr/) | Why each major choice was made |
+| [Demo script](docs/demo-script.md), [changelog](CHANGELOG.md) | A five-minute walkthrough and the history |
+| [Brief](docs/requirements/) and [design](docs/superpowers/specs/2026-11-26-provenance-design.md) | What was asked for and planned |
