@@ -31,7 +31,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
       qdrant:
-        image: qdrant/qdrant:v1.20.2-unprivileged
+        image: qdrant/qdrant:v1.20.3-unprivileged
         ports:
           - 6333:6333
         options: >-
@@ -105,7 +105,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
       qdrant:
-        image: qdrant/qdrant:v1.20.2-unprivileged
+        image: qdrant/qdrant:v1.20.3-unprivileged
         ports:
           - 6333:6333
         options: >-

@@ -35,7 +35,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
       qdrant:
-        image: qdrant/qdrant:v1.20.2-unprivileged
+        image: qdrant/qdrant:v1.20.3-unprivileged
         ports:
           - 6333:6333
         options: >-
@@ -77,7 +77,7 @@ jobs:
         run: >-
           uv run python scripts/size_budget.py
           ghcr.io/iamathulm/provenance-api:latest ghcr.io/iamathulm/provenance-web:latest
-          postgres:17.12-alpine qdrant/qdrant:v1.20.2-unprivileged
+          postgres:17.12-alpine qdrant/qdrant:v1.20.3-unprivileged
       - name: Start the stack
         run: |
           cp .env.example .env
