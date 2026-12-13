@@ -18,11 +18,11 @@ Everything this version does not do, or does less well than you might expect. Me
 
 ## Answers
 
-- A long passage that covers several topics can score too low to answer from, even though it holds the answer. One of 89 answerable test questions is declined this way, and so is the demo's "private details" question: the expense policy is one page-long passage, which the reranker scores 0.008, against 0.999 for the sentence's own section.
+- A long passage that covers several topics can score too low to answer from, even though it holds the answer. One of the 89 answerable questions in the evaluation sets is declined this way, an expense-deadline question: the expense policy is one page-long passage, which the reranker scores 0.008 for "What is the deadline for submitting expense reports?", against 0.999 for the sentence's own section.
 - A follow-up question is searched on its own words. Earlier turns are shown to the model, but "what about its price?" may not find the right passage.
 - The citation check scores whether a passage is about the claim, not whether it proves it.
 - The embedding and reranker models are small and trained on English web text.
-- The chunk size limit counts words, while the reranker reads 384 model tokens with the question, so the ends of longer research passages are not reranked.
+- The chunk size limit counts words, while the reranker reads 320 model tokens with the question, so the ends of many research passages (197 of 427 are longer than that on their own) are not reranked.
 
 ## Measurement
 

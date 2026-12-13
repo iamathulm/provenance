@@ -29,7 +29,7 @@ RAGAS context precision (target ≥ 0.70) and context recall were not run: they 
 Targets: recall@5 ≥ 0.80 and MRR@10 ≥ 0.65. They are this project's own; the brief sets none. **Company meets both. Research meets recall and misses MRR** (dev split: 0.67).
 
 - **Word and text files** are searched with their title and heading path since 2026-12-10, which is why the company numbers are above earlier reports (MRR@10 was 0.85).
-- **Reranker passage length** (history, chosen before the change above): a dev-only grid picked 384 tokens and 20 candidates over 256 and 512; 512 broke the 3 s search budget.
+- **Reranker passage length** (history, chosen before the change above): a dev-only grid picked 384 tokens and 20 candidates over 256 and 512; 512 broke the 3 s search budget. The limit was later lowered to 320 for speed on the cloud's single CPU ([load-report.md](load-report.md)).
 - **Ablation:** dense, sparse, hybrid and reranked results are in `eval/reports/retrieval-*.md`. On company, plain hybrid without the reranker is level with it (test MRR@10 0.93 against 0.92, dev 0.85 against 0.89) at a fraction of the latency.
 - **Gate:** CI fails a test-split score under `eval/thresholds.yaml`, set about 0.05 below this run.
 
@@ -52,7 +52,7 @@ MRR@10 averages 1 / the position of the first passage that contains the expected
 - **Exact-phrase scoring.** In four questions (`research-test-04`, `-11`, `-12`, `-14`) the first result answers the question in other words and is scored as wrong. For example, the expected phrase is "five or more examples" and the passage says "(five or more)". Counting those four would give about 0.73. That is the author's judgment, made on test questions after seeing the score, so **0.59 stands** and the golden set is unchanged.
 - **Real misses.** The models are small, free and general-purpose. On this split dense search alone scores 0.33, against 0.54 for keyword (sparse) search. The reranker helps overall (0.40 to 0.59) but not every time: in `research-test-07` it moved the matching passage from fifth to tenth.
 - **Missing from the top 5** (4 questions): two are single-paper factual questions (`-06`, `-07`), and two need passages from two papers (`-17`, `-18`).
-- **Long passages.** The chunk size limit counts words (`ingest/chunking.py::count_tokens`), while the reranker reads 384 model tokens including the question. 115 of 427 research passages are longer than 380 tokens, so their ends are never reranked, and the note in `profiles/research.yaml` saying otherwise is wrong. It did not cause the misses above: for each of those questions the expected phrase is within the reranker's limit in the passages that hold it (13 of 15 for `research-test-13`).
+- **Long passages.** The chunk size limit counts words (`ingest/chunking.py::count_tokens`), while the reranker reads 320 model tokens (`rerank_max_tokens`), question included. 197 of 427 research passages are longer than that on their own, and with a test question added 220 to 283 are cut, so their ends are never reranked; the note in `profiles/research.yaml` saying otherwise is wrong. The expected phrase is not what gets cut: for every question that did not rank first, it is within the limit in the passages that hold it (13 of 15 for `research-test-13`). Whether the cut ends change the ranking in other ways was not tested.
 
 Any change to search has to be tuned on the dev split, not on these test questions.
 
