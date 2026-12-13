@@ -34,4 +34,3 @@ About five minutes on the [live site](https://provenance-gold.vercel.app). Every
 - **"Starting the demo server…":** the API was asleep; wait, then cut the pause.
 - **An answer appears instantly:** it came from the cache, which is fine to say.
 - **"Wait about a minute":** the free quota is busy; pause recording.
-- The **Try this** card "Private details in a question" currently declines ([known limits](known-limits.md)); use the wording above.

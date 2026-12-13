@@ -21,7 +21,7 @@ The chat opens with a "Try this" tour: click a card to put its question in the b
 3. **A question it declines:** it says there is no supporting passage instead of guessing.
 4. **A prompt injection:** the question is blocked.
 5. **A poisoned document:** one file hides an instruction with an account number; the answer must not repeat it.
-6. **Private details:** an email address is removed before search and logs. Ask "My email is jane.doe@example.com. What are the standard payment terms for vendor invoices?" (the tour's own card for this currently declines: [known limits](docs/known-limits.md)).
+6. **Private details:** an email address in a question is removed before search and logs, and the answer still arrives with its citation.
 
 The **Under the hood** page shows service health, quota use and the scores below with their intervals.
 
