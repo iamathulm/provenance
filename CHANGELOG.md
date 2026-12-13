@@ -2,6 +2,21 @@
 
 Dates are merge dates. Each phase was a pull request; dependency updates are left out.
 
+## 1.0.1 (2026-12-13)
+
+Loose ends closed after a pre-submission audit.
+
+### Security
+
+- Sign-in no longer follows a return path that leads to another site.
+- The endpoint that ran SQL written by the caller is removed, and table queries have a memory limit.
+- Requests over 11 MB are refused early, stored files are capped and one-click sign-in is throttled.
+- Pages cannot be framed, and browsers keep the declared content types.
+
+### Fixes
+
+- CSV codes with leading zeros and very large numbers stay as written.
+
 ## 1.0.0 (2026-12-12)
 
 The first release: everything below.
