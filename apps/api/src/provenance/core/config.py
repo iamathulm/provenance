@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     # Per user, so one person cannot spend the shared free quota for everyone.
     register_per_ip_hour: int = 5
     register_total_hour: int = 50
+    demo_logins_per_ip_minute: int = 60
     questions_per_minute: int = 5
     questions_per_hour: int = 60
     # Accounts allowed to see the service-wide operator overview.
@@ -65,6 +66,9 @@ class Settings(BaseSettings):
     session_idle_minutes: int = 120
     allowed_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     max_file_bytes: int = 10 * 1024 * 1024
+    # Stored files live in Postgres, whose free tier holds 0.5 GB for everything.
+    user_storage_bytes: int = 100 * 1024 * 1024
+    total_storage_bytes: int = 300 * 1024 * 1024
     qdrant_collection: str = "chunks"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dimension: int = 384

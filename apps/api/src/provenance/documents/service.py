@@ -25,7 +25,7 @@ from provenance.ingest.models import Job
 from provenance.ingest.validation import validate_upload
 from provenance.retrieval.index import ChunkIndex
 from provenance.storage.models import StoredFile
-from provenance.storage.service import put_file
+from provenance.storage.service import check_storage_room, put_file
 from provenance.workspaces.models import Workspace
 
 
@@ -99,6 +99,7 @@ async def upload_document(
     """Validate, store and queue a new document. Invalid files raise before anything is saved."""
     filename = safe_filename(filename)
     validated = validate_upload(filename, content, settings)
+    await check_storage_room(db, workspace, len(content), settings)
     stored = await put_file(db, workspace, filename, validated.media_type, content, settings)
     document = Document(
         workspace_id=workspace.id, title=filename, filename=filename, media_type=stored.media_type
@@ -122,6 +123,7 @@ async def replace_document(
     document = await _live_document(db, workspace, document_id)
     filename = safe_filename(filename)
     validated = validate_upload(filename, content, settings)
+    await check_storage_room(db, workspace, len(content), settings)
     stored = await put_file(db, workspace, filename, validated.media_type, content, settings)
     version = await _queue_version(db, document, stored.id)
     document.filename, document.media_type = filename, stored.media_type

@@ -74,3 +74,50 @@ def test_reports_tables_read_but_not_ctes() -> None:
     )
 
     assert result.tables == {"t_sales_q3", "t_headcount"}
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        # One call that builds a value of any size. DuckDB computes these before its own memory
+        # limit applies, so the guard has to stop them.
+        "SELECT repeat('x', 2000000000)",
+        "SELECT rpad('x', 2000000000, 'y')",
+        "SELECT lpad('x', 2000000000, 'y')",
+        "SELECT format('{}', revenue) FROM t_sales_q3",
+        "SELECT printf('%2000000000d', 1)",
+        "SELECT space(2000000000)",
+        "SELECT unnest(generate_series(1, 2000000000))",
+        "SELECT len(range(1, 2000000000))",
+        "SELECT hex(hex(hex(region))) FROM t_sales_q3",
+        "SELECT to_base64(to_base64(region)) FROM t_sales_q3",
+        "SELECT replace(replace('aaaa', 'a', 'aaaaaaaaaa'), 'a', 'aaaaaaaaaa')",
+        "SELECT replace(region, 'a', region) FROM t_sales_q3",
+        "SELECT regexp_replace(region, '', 'xxxxxxxxxx', 'g') FROM t_sales_q3",
+        # Lateral aliases double a string once per step.
+        "SELECT 'aaaaaaaaaa' AS a, a||a AS b, b||b AS c, c||c AS d, d||d AS e, e||e AS f, "
+        "f||f AS g, g||g AS h, h||h AS i, i||i AS j, j||j AS k, k||k AS l",
+        "SELECT concat(region, region, region, region, region, region, region, region, "
+        "region, region, region, region) FROM t_sales_q3",
+    ],
+)
+def test_sql_guard_rejects_queries_that_can_grow_a_value_without_bound(sql: str) -> None:
+    with pytest.raises(SqlRejectedError):
+        guarded(sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT replace(region, ',', '') FROM t_sales_q3",
+        "SELECT replace(region, 'USD', '$') FROM t_sales_q3",
+        "SELECT regexp_replace(region, '[^0-9]', '', 'g') FROM t_sales_q3",
+        "SELECT region || ' (' || team || ')' FROM t_headcount",
+        "SELECT concat(region, ', ', team), concat_ws(' ', region, team) FROM t_headcount",
+        "SELECT round(AVG(revenue), 2), strftime(CAST(day AS DATE), '%Y-%m') FROM t_sales_q3 "
+        "GROUP BY 2",
+        "SELECT string_agg(region, ', ') FROM t_sales_q3 WHERE lower(region) LIKE 'e%'",
+    ],
+)
+def test_ordinary_text_handling_still_passes(sql: str) -> None:
+    assert "LIMIT" in guarded(sql)

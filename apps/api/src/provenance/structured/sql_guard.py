@@ -4,8 +4,9 @@ The guard is the first of two walls: the DuckDB engine also runs with external a
 and only the caller's workspace tables registered, so a guard bypass still reads nothing else.
 
 Rules: exactly one statement, a query at the root, nothing that writes or configures, every table
-reference a registered table or a CTE of the same query, no unknown or file-reading functions, and
-an outer LIMIT no larger than `max_rows`.
+reference a registered table or a CTE of the same query, no unknown or file-reading functions,
+nothing that builds a value of any size from a small input, and an outer LIMIT no larger than
+`max_rows`.
 """
 
 from dataclasses import dataclass
@@ -31,6 +32,20 @@ _FORBIDDEN_NODES: tuple[type, ...] = (
     exp.Use,
     exp.Describe,
 )
+# One call to any of these turns a few characters of SQL into gigabytes (padding, repeating,
+# series, width formats, encodings that can be nested). DuckDB builds such a value before its
+# memory limit applies, so it is refused here.
+_INFLATING_FUNCTIONS: tuple[type, ...] = (
+    exp.Repeat,
+    exp.Pad,
+    exp.Space,
+    exp.Format,
+    exp.GenerateSeries,
+    exp.Hex,
+    exp.ToBase64,
+)
+# Each concatenation can at most double a value (`a||a AS b, b||b AS c, ...`).
+_MAX_CONCATENATIONS = 10
 
 
 class SqlRejectedError(AppError):
@@ -64,6 +79,7 @@ def guard_sql(sql: str, allowed_tables: set[str], max_rows: int) -> GuardedSql:
             raise _reject(f"{type(node).__name__.upper()} is not allowed")
     tables = _check_tables(tree, allowed_tables)
     _check_functions(tree)
+    _check_growth(tree)
     return GuardedSql(_with_limit(tree, max_rows).sql(dialect=DIALECT), tables)
 
 
@@ -89,6 +105,38 @@ def _check_functions(tree: exp.Query) -> None:
             raise _reject(f"function '{function.name}' is not allowed")
         if name.startswith("Read") or name.endswith("Scan"):
             raise _reject(f"function '{function.sql_name().lower()}' is not allowed")
+
+
+def _check_growth(tree: exp.Query) -> None:
+    """Refuse what could use up the server's memory building one value."""
+    concatenations = 0
+    for node in tree.walk():
+        if isinstance(node, exp.Func) and isinstance(node, _INFLATING_FUNCTIONS):
+            raise _reject(f"function '{node.sql_name().lower()}' is not allowed")
+        if isinstance(node, exp.Replace) and not _shrinks(node):
+            raise _reject("replace() may only swap fixed text for text that is no longer")
+        if isinstance(node, exp.RegexpReplace) and not _removes(node):
+            raise _reject("regexp_replace() may only remove text")
+        if isinstance(node, exp.DPipe):
+            concatenations += 1
+        if isinstance(node, exp.Concat | exp.ConcatWs):
+            concatenations += max(len(node.expressions) - 1, 0)
+    if concatenations > _MAX_CONCATENATIONS:
+        raise _reject("too many text concatenations")
+
+
+def _literal_text(node: object) -> str | None:
+    return node.this if isinstance(node, exp.Literal) and node.is_string else None
+
+
+def _shrinks(node: exp.Replace) -> bool:
+    search = _literal_text(node.args.get("expression"))
+    replacement = _literal_text(node.args.get("replacement"))
+    return bool(search) and replacement is not None and len(replacement) <= len(search or "")
+
+
+def _removes(node: exp.RegexpReplace) -> bool:
+    return _literal_text(node.args.get("replacement")) == ""
 
 
 def _with_limit(tree: exp.Query, max_rows: int) -> exp.Query:

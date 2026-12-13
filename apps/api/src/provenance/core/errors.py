@@ -44,11 +44,6 @@ class InvalidCredentialsError(AppError):
     code = "invalid_credentials"
 
 
-class ForbiddenOriginError(AppError):
-    status_code = 403
-    code = "origin_not_allowed"
-
-
 class ForbiddenError(AppError):
     status_code = 403
     code = "forbidden"
@@ -75,6 +70,11 @@ class ConflictError(AppError):
 class PayloadTooLargeError(AppError):
     status_code = 413
     code = "file_too_large"
+
+
+class StorageFullError(AppError):
+    status_code = 413
+    code = "storage_full"
 
 
 class RateLimitedError(AppError):
@@ -111,7 +111,7 @@ async def _handle_integrity_error(_: Request, exc: Exception) -> JSONResponse:
     raise exc
 
 
-_HTTP_ERROR_CODES = {404: "not_found", 405: "method_not_allowed"}
+_HTTP_ERROR_CODES = {404: "not_found", 405: "method_not_allowed", 413: "payload_too_large"}
 
 
 async def _handle_http_exception(_: Request, exc: Exception) -> JSONResponse:

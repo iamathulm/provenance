@@ -1150,82 +1150,6 @@
         "title": "ProfileOut",
         "type": "object"
       },
-      "QueryIn": {
-        "properties": {
-          "sql": {
-            "maxLength": 5000,
-            "minLength": 1,
-            "title": "Sql",
-            "type": "string"
-          }
-        },
-        "required": [
-          "sql"
-        ],
-        "title": "QueryIn",
-        "type": "object"
-      },
-      "QueryOut": {
-        "properties": {
-          "columns": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Columns",
-            "type": "array"
-          },
-          "row_refs": {
-            "items": {
-              "$ref": "#/components/schemas/RowRefOut"
-            },
-            "title": "Row Refs",
-            "type": "array"
-          },
-          "rows": {
-            "items": {
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "boolean"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            "title": "Rows",
-            "type": "array"
-          },
-          "sql": {
-            "title": "Sql",
-            "type": "string"
-          },
-          "truncated": {
-            "title": "Truncated",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "sql",
-          "columns",
-          "rows",
-          "row_refs",
-          "truncated"
-        ],
-        "title": "QueryOut",
-        "type": "object"
-      },
       "RegisterIn": {
         "properties": {
           "display_name": {
@@ -1278,35 +1202,6 @@
           "reasons"
         ],
         "title": "RouteOut",
-        "type": "object"
-      },
-      "RowRefOut": {
-        "properties": {
-          "document_id": {
-            "format": "uuid",
-            "title": "Document Id",
-            "type": "string"
-          },
-          "row": {
-            "title": "Row",
-            "type": "integer"
-          },
-          "sheet": {
-            "title": "Sheet",
-            "type": "string"
-          },
-          "sql_name": {
-            "title": "Sql Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "sql_name",
-          "document_id",
-          "sheet",
-          "row"
-        ],
-        "title": "RowRefOut",
         "type": "object"
       },
       "ScoresOut": {
@@ -3561,59 +3456,6 @@
           }
         },
         "summary": "List Tables",
-        "tags": [
-          "tables"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace_id}/tables/query": {
-      "post": {
-        "operationId": "query_v1_workspaces__workspace_id__tables_query_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "workspace_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Workspace Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/QueryIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/QueryOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Query",
         "tags": [
           "tables"
         ]

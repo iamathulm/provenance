@@ -161,9 +161,12 @@ async def me(user: CurrentUser) -> UserOut:
 async def demo_login(
     body: DemoLoginIn, request: Request, response: Response, db: DbSession
 ) -> UserOut:
-    if not request.app.state.settings.demo_mode:
+    settings: Settings = request.app.state.settings
+    if not settings.demo_mode:
         msg = "Not found."
         raise NotFoundError(msg)
+    ip = client_ip(request, frozenset(settings.trusted_proxies), settings.forwarded_hops)
+    request.app.state.demo_limiter.check_and_record(ip)
     user = await ensure_demo_user(db, body.account)
     await _start_session(request, response, db, user)
     return UserOut.model_validate(user)

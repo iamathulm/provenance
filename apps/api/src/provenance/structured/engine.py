@@ -1,8 +1,9 @@
 """Guarded, read-only SQL over the caller's workspace tables with DuckDB.
 
 Each query gets a fresh in-memory DuckDB connection holding only this workspace's active tables,
-with external access (files, network, extensions) disabled and configuration locked. A timer
-interrupts queries that run past the timeout.
+with external access (files, network, extensions) disabled and configuration locked. It runs on
+one thread under a memory ceiling (with nothing spilled to disk), and a timer interrupts queries
+that run past the timeout.
 """
 
 import asyncio
@@ -26,6 +27,14 @@ from provenance.structured.catalog import TableEntry, load_catalog
 from provenance.structured.sql_guard import guard_sql
 
 Value = str | int | float | bool | None
+# The API, its models and the ingestion worker share one 2 GB container.
+_ENGINE_CONFIG: dict[str, str | int | float | bool | list[str]] = {
+    "enable_external_access": False,
+    "memory_limit": "256MB",
+    "max_temp_directory_size": "0MB",
+    "threads": 1,
+    "lock_configuration": True,
+}
 
 
 class SqlTimeoutError(AppError):
@@ -71,9 +80,7 @@ def _json_value(value: object) -> Value:
 def _execute(
     sql: str, tables: dict[str, bytes], timeout_s: float
 ) -> tuple[list[str], list[tuple[object, ...]]]:
-    connection = duckdb.connect(
-        ":memory:", config={"enable_external_access": False, "lock_configuration": True}
-    )
+    connection = duckdb.connect(":memory:", config=_ENGINE_CONFIG)
     timer = threading.Timer(timeout_s, connection.interrupt)
     try:
         for name, content in tables.items():

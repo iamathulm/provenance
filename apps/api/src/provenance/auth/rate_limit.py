@@ -1,4 +1,4 @@
-"""Sliding-window login throttling.
+"""Sliding-window throttling for sign-in and sign-up.
 
 In-process state: correct for the single API instance this project runs. A multi-instance
 deployment would move these counters to shared storage.
@@ -45,6 +45,41 @@ class RegisterRateLimiter:
         now = self._clock()
         events.append(now)
         self._all.append(now)
+
+
+class DemoLoginRateLimiter:
+    """At most `max_per_minute` one-click demo sign-ins per client: no password is asked for and
+    each one stores a session. There is deliberately no cap across clients, which one caller could
+    use up to keep everyone else out."""
+
+    def __init__(
+        self,
+        max_per_minute: int = 60,
+        clock: Callable[[], float] = time.monotonic,
+        max_tracked: int = 10_000,
+    ) -> None:
+        self._max = max_per_minute
+        self._clock = clock
+        self._max_tracked = max_tracked
+        self._by_ip: dict[str, deque[float]] = {}
+
+    def check_and_record(self, ip: str) -> None:
+        """Count this sign-in, or raise `RateLimitedError` if the client is over."""
+        now = self._clock()
+        cutoff = now - 60
+        if len(self._by_ip) >= self._max_tracked:
+            # Addresses can be invented by a direct caller; drop the quiet ones.
+            self._by_ip = {k: v for k, v in self._by_ip.items() if v[-1] > cutoff}
+        events = self._by_ip.setdefault(ip, deque())
+        while events and events[0] <= cutoff:
+            events.popleft()
+        if len(events) >= self._max:
+            msg = "Too many sign-ins from this connection. Wait a minute and try again."
+            raise RateLimitedError(msg)
+        events.append(now)
+
+    def tracked_clients(self) -> int:
+        return len(self._by_ip)
 
 
 class LoginRateLimiter:

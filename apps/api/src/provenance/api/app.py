@@ -13,7 +13,11 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 
 from provenance.api.v1 import router as v1_router
-from provenance.auth.rate_limit import LoginRateLimiter, RegisterRateLimiter
+from provenance.auth.rate_limit import (
+    DemoLoginRateLimiter,
+    LoginRateLimiter,
+    RegisterRateLimiter,
+)
 from provenance.conversations.limits import QuestionRateLimiter
 from provenance.core.config import Settings, get_settings
 from provenance.core.errors import register_error_handlers
@@ -24,6 +28,7 @@ from provenance.generation.runtime import build_llm_client
 from provenance.ingest.handlers import build_handlers
 from provenance.ingest.indexing import IndexingDeps
 from provenance.ingest.worker import Worker
+from provenance.observability.body_limit import BodyLimitMiddleware
 from provenance.observability.boot import boot_phase
 from provenance.observability.logging import configure_logging
 from provenance.observability.metrics import REGISTRY
@@ -38,6 +43,7 @@ from provenance.retrieval.rerank import FlashRanker
 from provenance.retrieval.warmup import warm_models
 
 APP_VERSION = version("provenance-api")
+_MULTIPART_OVERHEAD_BYTES = 1024 * 1024  # so a file just over its limit gets the file message
 log = structlog.get_logger()
 
 
@@ -128,6 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Provenance API", version=APP_VERSION, lifespan=lifespan)
     app.state.settings = resolved
     app.state.login_limiter = LoginRateLimiter()
+    app.state.demo_limiter = DemoLoginRateLimiter(resolved.demo_logins_per_ip_minute)
     app.state.register_limiter = RegisterRateLimiter(
         resolved.register_per_ip_hour, resolved.register_total_hour
     )
@@ -140,6 +147,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.prompts = {name: load_prompt(name) for name in ("answer", "sql")}
     register_error_handlers(app)
     # Last added runs first: correlation IDs wrap everything, including origin rejections.
+    app.add_middleware(
+        BodyLimitMiddleware, max_bytes=resolved.max_file_bytes + _MULTIPART_OVERHEAD_BYTES
+    )
     app.add_middleware(OriginCheckMiddleware, allowed_origins=resolved.allowed_origins)
     app.add_middleware(CorrelationIdMiddleware)
     app.include_router(v1_router)
