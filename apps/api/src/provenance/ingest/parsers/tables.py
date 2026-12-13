@@ -26,6 +26,7 @@ from provenance.ingest.parsers.base import (
 from provenance.ingest.validation import csv_dialect
 
 _SAMPLE_ROWS = 3
+_INT64 = range(-(2**63), 2**63)
 ROW_COLUMN = "_row"  # spreadsheet row number of each record, for row-level SQL citations
 Cell = str | int | float | bool | None
 NumberedRow = tuple[int, list[Cell]]
@@ -53,6 +54,9 @@ def _column_names(header: list[Cell]) -> list[str]:
 
 def _typed_column(values: list[Cell]) -> "pa.Array[Any]":
     present = [v for v in values if v is not None and v != ""]
+    # A whole number past 64 bits is an identifier: keep every digit of it, as text.
+    if any(isinstance(v, int) and v not in _INT64 for v in present):
+        return pa.array([None if v in (None, "") else str(v) for v in values], pa.string())
     if present and all(isinstance(v, bool) for v in present):
         return pa.array([v if v != "" else None for v in values], pa.bool_())
     if present and all(isinstance(v, int) and not isinstance(v, bool) for v in present):
@@ -130,6 +134,8 @@ def _cell(value: object) -> Cell:
 
 def _coerce(value: str) -> Cell:
     stripped = value.strip()
+    if re.fullmatch(r"-?0\d+(\.\d+)?", stripped):
+        return stripped  # a code such as "00742", not the number 742
     if re.fullmatch(r"-?\d+", stripped):
         return int(stripped)
     if re.fullmatch(r"-?\d*\.\d+", stripped):
