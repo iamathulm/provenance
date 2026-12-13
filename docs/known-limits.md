@@ -13,6 +13,7 @@ Everything this version does not do, or does less well than you might expect. Me
 
 - PDF, DOCX, PPTX, TXT, CSV and XLSX only. Password-protected and legacy Office files are refused.
 - 10 MB, 200 pages or slides, and 50,000 table rows per file.
+- 100 MB of stored files per account and 300 MB for the whole site, to stay inside the free database. Demo visitors share one account's 100 MB.
 - OCR reads English, only for PDFs with no text of their own, and at most 40 pages. It misreads characters and loses table layout ([ADR-0010](adr/0010-ocr-for-scanned-pdfs.md)).
 - Pictures and charts are not understood.
 
