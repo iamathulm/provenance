@@ -12,6 +12,8 @@ const HOME = "/workspaces";
  * Only same-origin paths survive the round trip through sign-in (no open redirects). The value is
  * resolved the way the router will resolve it: URL parsing drops tabs and newlines, so "/\t/evil"
  * becomes "//evil" and leaves the site; comparing origins after parsing catches every such trick.
+ * The result is checked too: "/.//evil" stays on this origin but resolves to the path "//evil",
+ * which the router would read as another host.
  */
 export function safeNext(next: string | null): string {
   if (!next || !next.startsWith("/")) return HOME;
@@ -22,7 +24,7 @@ export function safeNext(next: string | null): string {
   } catch {
     return HOME;
   }
-  if (target.origin !== new URL(base).origin) return HOME;
+  if (target.origin !== new URL(base).origin || target.pathname.startsWith("//")) return HOME;
   return `${target.pathname}${target.search}${target.hash}`;
 }
 
