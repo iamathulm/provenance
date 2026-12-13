@@ -82,3 +82,19 @@ async def test_catalog_order_is_stable_when_uploads_share_a_timestamp(
     entries = await load_catalog(db, harness.workspace_id)
 
     assert [e.filename for e in entries] == ["a_first.xlsx", "b_second.xlsx"]
+
+
+def test_each_query_runs_single_threaded_under_a_memory_ceiling() -> None:
+    _, rows = _execute("SELECT current_setting('memory_limit'), current_setting('threads')", {}, 5)
+
+    assert rows == [("244.1 MiB", 1)]
+
+
+def test_a_value_that_keeps_doubling_stops_at_the_memory_ceiling() -> None:
+    sql = (
+        "WITH RECURSIVE r AS (SELECT 'aaaaaaaaaa' AS s, 1 AS n UNION ALL "
+        "SELECT s || s, n + 1 FROM r WHERE n < 27) SELECT max(length(s)) FROM r"
+    )
+
+    with pytest.raises(duckdb.OutOfMemoryException):
+        _execute(sql, {}, 60)

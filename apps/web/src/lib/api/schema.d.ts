@@ -500,23 +500,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/workspaces/{workspace_id}/tables/query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Query */
-        post: operations["query_v1_workspaces__workspace_id__tables_query_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -945,24 +928,6 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** QueryIn */
-        QueryIn: {
-            /** Sql */
-            sql: string;
-        };
-        /** QueryOut */
-        QueryOut: {
-            /** Columns */
-            columns: string[];
-            /** Row Refs */
-            row_refs: components["schemas"]["RowRefOut"][];
-            /** Rows */
-            rows: (string | number | boolean | null)[][];
-            /** Sql */
-            sql: string;
-            /** Truncated */
-            truncated: boolean;
-        };
         /** RegisterIn */
         RegisterIn: {
             /** Display Name */
@@ -984,20 +949,6 @@ export interface components {
             kind: "docs" | "table" | "both";
             /** Reasons */
             reasons: string[];
-        };
-        /** RowRefOut */
-        RowRefOut: {
-            /**
-             * Document Id
-             * Format: uuid
-             */
-            document_id: string;
-            /** Row */
-            row: number;
-            /** Sheet */
-            sheet: string;
-            /** Sql Name */
-            sql_name: string;
         };
         /** ScoresOut */
         ScoresOut: {
@@ -2308,41 +2259,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TableOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    query_v1_workspaces__workspace_id__tables_query_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workspace_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QueryOut"];
                 };
             };
             /** @description Validation Error */

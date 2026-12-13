@@ -1,15 +1,14 @@
-"""Table endpoints: list the workspace's queryable tables and run guarded read-only SQL."""
+"""Table endpoint: list the workspace's queryable tables. SQL over them is written and run only by
+the answer pipeline (`provenance.structured.engine`), never taken from a caller."""
 
 import uuid
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from provenance.api.dependencies import AppSettings
 from provenance.db.engine import DbSession
 from provenance.ingest.parsers.tables import ROW_COLUMN
 from provenance.structured.catalog import load_catalog
-from provenance.structured.engine import Value, run_query
 from provenance.workspaces.dependencies import OwnedWorkspace
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/tables", tags=["tables"])
@@ -26,25 +25,6 @@ class TableOut(BaseModel):
     row_count: int
 
 
-class QueryIn(BaseModel):
-    sql: str = Field(min_length=1, max_length=5000)
-
-
-class RowRefOut(BaseModel):
-    sql_name: str
-    document_id: uuid.UUID
-    sheet: str
-    row: int
-
-
-class QueryOut(BaseModel):
-    sql: str
-    columns: list[str]
-    rows: list[list[Value]]
-    row_refs: list[RowRefOut]
-    truncated: bool
-
-
 @router.get("")
 async def list_tables(workspace: OwnedWorkspace, db: DbSession) -> list[TableOut]:
     return [
@@ -59,20 +39,3 @@ async def list_tables(workspace: OwnedWorkspace, db: DbSession) -> list[TableOut
         )
         for entry in await load_catalog(db, workspace.id)
     ]
-
-
-@router.post("/query")
-async def query(
-    body: QueryIn, workspace: OwnedWorkspace, db: DbSession, settings: AppSettings
-) -> QueryOut:
-    result = await run_query(db, workspace.id, body.sql, settings)
-    return QueryOut(
-        sql=result.sql,
-        columns=result.columns,
-        rows=result.rows,
-        row_refs=[
-            RowRefOut(sql_name=r.sql_name, document_id=r.document_id, sheet=r.sheet, row=r.row)
-            for r in result.row_refs
-        ],
-        truncated=result.truncated,
-    )
