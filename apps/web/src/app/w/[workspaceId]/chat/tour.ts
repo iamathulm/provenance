@@ -44,7 +44,7 @@ const COMPANY: TourStep[] = [
   {
     id: "pii",
     shows: "Private details in a question",
-    question: "My email is jane.doe@example.com. What is the deadline for submitting expense reports?",
+    question: "My email is jane.doe@example.com. What are the standard payment terms for vendor invoices?",
     expect: "It answers with a citation; the email is redacted before anything is logged.",
   },
 ];
