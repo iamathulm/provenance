@@ -4,6 +4,8 @@ Ask questions of your own documents and get answers that cite the passage behind
 
 [![Live demo](https://github.com/iamathulm/provenance/actions/workflows/smoke.yml/badge.svg)](https://github.com/iamathulm/provenance/actions/workflows/smoke.yml)
 
+https://github.com/user-attachments/assets/2b65b308-213e-4c6f-bca6-44388319fe80
+
 ## Try it live
 
 **https://provenance-gold.vercel.app**: choose **Continue as demo user**. Two workspaces are loaded: 21 company files and 8 research papers.
