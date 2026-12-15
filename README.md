@@ -3,6 +3,9 @@
 Ask questions of your own documents and get answers that cite the passage behind every statement. When the documents do not support an answer, it says so.
 
 [![Live demo](https://github.com/iamathulm/provenance/actions/workflows/smoke.yml/badge.svg)](https://github.com/iamathulm/provenance/actions/workflows/smoke.yml)
+[![CI](https://github.com/iamathulm/provenance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iamathulm/provenance/actions/workflows/ci.yml)
+[![e2e](https://github.com/iamathulm/provenance/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/iamathulm/provenance/actions/workflows/e2e.yml)
+[![Daily answer check](https://github.com/iamathulm/provenance/actions/workflows/answer-check.yml/badge.svg)](https://github.com/iamathulm/provenance/actions/workflows/answer-check.yml)
 
 https://github.com/user-attachments/assets/2b65b308-213e-4c6f-bca6-44388319fe80
 
@@ -42,7 +45,13 @@ flowchart LR
     STORE --- S
 ```
 
-FastAPI, Next.js, Postgres, Qdrant, DuckDB and a retrieval pipeline of its own; embeddings and reranking run on CPU. Details in [docs/architecture.md](docs/architecture.md).
+- **Front end:** a Next.js app serves the pages and forwards every `/api` call to the FastAPI backend, so sign-in cookies stay on one site.
+- **Ingestion:** an upload is stored in Postgres and queued there. A worker parses it, cuts it into chunks, embeds each chunk (dense vectors plus keyword vectors) into Qdrant, and loads spreadsheets as tables for DuckDB.
+- **Search:** a question runs both vector searches, merges them with rank fusion, checks the user may see each result in Postgres, then reranks the best on CPU.
+- **Answer:** table questions get a guarded, read-only SQL query on DuckDB. The best passages and any rows go to a Groq model, which streams back an answer that cites them. A citation check keeps only supported sentences, or the app declines.
+- **Around it:** Postgres also holds users, sessions and telemetry, which feed the dashboards. Docker Compose runs it locally; in the cloud it runs on Vercel, Azure Container Apps, Neon and Qdrant Cloud.
+
+Details in [docs/architecture.md](docs/architecture.md).
 
 ## Measured quality
 
