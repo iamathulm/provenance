@@ -2,6 +2,15 @@
 
 Dates are merge dates. Each phase was a pull request; dependency updates are left out.
 
+## 1.0.2 (2026-12-15)
+
+Handling a hosted model that stops working.
+
+### Reliability
+
+- When the main answer model refuses a request (retired or failing), the backup model answers.
+- A daily check asks the live demo a real question and fails unless the main model answered it.
+
 ## 1.0.1 (2026-12-13)
 
 Loose ends closed after a pre-submission audit.
