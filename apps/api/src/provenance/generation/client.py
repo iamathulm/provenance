@@ -3,8 +3,9 @@ a provider.
 
 A call reserves its estimated tokens on the first model with free-tier room. If the server still
 answers 429 before any text has streamed, that model cools down for the server's retry-after and
-the call moves to the next model. The final delta always carries the model used and the token
-usage, which are recorded (never the prompt or answer text).
+the call moves to the next model. It moves on too when the server refuses the request for that
+model (retired or failing); a timeout or a bad key is not retried. The final delta always carries
+the model used and the token usage, which are recorded (never the prompt or answer text).
 """
 
 import time
@@ -17,6 +18,7 @@ from provenance.generation.limiter import TokenLimiter
 from provenance.generation.providers import (
     ChatRequest,
     Delta,
+    LLMModelRefusedError,
     LLMProvider,
     LLMRateLimitedError,
     LLMUnavailableError,
@@ -83,6 +85,12 @@ class LLMClient:
             except LLMRateLimitedError as error:
                 self._limiter.cool_down(model, error.retry_after_s or DEFAULT_COOL_DOWN_S)
                 await self._record(ctx, request, model, "rate_limited", started, usage)
+                if emitted or not remaining:
+                    raise
+                continue
+            except LLMModelRefusedError:
+                # Recorded as a failure, so a model that keeps refusing shows under "errors".
+                await self._record(ctx, request, model, "failed", started, usage)
                 if emitted or not remaining:
                     raise
                 continue
