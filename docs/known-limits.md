@@ -20,6 +20,7 @@ Everything this version does not do, or does less well than you might expect. Me
 ## Answers
 
 - A long passage that covers several topics can score too low to answer from, even though it holds the answer. One of the 89 answerable questions in the evaluation sets is declined this way, an expense-deadline question: the expense policy is one page-long passage, which the reranker scores 0.008 for "What is the deadline for submitting expense reports?", against 0.999 for the sentence's own section.
+- A PDF page is cut into chunks by length, not by paragraph, so a code listing can share a chunk with the prose beside it and pull that prose's score down. In a PDF of lecture notes, a chunk holding a tool-definition listing followed by a paragraph defining MCP scored 0.88 for "What is MCP?" but 0.04 for "What is the full form of MCP?", under the 0.05 floor, so the answer was declined; the paragraph alone scored 0.98. A shorter, more direct wording ("What does MCP stand for?", 0.82) answers. Cutting chunks at paragraph and code boundaries would fix it, but it changes every PDF's index and needs a new evaluation, so it is not in this version.
 - A follow-up question is searched on its own words. Earlier turns are shown to the model, but "what about its price?" may not find the right passage.
 - The citation check scores whether a passage is about the claim, not whether it proves it.
 - The embedding and reranker models are small and trained on English web text.
