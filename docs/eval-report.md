@@ -111,4 +111,4 @@ Three handwritten variants and the previous prompt were scored on dev, using 8 i
 - **Prompt selection used the test split,** so answer metrics on overlapping test items are not an unbiased estimate. A larger untouched set is the next evaluation to run.
 - **Small samples:** treat differences smaller than the intervals as noise.
 - **Relevance, not entailment:** the request-path citation check scores relevance. RAGAS faithfulness above is the measurement of what that check can miss.
-- **Fallback model:** production fails over to `openai/gpt-oss-120b` when the primary model's quota is spent. Its answer quality is not measured, because evaluation is pinned to the primary model.
+- **Fallback model:** production fails over to `openai/gpt-oss-120b` when the primary model's quota is spent or its requests are refused. Its answer quality is not measured, because evaluation is pinned to the primary model.

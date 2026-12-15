@@ -2,8 +2,9 @@
 HTTP API with httpx (no SDK); a cassette provider records and replays calls for offline tests.
 
 Errors are typed so callers can say something actionable: a missing or rejected key
-(`LLMUnavailableError`), a rate limit (`LLMRateLimitedError`, with the server's retry-after), or
-anything else (`LLMFailedError`). Nothing here ever invents text on failure.
+(`LLMUnavailableError`), a rate limit (`LLMRateLimitedError`, with the server's retry-after), a
+request the model's endpoint refused (`LLMModelRefusedError`), or anything else
+(`LLMFailedError`). Nothing here ever invents text on failure.
 """
 
 import json
@@ -106,6 +107,10 @@ class LLMFailedError(AppError):
     code = "llm_failed"
 
 
+class LLMModelRefusedError(LLMFailedError):
+    """The request for this model was refused (retired, renamed, failing): another may answer."""
+
+
 class LLMProvider(Protocol):
     name: str
 
@@ -184,7 +189,9 @@ def _http_error(response: httpx.Response) -> AppError:
             "Groq refused the request (HTTP 403). Check GROQ_API_KEY, and that this server runs "
             "in a region Groq serves: it blocks Hong Kong and mainland China."
         )
-    return LLMFailedError(f"The language model returned HTTP {response.status_code}. Try again.")
+    return LLMModelRefusedError(
+        f"The language model returned HTTP {response.status_code}. Try again."
+    )
 
 
 def _usage(raw: Mapping[str, Any] | None) -> Usage | None:

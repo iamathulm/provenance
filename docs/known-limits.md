@@ -40,6 +40,7 @@ Everything this version does not do, or does less well than you might expect. Me
 - Demo visitors share one account: their uploads are visible to each other and removed after 24 hours.
 - The API runs as one instance; rate limits are kept in its memory.
 - No usage alerts are sent. The "Under the hood" page shows usage when someone opens it.
+- Slow loss of answer quality is not detected: the daily check asks one question of the live model, and the weekly evaluation replays recorded answers while prompts and retrieved text stay the same. The SQL model has no backup; if it fails, the table lookup is skipped with a notice.
 - No scheduled backups and no uptime promise.
 
 Security gaps are listed in the [threat model](threat-model.md#known-gaps), and what is stored and deleted in [data-handling.md](data-handling.md).

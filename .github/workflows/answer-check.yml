@@ -1,0 +1,25 @@
+name: daily answer check
+
+# Once a day, ask the live demo one real question and require an answer from the main model. The
+# 6-hourly check only searches, and the weekly evaluation replays recorded answers, so neither
+# notices a hosted model that was retired or started failing. A failed run shows here and GitHub
+# emails it. It adds one short conversation to the shared demo account, which the tidy-up removes.
+# It can also fail if the main model's free quota happens to be busy: run it again by hand.
+
+on:
+  schedule:
+    - cron: "47 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  answer:
+    name: answer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ask the live demo one question
+        run: bash scripts/smoke.sh "${{ vars.LIVE_URL }}" --require-answer
