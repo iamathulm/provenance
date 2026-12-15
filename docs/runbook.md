@@ -8,7 +8,7 @@ Keeping Provenance running and getting it back. The live demo's hosting, secrets
 |---|---|---|
 | Ready to serve | `curl http://localhost:3000/api/readyz` | `curl https://provenance-gold.vercel.app/api/readyz` |
 | Services and queue | "Under the hood" page, signed in as the demo user | the same page on the live site |
-| Scheduled check | – | Actions → **live demo** (every 6 hours) |
+| Scheduled check | – | Actions → **live demo** (every 6 hours, search) and **daily answer check** (one real question) |
 | Logs | `docker compose logs --since 15m api worker` | the Azure log stream ([deploy.md](deploy.md#before-a-demo-warm-the-server)) |
 
 In PowerShell, type `curl.exe`. `{"status":"ready"}` is healthy; anything else names what it is waiting for. Each log line carries a correlation id that also appears in error messages, so search the logs for the id a user reports.
@@ -68,6 +68,8 @@ Unset the two variables afterwards (`Remove-Item Env:DATABASE_URL, Env:QDRANT_CO
 **Rotate a secret.** Locally, change it in `.env` and run `docker compose up -d`. A new `SESSION_SECRET` breaks file links already handed out, not sign-ins. For the live demo, see [deploy.md](deploy.md#when-something-goes-wrong).
 
 **Out of model quota.** Answers return "wait about a minute"; search, documents and tables keep working. The daily limit resets on Groq's side; "Under the hood" shows how much is used.
+
+**Daily answer check failed.** Its log says why. *Answered by the backup model* means the main model's quota was busy or it is failing: run the workflow again, and if it fails again look at the model errors on "Under the hood" and at Groq's model list. A retired model is replaced in `answer_models` (`apps/api/src/provenance/core/config.py`), then evaluated and deployed.
 
 ## Usage alerts
 

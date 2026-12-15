@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # End-to-end smoke test of a running Provenance site, as a reviewer would use it:
-#   bash scripts/smoke.sh https://provenance.example.vercel.app [--search-only]
+#   bash scripts/smoke.sh https://provenance.example.vercel.app [--search-only|--require-answer]
 # Waits for the API to wake (up to 240 s), signs in as the demo user, searches Company KB and
 # streams one answer. Prints timings; exits non-zero on the first failure. Needs curl and node.
 # --search-only skips the answer: the scheduled check uses it, so it does not add a conversation
 # to the shared demo account every 6 hours (the search alone keeps Qdrant Cloud active).
+# --require-answer also fails unless the main answer model wrote an answer: the daily check uses
+# it, so a model that was retired or started failing is noticed even though the backup covers it.
 set -euo pipefail
 
 base="${1:?usage: smoke.sh BASE_URL [--search-only]}"
@@ -52,4 +54,15 @@ stream=$(curl -fsSN --max-time 120 -b "$jar" -H "$origin" -H 'content-type: appl
 grep -q '^event: final' <<< "$stream" || fail "answer stream ended without a final event"
 status=$(grep -A1 '^event: final' <<< "$stream" | sed -n 's/^data: //p' | json 'x.status ?? x.message?.status')
 echo "smoke: answer '$status' in $(ms "$start") ms ($(grep -c '^event: token' <<< "$stream") token events, $(grep '^first-byte' <<< "$stream"))"
+
+if [ "$mode" = "--require-answer" ]; then
+  [ "$status" = answered ] || fail "expected an answer, got '$status'"
+  config="$(dirname "$0")/../apps/api/src/provenance/core/config.py"
+  main_model=$(sed -n 's/^ *answer_models: list\[str\] = \["\([^"]*\)".*/\1/p' "$config")
+  [ -n "$main_model" ] || fail "no answer model found in $config"
+  model=$(grep -A1 '^event: final' <<< "$stream" | sed -n 's/^data: //p' | json 'x.model ?? x.message?.model')
+  [ "$model" = "$main_model" ] ||
+    fail "answered by '$model', not the main model '$main_model' (its quota was busy, or it is failing)"
+  echo "smoke: main model '$model' answered"
+fi
 echo "smoke: OK"
